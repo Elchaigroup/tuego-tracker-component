@@ -107,6 +107,32 @@ describe("validation and site key", () => {
   });
 });
 
+describe("the marketing site's payload shape", () => {
+  it("accepts null optional fields and null attribution, keeps the typed email, matches on the normalised one", async () => {
+    const body = payload(
+      {
+        attribution: {
+          utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null, utm_term: null,
+          li_fat_id: null, gclid: null, fbclid: null, referrer: null, landing_url: "https://www.tuego.ai/walkthrough",
+        },
+        consent: { analytics: false, marketing: false },
+        honeypot: null,
+      },
+      { work_email: " Mixed.Case@Example.COM ", improve: null, phone: null },
+    );
+    const res = await handleIngestPost(db, post(body, { Origin: "https://www.tuego.ai", Accept: "application/json" }));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(Object.keys(json).sort()).toEqual(["contact_id", "duplicate", "submission_id"]);
+    expect(res.headers.get("access-control-allow-origin")).toBe("https://www.tuego.ai");
+    const [row] = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
+    expect(row!.workEmail).toBe("Mixed.Case@Example.COM");
+    expect(row!.improve).toBeNull();
+    const [contact] = await db.select().from(contacts).where(eq(contacts.id, json.contact_id));
+    expect(contact!.emailNormalized).toBe("mixed.case@example.com");
+  });
+});
+
 describe("CORS", () => {
   const preflight = (origin: string) =>
     new Request("http://localhost/api/ingest/enquiries", {
@@ -119,7 +145,8 @@ describe("CORS", () => {
     expect(res.status).toBe(204);
     expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
     expect(res.headers.get("access-control-allow-methods")).toContain("POST");
-    expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("x-site-key");
+    const allowed = res.headers.get("access-control-allow-headers")?.toLowerCase() ?? "";
+    for (const h of ["content-type", "x-site-key", "accept"]) expect(allowed).toContain(h);
     expect(res.headers.get("vary")).toContain("Origin");
   });
 

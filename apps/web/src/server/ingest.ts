@@ -15,7 +15,7 @@ import { checkRateLimit } from "./rate-limit";
 type Site = typeof sites.$inferSelect;
 
 const MAX_BODY_BYTES = 32 * 1024;
-const ALLOWED_HEADERS = "Content-Type, X-Site-Key";
+const ALLOWED_HEADERS = "Content-Type, X-Site-Key, Accept";
 
 // ---------- CORS ----------
 

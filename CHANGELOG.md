@@ -10,3 +10,4 @@
 - 2026-11-23 08:30 UTC: Web: Google sign-in limited to @elchaigroup.com reviewers; enquiry list with filters; review form with audit log; settings.
 - 2026-11-23 08:30 UTC: Web: OAuth connect flows with encrypted tokens, daily Vercel Cron sync recorded in jobs, dashboard by campaign and creative.
 - 2026-11-23 08:30 UTC: Seed script with labelled sample data; README, platform connection guide, ingest contract and phase-two notes.
+- 2026-11-23 08:31 UTC: Ingest CORS also allows the Accept header; site:create defaults to https://www.tuego.ai and https://tuego.ai; test for the site's null-field payload.

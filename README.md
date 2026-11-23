@@ -82,7 +82,7 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 
 1. **Postgres.** Create a database (Neon through the Vercel Marketplace is simplest; Supabase or RDS also work). Copy the pooled connection string.
 2. **Migrate** from your machine against it: `DATABASE_URL=… pnpm db:migrate`. Repeat after every schema change, before deploying the code that needs it.
-3. **Site key.** `DATABASE_URL=… pnpm --filter @tuego/web site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://tuego.ai --origin https://www.tuego.ai` prints `NEXT_PUBLIC_TRACKER_SITE_KEY`.
+3. **Site key.** `DATABASE_URL=… pnpm --filter @tuego/web site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://www.tuego.ai --origin https://tuego.ai` prints `NEXT_PUBLIC_TRACKER_SITE_KEY`.
 4. **Vercel project.** Import the repository, set **Root Directory** to `apps/web` (Vercel detects the pnpm workspace and installs from the root), Node.js 24. Because the repo pins pnpm 12 through `packageManager`, add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` so Vercel uses that exact pnpm.
 5. **Environment variables** from the table above, with `APP_URL` set to the production domain.
 6. **Google sign-in client** and **platform credentials**: [docs/connect-platforms.md](docs/connect-platforms.md).

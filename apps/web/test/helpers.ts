@@ -19,7 +19,7 @@ export const ORIGIN = "https://tuego.ai";
 export async function seedSite(db: Db) {
   const [site] = await db
     .insert(schema.sites)
-    .values({ slug: "tuego.ai", name: "TUEGO", siteKey: SITE_KEY, allowedOrigins: [ORIGIN] })
+    .values({ slug: "tuego.ai", name: "TUEGO", siteKey: SITE_KEY, allowedOrigins: [ORIGIN, "https://www.tuego.ai"] })
     .returning();
   return site!;
 }

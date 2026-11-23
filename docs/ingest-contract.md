@@ -8,7 +8,7 @@ Content-Type: application/json        (text/plain is also accepted)
 X-Site-Key: {NEXT_PUBLIC_TRACKER_SITE_KEY}
 ```
 
-The site key is public. It identifies the site; the tracker only accepts browser requests from that site's allowed origins (first `https://tuego.ai`).
+The site key is public. It identifies the site; the tracker only accepts browser requests from that site's allowed origins (`https://www.tuego.ai` and `https://tuego.ai`).
 
 ## Body
 
@@ -38,7 +38,7 @@ The site key is public. It identifies the site; the tracker only accepts browser
 }
 ```
 
-Empty strings in `attribution`, `improve` and `phone` are stored as null. Unknown extra keys are ignored.
+`null` or empty strings in `attribution`, `improve`, `phone` and `honeypot` are accepted and stored as null. `work_email` is stored as typed (trimmed) and normalised separately for contact matching. Unknown extra keys are ignored.
 
 ## Responses
 
@@ -59,7 +59,7 @@ A filled `honeypot` returns a normal 201, and the enquiry is stored flagged as s
 
 ## CORS
 
-`OPTIONS` preflights from an allowed origin get `204` with `Access-Control-Allow-Origin: <origin>`, `Access-Control-Allow-Methods: POST, OPTIONS`, `Access-Control-Allow-Headers: Content-Type, X-Site-Key`, `Access-Control-Max-Age: 86400`. Other origins get `403`. Requests without an `Origin` header (servers, curl) are not subject to CORS but still need the site key and are rate limited.
+`OPTIONS` preflights from an allowed origin get `204` with `Access-Control-Allow-Origin: <origin>`, `Access-Control-Allow-Methods: POST, OPTIONS`, `Access-Control-Allow-Headers: Content-Type, X-Site-Key, Accept`, `Access-Control-Max-Age: 86400`. Other origins get `403`. Requests without an `Origin` header (servers, curl) are not subject to CORS but still need the site key and are rate limited.
 
 ## Example
 

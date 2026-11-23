@@ -4,13 +4,13 @@ import { getDb } from "../src/db/client";
 import { sites } from "../src/db/schema";
 import { randomToken } from "../src/lib/crypto";
 
-// pnpm site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://tuego.ai --origin https://www.tuego.ai
+// pnpm site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://www.tuego.ai --origin https://tuego.ai
 // Prints the public site key to give the marketing site as NEXT_PUBLIC_TRACKER_SITE_KEY. Re-running updates origins.
 const { values } = parseArgs({
   options: {
     slug: { type: "string", default: "tuego.ai" },
     name: { type: "string", default: "TUEGO marketing site" },
-    origin: { type: "string", multiple: true, default: ["https://tuego.ai"] },
+    origin: { type: "string", multiple: true, default: ["https://www.tuego.ai", "https://tuego.ai"] },
     "rotate-key": { type: "boolean", default: false },
   },
 });
