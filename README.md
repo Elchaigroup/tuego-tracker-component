@@ -83,11 +83,11 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 
 ## Live deployment (Hostinger VPS)
 
-The tracker runs at **https://srv1855459.hstgr.cloud** on the Hostinger VPS (`200.141.4.102`, Ubuntu 24.04), in Docker under `/opt/tuego-tracker`, separate from the other app on that server:
+The tracker runs at **https://tuego-tracker.200-141-4-102.sslip.io** (also https://srv1855459.hstgr.cloud) on the Hostinger VPS (`200.141.4.102`, Ubuntu 24.04), in Docker under `/opt/tuego-tracker`, separate from the other app on that server:
 
 - `deploy/docker-compose.yml`: Postgres 17 (data in the `pgdata` volume), the tracker, and Caddy (automatic Let's Encrypt HTTPS).
 - `deploy/Caddyfile`: dashboard pages need a shared login (user `elchai`; password in Charles's macOS Keychain under "TUEGO tracker (srv1855459.hstgr.cloud)"). The ingest endpoint, OAuth callbacks, cron and health check stay public.
-- `deploy/.env.production`: secrets, generated locally, copied to the server with mode 600, never committed.
+- `deploy/.env.production`: secrets, generated locally and copied once to the server with mode 600, never committed. The server copy is now the source of truth: add or change a secret with `deploy/set-secret.sh NAME` (hidden input), never by copying the local file over it.
 - `/etc/cron.d/tuego-tracker`: runs `deploy/cron-sync.sh` daily at 03:00 UTC (log: `/var/log/tuego-tracker-sync.log`).
 
 Deploy a new version from the repo root on the Mac:
