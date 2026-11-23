@@ -1,0 +1,18 @@
+{$TRACKER_DOMAIN} {
+	encode zstd gzip
+
+	# Open to the outside: the site's enquiry endpoint, OAuth callbacks from the ad platforms,
+	# the cron trigger (protected by CRON_SECRET) and the health check.
+	@public path /api/ingest/* /api/connect/*/callback /api/cron/* /api/health /_next/static/*
+	handle @public {
+		reverse_proxy web:3210
+	}
+
+	# Everything else (dashboard, enquiries, settings) needs the shared login.
+	handle {
+		basic_auth {
+			{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+		}
+		reverse_proxy web:3210
+	}
+}

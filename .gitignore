@@ -9,3 +9,4 @@ coverage
 .env.*.local
 .vercel
 .DS_Store
+deploy/.env.production
