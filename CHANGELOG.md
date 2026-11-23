@@ -17,3 +17,4 @@
 - 2026-11-23 09:27 UTC: Live on the Hostinger VPS at https://srv1855459.hstgr.cloud (Docker, Postgres 17, Caddy HTTPS, shared login, daily cron); production site key created for tuego.ai.
 - 2026-11-23 09:53 UTC: Credentials created: GA4 service account and Google Ads OAuth client in elchai-ops (Explorer access approved, consent screen published); LinkedIn app 265159199 with redirect URL. Secrets installed on the server only.
 - 2026-11-23 11:55 UTC: Allowed origins accept * patterns (letters, digits, hyphens only); pattern-matched submissions are stored as test records with their origin and excluded from reporting; enquiries:delete-test command.
+- 2026-11-23 13:32 UTC: Google Ads API default moved from v22 (now blocked by Google) to v26.

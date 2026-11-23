@@ -13,7 +13,7 @@ export interface GoogleAdsConfig {
   developerToken?: string | null;
   /** Manager (MCC) account ID, digits only, when the client account is reached through a manager. */
   loginCustomerId?: string | null;
-  /** e.g. "v22". Google retires versions about a year after release. */
+  /** e.g. "v26". Google retires versions about a year after release. */
   apiVersion?: string;
   fetch?: FetchLike;
 }
@@ -24,7 +24,7 @@ const digits = (id: string) => id.replace(/\D/g, "");
 
 export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformConnector {
   const f = config.fetch ?? fetch;
-  const base = `https://googleads.googleapis.com/${config.apiVersion ?? "v22"}`;
+  const base = `https://googleads.googleapis.com/${config.apiVersion ?? "v26"}`;
   const headers = (token: string): Record<string, string> => ({
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",

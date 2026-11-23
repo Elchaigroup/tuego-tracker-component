@@ -91,7 +91,7 @@ Google retired developer tokens on **9 September 2026**. API access is now grant
 5. The person who clicks **Connect** needs at least **Read-only** access to `982-721-2174` (directly or through a manager account). The tracker only asks for the `adwords` scope and only runs read queries. The tracker asks for offline access, so Google returns a refresh token and syncs keep working without anyone signed in.
 6. If the account picker in Settings does not list the TUEGO account (accounts reached only through a manager are not listed), set `GOOGLE_ADS_AD_ACCOUNT_ID` to its customer ID.
 
-`GOOGLE_ADS_API_VERSION` (default `v22`) picks the API version. Google retires versions about a year after release; move it forward when Google announces a sunset.
+`GOOGLE_ADS_API_VERSION` (default `v26`) picks the API version. Google retires versions about a year after release and then rejects calls with "Version vNN is deprecated"; move it forward when that happens (v22 was blocked in November 2026).
 
 **Tagging ads so enquiries match:** set the account- or campaign-level **Final URL suffix** to
 `utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={creative}`.
