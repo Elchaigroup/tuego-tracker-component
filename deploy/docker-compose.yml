@@ -40,6 +40,7 @@ services:
       - "443:443/udp"
     environment:
       TRACKER_DOMAIN: ${TRACKER_DOMAIN:?set TRACKER_DOMAIN}
+      TRACKER_ALT_DOMAIN: ${TRACKER_ALT_DOMAIN:-}
       BASIC_AUTH_USER: ${BASIC_AUTH_USER:?set BASIC_AUTH_USER}
       BASIC_AUTH_HASH: ${BASIC_AUTH_HASH:?set BASIC_AUTH_HASH}
     volumes:

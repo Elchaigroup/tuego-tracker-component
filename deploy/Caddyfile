@@ -1,4 +1,4 @@
-{$TRACKER_DOMAIN} {
+{$TRACKER_DOMAIN}, {$TRACKER_ALT_DOMAIN} {
 	encode zstd gzip
 
 	# Open to the outside: the site's enquiry endpoint, OAuth callbacks from the ad platforms,
