@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { eq, inArray } from "drizzle-orm";
 import { CITIES, COMPANY_SIZES, WORKFLOWS, isoDate, type QualificationStatus } from "@tuego/core";
 import { getDb } from "../src/db/client";
-import { adCampaigns, adCreatives, adInsightsDaily, auditLog, contacts, enquiries, sites } from "../src/db/schema";
+import { adCampaigns, adCreatives, adInsightsDaily, auditLog, contacts, enquiries, sites, siteTrafficDaily } from "../src/db/schema";
 import { ingestEnquiry } from "../src/server/ingest";
 
 // SAMPLE DATA. Synthetic enquiries, campaigns and spend for local development and demos.
@@ -23,6 +23,7 @@ async function clear() {
   await db.delete(enquiries).where(eq(enquiries.isSample, true));
   await db.delete(contacts).where(eq(contacts.isSample, true));
   await db.delete(adInsightsDaily).where(eq(adInsightsDaily.isSample, true));
+  await db.delete(siteTrafficDaily).where(eq(siteTrafficDaily.isSample, true));
   await db.delete(adCreatives).where(eq(adCreatives.isSample, true));
   await db.delete(adCampaigns).where(eq(adCampaigns.isSample, true));
   const [site] = await db.select().from(sites).where(eq(sites.slug, SAMPLE_SITE.slug));
@@ -66,11 +67,29 @@ async function main() {
         const spend = Math.round(dailySpend[id!]! * (0.7 + rand() * 0.6) * 100) / 100;
         const impressions = Math.round(spend * (c.platform === "linkedin" ? 45 : 30) * (0.8 + rand() * 0.4));
         const clicks = Math.round(impressions * (c.platform === "linkedin" ? 0.009 : 0.04) * (0.6 + rand() * 0.8));
-        rows.push({ platform: c.platform, date, campaignId: c.id, creativeId: id!, spend, currency: "USD", impressions, clicks, conversions: rand() < 0.15 ? 1 : 0, isSample: true });
+        const videoViews = name!.includes("Video") ? Math.round(impressions * (0.2 + rand() * 0.1)) : 0;
+        rows.push({ platform: c.platform, date, campaignId: c.id, creativeId: id!, spend, currency: "USD", impressions, clicks, videoViews, conversions: rand() < 0.15 ? 1 : 0, isSample: true });
       }
       await db.insert(adInsightsDaily).values(rows);
     }
   }
+
+  // Sample GA4 traffic: paid campaigns plus organic and direct.
+  const trafficSources: [string, string, string, string, number][] = [
+    ["tuego_launch_dm", "linkedin", "paid_social", "910000001", 22], ["tuego_launch_dm", "linkedin", "paid_social", "910000002", 12],
+    ["tuego_launch_hr", "linkedin", "paid_social", "910000003", 14], ["search_ai_governance", "google", "cpc", "810000001", 18],
+    ["search_ai_governance", "google", "cpc", "810000002", 7], ["", "google", "organic", "", 25], ["", "", "", "", 15],
+  ];
+  const trafficRows = [];
+  for (let d = 1; d <= days; d++) {
+    const date = isoDate(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - d)));
+    for (const [utmCampaign, utmSource, utmMedium, utmContent, base] of trafficSources) {
+      const sessions = Math.round(base * (0.6 + rand() * 0.8));
+      const engagedSessions = Math.round(sessions * (0.45 + rand() * 0.25));
+      trafficRows.push({ propertyId: "sample", date, utmCampaign, utmSource, utmMedium, utmContent, sessions, engagedSessions, totalUsers: Math.round(sessions * 0.9), keyEvents: rand() < 0.2 ? 1 : 0, isSample: true });
+    }
+  }
+  await db.insert(siteTrafficDaily).values(trafficRows);
 
   // Sample enquiries: ~45 contacts, some submitting twice, one honeypot bot, some organic.
   const utmChoices: [string | null, string | null][] = [

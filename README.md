@@ -4,7 +4,8 @@ Enquiry review and ad reporting for the TUEGO campaigns run by Elchai Group. It 
 
 - **Ingest:** the marketing site posts each "Book a walkthrough" form to `POST /api/ingest/enquiries` ([contract](docs/ingest-contract.md)).
 - **Review:** reviewers (@elchaigroup.com Google accounts on an allowlist) qualify each enquiry; every change is audited.
-- **Ad data:** daily syncs from the LinkedIn Marketing API and Google Ads API (Meta built, switched off) ([how to connect](docs/connect-platforms.md)).
+- **Ad data:** daily syncs from the LinkedIn Marketing API and Google Ads API (Meta built, switched off): campaign status, spend, impressions, clicks, video views and reported conversions ([how to connect](docs/connect-platforms.md)).
+- **Site traffic:** daily GA4 sessions through a read-only service account, matched to campaigns and creatives.
 - **Reporting:** spend, clicks, platform conversions, enquiries, unique contacts, qualified contacts and cost per qualified enquiry, matched through `utm_campaign` and `utm_content`.
 
 Phase two (a plain-language scheduler using the Claude API) is not built; the seams are described in [docs/phase-2.md](docs/phase-2.md).
@@ -77,6 +78,7 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 | `DATABASE_POOL_MAX` | no (5) | Connections per server instance. |
 | `LINKEDIN_ENABLED`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_API_VERSION`, `LINKEDIN_AD_ACCOUNT_ID` | for LinkedIn | See [connect-platforms](docs/connect-platforms.md#1-linkedin-marketing-developer-platform-access). |
 | `GOOGLE_ADS_ENABLED`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GOOGLE_ADS_API_VERSION`, `GOOGLE_ADS_AD_ACCOUNT_ID` | for Google Ads | See [connect-platforms](docs/connect-platforms.md#2-google-ads-developer-token-and-oauth-client). |
+| `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_KEY`, `GA4_ENABLED` | for GA4 | Property ID and the service account's JSON key (raw or base64). See [connect-platforms](docs/connect-platforms.md#3-google-analytics-4-service-account-read-only). |
 | `META_ENABLED` (`false`), `META_APP_ID`, `META_APP_SECRET`, `META_API_VERSION`, `META_AD_ACCOUNT_ID` | later | Meta is built but off for this release. |
 
 ## Deploying to Vercel

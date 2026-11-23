@@ -1,6 +1,7 @@
 import { trailingRange } from "@tuego/core";
 import { getDb } from "@/db/client";
 import { env } from "@/lib/env";
+import { syncAnalytics } from "@/server/analytics";
 import { pruneRateLimits } from "@/server/rate-limit";
 import { DbSyncService } from "@/server/sync-service";
 
@@ -14,7 +15,9 @@ export async function GET(req: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const db = getDb();
-  const jobs = await new DbSyncService(db).syncAll(trailingRange(env.syncLookbackDays()), "cron", "vercel-cron");
+  const range = trailingRange(env.syncLookbackDays());
+  const jobs = await new DbSyncService(db).syncAll(range, "cron", "vercel-cron");
+  jobs.push(await syncAnalytics(db, range, "cron", "vercel-cron"));
   await pruneRateLimits(db);
   return Response.json({ jobs: jobs.map((j) => ({ id: j.id, status: j.status, error: j.error, result: j.result })) });
 }

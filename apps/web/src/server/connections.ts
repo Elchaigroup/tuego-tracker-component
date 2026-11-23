@@ -55,7 +55,8 @@ export async function saveConnection(
   accounts: AdAccount[],
   actor: string,
 ): Promise<ConnectionRecord> {
-  const pinned = process.env[`${platform.toUpperCase()}_AD_ACCOUNT_ID`];
+  // Accept IDs as written in the platform UI, e.g. Google's 982-721-2174.
+  const pinned = process.env[`${platform.toUpperCase()}_AD_ACCOUNT_ID`]?.replace(/[\s-]/g, "").replace(/^act_/, "");
   const chosen = (pinned && accounts.find((a) => a.id === pinned)) || (accounts.length === 1 ? accounts[0] : undefined);
   const now = new Date().toISOString();
   const values = {

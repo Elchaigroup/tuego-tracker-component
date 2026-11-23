@@ -24,7 +24,9 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
             <th>Impr.</th>
             <th>Clicks</th>
             <th>CTR</th>
+            <th>Video views</th>
             <th>Platform conv.</th>
+            {report.hasTraffic && <th>Site sessions</th>}
             <th>Enquiries</th>
             <th>Unique contacts</th>
             <th>Qualified contacts</th>
@@ -40,12 +42,14 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                     <strong>{c.campaignName}</strong>
                     <div className="tt-sub">
                       {LABELS.platform[c.platform]}
+                      {c.campaignStatus ? ` · ${formatStatus(c.campaignStatus)}` : ""}
                       {c.utmCampaign ? ` · utm_campaign=${c.utmCampaign}` : ""}
                     </div>
                   </>
                 }
                 m={c}
                 currency={currency}
+                traffic={report.hasTraffic}
               />
               {showCreatives &&
                 c.creatives.map((cr, i) => (
@@ -60,19 +64,21 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                     }
                     m={cr}
                     currency={currency}
+                    traffic={report.hasTraffic}
                   />
                 ))}
             </Fragment>
           ))}
         </tbody>
         <tfoot>
-          <Row name={<strong>Total (paid, matched)</strong>} m={report.totals} currency={currency} />
+          <Row name={<strong>Total (paid, matched)</strong>} m={report.totals} currency={currency} traffic={report.hasTraffic} />
         </tfoot>
       </table>
       <p className="tt-sub">
         Cost per qualified enquiry = spend ÷ unique qualified contacts. Rows above the {formatMoney(report.benchmark, currency)} benchmark are
         highlighted. {report.unattributed.enquiries} enquir{report.unattributed.enquiries === 1 ? "y" : "ies"} (
         {report.unattributed.qualifiedContacts} qualified) did not match a synced campaign and are not in these rows.
+        {report.hasTraffic && ` ${formatInt(report.unattributed.sessions)} GA4 sessions came from other sources.`}
       </p>
     </div>
   );
@@ -80,10 +86,17 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
 
 type Metrics = Pick<
   CampaignRow,
-  "spend" | "impressions" | "clicks" | "platformConversions" | "enquiries" | "uniqueContacts" | "qualifiedContacts" | "costPerQualified" | "overBenchmark"
+  "spend" | "impressions" | "clicks" | "videoViews" | "platformConversions" | "sessions" | "enquiries" | "uniqueContacts" | "qualifiedContacts" | "costPerQualified" | "overBenchmark"
 >;
 
-function Row({ name, m, currency, nested }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean }) {
+/** ACTIVE → Active, PAUSED → Paused, ENABLED → Active (Google's word for running). */
+function formatStatus(status: string): string {
+  const s = status.toUpperCase();
+  if (s === "ENABLED" || s === "ACTIVE") return "Active";
+  return s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ");
+}
+
+function Row({ name, m, currency, nested, traffic }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean; traffic?: boolean }) {
   return (
     <tr className={cx(nested && "tt-row-nested", m.overBenchmark && "tt-row-over")}>
       <td>{name}</td>
@@ -91,7 +104,9 @@ function Row({ name, m, currency, nested }: { name: ReactNode; m: Metrics; curre
       <td>{formatInt(m.impressions)}</td>
       <td>{formatInt(m.clicks)}</td>
       <td>{formatPct(ctr(m.clicks, m.impressions))}</td>
+      <td>{formatInt(m.videoViews)}</td>
       <td>{formatInt(Math.round(m.platformConversions * 100) / 100)}</td>
+      {traffic && <td>{formatInt(m.sessions)}</td>}
       <td>{formatInt(m.enquiries)}</td>
       <td>{formatInt(m.uniqueContacts)}</td>
       <td>{formatInt(m.qualifiedContacts)}</td>

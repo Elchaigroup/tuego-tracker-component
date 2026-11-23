@@ -10,6 +10,7 @@ import { requireAdmin } from "@/lib/session";
 import { chooseAccount, disconnect } from "@/server/connections";
 import { setCampaignUtm } from "@/server/reporting";
 import { addReviewer, setReviewerActive } from "@/server/reviewers";
+import { syncAnalytics } from "@/server/analytics";
 import { DbSyncService } from "@/server/sync-service";
 
 const platform = z.enum(PLATFORMS);
@@ -45,6 +46,12 @@ export async function syncNowAction(fd: FormData) {
   const p = platform.parse(fd.get("platform"));
   const job = await new DbSyncService(getDb()).syncPlatform({ platform: p, range: trailingRange(env.syncLookbackDays()) }, "manual", admin.email);
   done(`synced=${p}&job=${job.status}`);
+}
+
+export async function syncAnalyticsAction() {
+  const admin = await requireAdmin();
+  const job = await syncAnalytics(getDb(), trailingRange(env.syncLookbackDays()), "manual", admin.email);
+  done(`synced=ga4&job=${job.status}`);
 }
 
 export async function disconnectAction(fd: FormData) {

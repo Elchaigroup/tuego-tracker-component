@@ -112,7 +112,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
 
     async fetchDailyInsights(ctx, range: DateRange): Promise<DailyInsight[]> {
       const account = `urn%3Ali%3AsponsoredAccount%3A${ctx.accountId}`;
-      const fields = "pivotValues,dateRange,costInLocalCurrency,impressions,clicks,externalWebsiteConversions";
+      const fields = "pivotValues,dateRange,costInLocalCurrency,impressions,clicks,videoViews,externalWebsiteConversions";
       const path =
         `/adAnalytics?q=statistics&pivots=List(CAMPAIGN,CREATIVE)&timeGranularity=DAILY` +
         `&dateRange=(start:${liDate(range.from)},end:${liDate(range.to)})` +
@@ -125,6 +125,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
             costInLocalCurrency?: string;
             impressions?: number;
             clicks?: number;
+            videoViews?: number;
             externalWebsiteConversions?: number;
           }[];
         }>(ctx.accessToken, path),
@@ -151,6 +152,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
           currency,
           impressions: num(e.impressions),
           clicks: num(e.clicks),
+          videoViews: num(e.videoViews),
           conversions: num(e.externalWebsiteConversions),
         } satisfies DailyInsight;
       });

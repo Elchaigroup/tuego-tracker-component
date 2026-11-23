@@ -111,12 +111,12 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
         campaign: { id: string; name: string };
         adGroupAd: { ad: { id: string; name?: string } };
         segments: { date: string };
-        metrics: { costMicros?: string; impressions?: string; clicks?: string; conversions?: number };
+        metrics: { costMicros?: string; impressions?: string; clicks?: string; videoTrueviewViews?: string; conversions?: number };
       };
       const rows = await gaql<Row>(
         ctx,
         `SELECT customer.currency_code, campaign.id, campaign.name, ad_group_ad.ad.id, ad_group_ad.ad.name, segments.date, ` +
-          `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM ad_group_ad ` +
+          `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.video_trueview_views, metrics.conversions FROM ad_group_ad ` +
           `WHERE segments.date BETWEEN '${range.from}' AND '${range.to}'`,
       );
       return rows.map((r) => ({
@@ -130,6 +130,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
         currency: r.customer.currencyCode ?? "USD",
         impressions: num(r.metrics.impressions),
         clicks: num(r.metrics.clicks),
+        videoViews: num(r.metrics.videoTrueviewViews),
         conversions: num(r.metrics.conversions),
       }));
     },

@@ -8,5 +8,6 @@ export { CampaignPerformance, type CampaignPerformanceProps } from "./CampaignPe
 export { CostPerQualifiedEnquiryCard, StatCard, type CostPerQualifiedEnquiryCardProps } from "./CostPerQualifiedEnquiryCard";
 export { ConnectorStatusCard, type ConnectorStatusCardProps, type ConnectorState } from "./ConnectorStatusCard";
 export { ReviewerList, type ReviewerListProps, type ReviewerRow } from "./ReviewerList";
+export { SiteTrafficTable, AnalyticsStatusCard, type SiteTrafficRow, type AnalyticsStatusCardProps } from "./SiteTraffic";
 export { StatusBadge } from "./StatusBadge";
 export * from "./format";

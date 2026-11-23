@@ -114,7 +114,7 @@ describe("buildPerformanceReport", () => {
       enquiry({ contactId: "org", utmCampaign: null, status: "qualified" }),
       enquiry({ contactId: "p9", utmCampaign: "search_brand", status: "qualified" }),
     ]);
-    expect(report.unattributed).toEqual({ enquiries: 1, uniqueContacts: 1, qualifiedContacts: 1 });
+    expect(report.unattributed).toEqual({ enquiries: 1, uniqueContacts: 1, qualifiedContacts: 1, sessions: 0 });
     expect(report.totals.spend).toBe(850);
     expect(report.totals.qualifiedContacts).toBe(1);
     expect(report.totals.costPerQualified).toBe(850);
@@ -150,5 +150,27 @@ describe("buildPerformanceReport aliases", () => {
     expect(report.campaigns[0]!.utmCampaign).toBe("tuego_launch");
     expect(report.campaigns[0]!.creatives[0]!.qualifiedContacts).toBe(2);
     expect(report.totals.costPerQualified).toBe(200);
+  });
+});
+
+describe("buildPerformanceReport traffic", () => {
+  it("adds GA4 sessions to the matching campaign and creative, and keeps the rest unattributed", () => {
+    const report = buildPerformanceReport(
+      [insight({ utmCampaign: ["tuego_launch", "c1"], utmContent: ["video_a", "cr1"], spend: 100, videoViews: 40 })],
+      [],
+      undefined,
+      [
+        { utmCampaign: "TUEGO_LAUNCH", utmContent: "cr1", sessions: 30 },
+        { utmCampaign: "c1", utmContent: null, sessions: 5 },
+        { utmCampaign: null, utmContent: null, sessions: 200 },
+      ],
+    );
+    const c = report.campaigns[0]!;
+    expect(c.sessions).toBe(35);
+    expect(c.videoViews).toBe(40);
+    expect(c.creatives.find((x) => x.creativeId === "cr1")!.sessions).toBe(30);
+    expect(report.totals.sessions).toBe(35);
+    expect(report.unattributed.sessions).toBe(200);
+    expect(report.hasTraffic).toBe(true);
   });
 });

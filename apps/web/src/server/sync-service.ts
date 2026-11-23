@@ -104,6 +104,7 @@ export class DbSyncService implements SyncService {
             row.spend = (row.spend ?? 0) + i.spend;
             row.impressions = (row.impressions ?? 0) + i.impressions;
             row.clicks = (row.clicks ?? 0) + i.clicks;
+            row.videoViews = (row.videoViews ?? 0) + i.videoViews;
             row.conversions = (row.conversions ?? 0) + i.conversions;
           } else {
             byKey.set(key, {
@@ -115,6 +116,7 @@ export class DbSyncService implements SyncService {
               currency: i.currency,
               impressions: i.impressions,
               clicks: i.clicks,
+              videoViews: i.videoViews,
               conversions: i.conversions,
               jobId: job!.id,
               syncedAt: now,

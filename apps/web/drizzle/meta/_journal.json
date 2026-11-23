@@ -8,6 +8,13 @@
       "when": 1795422274957,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795423932131,
+      "tag": "0001_ga4_traffic_and_video_views",
+      "breakpoints": true
     }
   ]
 }

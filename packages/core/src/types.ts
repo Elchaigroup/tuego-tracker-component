@@ -130,6 +130,8 @@ export interface DailyInsight {
   currency: string;
   impressions: number;
   clicks: number;
+  /** Video views as the platform defines them (LinkedIn video views, Google TrueView views, Meta 3-second views). */
+  videoViews: number;
   conversions: number;
 }
 

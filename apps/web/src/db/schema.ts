@@ -201,12 +201,35 @@ export const adInsightsDaily = pgTable(
     currency: text("currency").notNull().default("USD"),
     impressions: integer("impressions").notNull().default(0),
     clicks: integer("clicks").notNull().default(0),
+    videoViews: integer("video_views").notNull().default(0),
     conversions: numeric("conversions", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
     jobId: uuid("job_id"),
     isSample: boolean("is_sample").notNull().default(false),
     syncedAt: ts("synced_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.platform, t.date, t.campaignId, t.creativeId] })],
+);
+
+/** Daily GA4 sessions by utm campaign / source / medium / content. Blank dimensions are stored as ''. */
+export const siteTrafficDaily = pgTable(
+  "site_traffic_daily",
+  {
+    source: text("source").notNull().default("ga4"),
+    propertyId: text("property_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    utmCampaign: text("utm_campaign").notNull().default(""),
+    utmSource: text("utm_source").notNull().default(""),
+    utmMedium: text("utm_medium").notNull().default(""),
+    utmContent: text("utm_content").notNull().default(""),
+    sessions: integer("sessions").notNull().default(0),
+    engagedSessions: integer("engaged_sessions").notNull().default(0),
+    totalUsers: integer("total_users").notNull().default(0),
+    keyEvents: numeric("key_events", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+    jobId: uuid("job_id"),
+    isSample: boolean("is_sample").notNull().default(false),
+    syncedAt: ts("synced_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.propertyId, t.date, t.utmCampaign, t.utmSource, t.utmMedium, t.utmContent] })],
 );
 
 /**

@@ -1,9 +1,10 @@
 import { PLATFORMS, LABELS } from "@tuego/core";
-import { ConnectorStatusCard, ReviewerList, formatDateTime } from "@tuego/ui";
+import { AnalyticsStatusCard, ConnectorStatusCard, ReviewerList, formatDateTime } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { schema } from "@/db/client";
 import { env, redirectUri } from "@/lib/env";
 import { requireUser } from "@/lib/session";
+import { ga4Status } from "@/server/analytics";
 import { listConnections, platformState } from "@/server/connections";
 import { listCampaignMappings } from "@/server/reporting";
 import { listReviewers } from "@/server/reviewers";
@@ -13,6 +14,7 @@ import {
   chooseAccountAction,
   disconnectAction,
   setCampaignUtmAction,
+  syncAnalyticsAction,
   syncNowAction,
   toggleReviewerAction,
 } from "./actions";
@@ -30,12 +32,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const isAdmin = user.role === "admin";
   const db = getDb();
-  const [reviewers, connections, jobs, campaigns, sites] = await Promise.all([
+  const [reviewers, connections, jobs, campaigns, sites, ga4] = await Promise.all([
     listReviewers(db),
     listConnections(db),
     recentJobs(db, 20),
     listCampaignMappings(db),
     db.select().from(schema.sites),
+    ga4Status(db),
   ]);
 
   return (
@@ -43,7 +46,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <h1>Settings</h1>
       {sp.error && <p className="banner banner-error">Something went wrong: {sp.error.replace(/_/g, " ")}.</p>}
       {sp.connected && <p className="banner">{LABELS.platform[sp.connected as keyof typeof LABELS.platform] ?? sp.connected} connected.</p>}
-      {sp.synced && <p className="banner">Sync finished: {sp.job}.</p>}
+      {sp.synced === "ga4" && <p className="banner">GA4 sync finished: {sp.job}.</p>}
+      {sp.synced && sp.synced !== "ga4" && <p className="banner">Sync finished: {sp.job}.</p>}
 
       <ReviewerList
         reviewers={reviewers}
@@ -97,6 +101,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
             );
           })}
+          <AnalyticsStatusCard
+            state={ga4.state}
+            propertyId={ga4.propertyId}
+            serviceAccountEmail={ga4.serviceAccountEmail}
+            keyError={ga4.keyError}
+            lastSync={
+              ga4.lastJob
+                ? { status: ga4.lastJob.status, finishedAt: ga4.lastJob.finishedAt, error: ga4.lastJob.error, rows: (ga4.lastJob.result as { rows?: number } | null)?.rows }
+                : null
+            }
+            syncAction={isAdmin ? syncAnalyticsAction : undefined}
+          />
         </div>
       </section>
 
@@ -206,7 +222,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <tr key={j.id}>
                     <td>{formatDateTime(j.startedAt)}</td>
                     <td>{j.kind}</td>
-                    <td>{(j.params as { platform?: string } | null)?.platform ?? "—"}</td>
+                    <td>{(j.params as { platform?: string; source?: string } | null)?.platform ?? (j.params as { source?: string } | null)?.source ?? "—"}</td>
                     <td>
                       {j.trigger}
                       {j.createdBy && <div className="tt-sub">{j.createdBy}</div>}

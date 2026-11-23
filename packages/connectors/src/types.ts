@@ -49,7 +49,7 @@ export interface AdPlatformConnector {
 export class ConnectorError extends Error {
   constructor(
     message: string,
-    readonly platform: Platform,
+    readonly platform: Platform | "ga4",
     readonly status?: number,
     readonly body?: string,
   ) {

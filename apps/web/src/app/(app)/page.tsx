@@ -1,5 +1,5 @@
 import { PLATFORMS } from "@tuego/core";
-import { CampaignPerformance, ConnectorStatusCard, CostPerQualifiedEnquiryCard, StatCard, formatInt, formatMoney } from "@tuego/ui";
+import { CampaignPerformance, ConnectorStatusCard, CostPerQualifiedEnquiryCard, SiteTrafficTable, StatCard, formatInt, formatMoney } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { listConnections, platformState } from "@/server/connections";
 import { lastDays, loadDashboard } from "@/server/reporting";
@@ -51,15 +51,27 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <div className="grid">
         <CostPerQualifiedEnquiryCard spend={report.totals.spend} qualifiedContacts={report.totals.qualifiedContacts} benchmark={report.benchmark} currency={currency} />
-        <StatCard label="Spend" value={formatMoney(report.totals.spend, currency)} hint={`${formatInt(report.totals.clicks)} clicks · ${formatInt(report.totals.platformConversions)} platform conversions`} />
+        <StatCard label="Spend" value={formatMoney(report.totals.spend, currency)} hint={`${formatInt(report.totals.impressions)} impressions · ${formatInt(report.totals.clicks)} clicks · ${formatInt(report.totals.videoViews)} video views · ${formatInt(report.totals.platformConversions)} platform conversions`} />
         <StatCard label="Site enquiries" value={formatInt(report.totals.enquiries)} hint={`${formatInt(data.allEnquiries)} including unattributed`} />
         <StatCard label="Unique contacts" value={formatInt(report.totals.uniqueContacts)} hint="From matched campaigns" />
         <StatCard label="Qualified unique contacts" value={formatInt(report.totals.qualifiedContacts)} />
+        {report.hasTraffic && (
+          <StatCard
+            label="Site sessions (GA4)"
+            value={formatInt(report.totals.sessions)}
+            hint={`From matched campaigns · ${formatInt(report.totals.sessions + report.unattributed.sessions)} in total`}
+          />
+        )}
       </div>
 
       <section className="tt-card">
         <h3 className="tt-h3">By campaign and creative</h3>
         <CampaignPerformance report={report} currency={currency} />
+      </section>
+
+      <section className="tt-card">
+        <h3 className="tt-h3">Website traffic (Google Analytics 4)</h3>
+        <SiteTrafficTable rows={data.traffic} />
       </section>
 
       <div className="grid">

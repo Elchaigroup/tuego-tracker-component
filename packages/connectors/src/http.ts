@@ -3,7 +3,7 @@ import { ConnectorError, type FetchLike, type TokenSet } from "./types";
 
 export async function requestJson<T>(
   fetchImpl: FetchLike,
-  platform: Platform,
+  platform: Platform | "ga4",
   url: string,
   init: RequestInit = {},
 ): Promise<T> {

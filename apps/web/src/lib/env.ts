@@ -23,6 +23,11 @@ export const env = {
   devLogin: () => process.env.NODE_ENV === "development" && bool(process.env.AUTH_DEV_LOGIN, false),
   googleAuthConfigured: () => Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET),
 
+  ga4PropertyId: () => (process.env.GA4_PROPERTY_ID ?? "").trim(),
+  /** Service-account JSON key, raw or base64. Keep it in the deployment's secret store (Vercel env), never in git. */
+  ga4ServiceAccountKey: () => process.env.GA4_SERVICE_ACCOUNT_KEY ?? "",
+  ga4Enabled: () => bool(process.env.GA4_ENABLED, true),
+
   platformEnabled: (p: Platform): boolean =>
     ({
       linkedin: bool(process.env.LINKEDIN_ENABLED, true),

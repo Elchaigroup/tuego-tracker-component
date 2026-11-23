@@ -129,6 +129,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         currency: r.account_currency ?? "USD",
         impressions: num(r.impressions),
         clicks: num(r.clicks),
+        videoViews: (r.actions ?? []).filter((a) => a.action_type === "video_view").reduce((s, a) => s + num(a.value), 0),
         conversions: (r.actions ?? []).filter((a) => conversionTypes.has(a.action_type)).reduce((s, a) => s + num(a.value), 0),
       }));
     },

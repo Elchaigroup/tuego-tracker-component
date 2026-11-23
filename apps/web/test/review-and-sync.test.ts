@@ -8,6 +8,7 @@ import { listAudit, saveReview } from "@/server/enquiries";
 import { handleIngestPost } from "@/server/ingest";
 import { loadDashboard } from "@/server/reporting";
 import { DbSyncService } from "@/server/sync-service";
+import { syncAnalytics } from "@/server/analytics";
 import { payload, post, seedSite, testDb } from "./helpers";
 
 let db: Db;
@@ -74,8 +75,8 @@ describe("sync service and dashboard", () => {
     listAccounts: async () => [],
     fetchCampaigns: async () => [{ id: "111", name: "TUEGO Launch", status: "ACTIVE", creatives: [{ id: "999", name: "Video A" }] }],
     fetchDailyInsights: async (_ctx, range) => [
-      { platform: "linkedin", date: range.from, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 20, conversions: 1 },
-      { platform: "linkedin", date: range.to, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 25, conversions: 0 },
+      { platform: "linkedin", date: range.from, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 20, videoViews: 300, conversions: 1 },
+      { platform: "linkedin", date: range.to, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 25, videoViews: 200, conversions: 0 },
     ],
   };
 
@@ -104,6 +105,8 @@ describe("sync service and dashboard", () => {
     const data = await loadDashboard(db, range);
     const c = data.report.campaigns[0]!;
     expect(c.spend).toBe(500);
+    expect(c.videoViews).toBe(500);
+    expect(c.campaignStatus).toBe("ACTIVE");
     expect(c.qualifiedContacts).toBe(1); // only the audit test's enquiry was qualified
     expect(c.costPerQualified).toBe(500);
     expect(c.overBenchmark).toBe(true);
@@ -116,5 +119,33 @@ describe("sync service and dashboard", () => {
     expect(job.error).toContain("401");
     const [conn] = await db.select().from(platformConnections);
     expect(conn!.lastError).toContain("401");
+  });
+});
+
+describe("GA4 analytics sync", () => {
+  it("skips without credentials, then stores traffic and adds sessions to the matching campaign", async () => {
+    process.env.GA4_PROPERTY_ID = "563713184";
+    const range = { from: "2026-11-20", to: "2026-11-21" };
+    const skipped = await syncAnalytics(db, range, "manual", "t", () => null);
+    expect(skipped.status).toBe("skipped");
+
+    const fakeGa = {
+      source: "ga4" as const,
+      checkAccess: async () => ({ propertyName: "properties/563713184" }),
+      fetchDailyTraffic: async () => [
+        { date: "2026-11-20", utmCampaign: "tuego_launch", utmSource: "linkedin", utmMedium: "paid_social", utmContent: "999", sessions: 30, engagedSessions: 20, totalUsers: 28, keyEvents: 1 },
+        { date: "2026-11-20", utmCampaign: null, utmSource: "google", utmMedium: "organic", utmContent: null, sessions: 12, engagedSessions: 6, totalUsers: 12, keyEvents: 0 },
+      ],
+    };
+    const job = await syncAnalytics(db, range, "cron", undefined, () => fakeGa);
+    expect(job.status).toBe("succeeded");
+    expect(job.kind).toBe("analytics_sync");
+    await syncAnalytics(db, range, "cron", undefined, () => fakeGa); // re-run replaces, not doubles
+
+    const data = await loadDashboard(db, range);
+    expect(data.report.hasTraffic).toBe(true);
+    expect(data.report.campaigns[0]!.sessions).toBe(30);
+    expect(data.report.unattributed.sessions).toBe(12);
+    expect(data.traffic.reduce((s, t) => s + t.sessions, 0)).toBe(42);
   });
 });

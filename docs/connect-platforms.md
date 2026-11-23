@@ -1,6 +1,15 @@
-# Connecting the ad platforms
+# Connecting the ad platforms and GA4
 
-The tracker reads spend, impressions, clicks and conversions from each platform's API. It asks for **read-only** scopes and never sends enquiry data or any personal data to an ad platform.
+Accounts in scope (from Jasna's request, 2026-11-23), all read-only:
+
+| Source | Account | Env var |
+|---|---|---|
+| Google Analytics 4 | TUEGO property `563713184` | `GA4_PROPERTY_ID` |
+| Google Ads | TUEGO account `982-721-2174` | `GOOGLE_ADS_AD_ACCOUNT_ID` |
+| LinkedIn Ads | Elchai Group account `560043888` | `LINKEDIN_AD_ACCOUNT_ID` |
+| Meta | later | `META_AD_ACCOUNT_ID` |
+
+The tracker reads campaign status, spend, impressions, clicks, video views and reported conversions from each ad platform's API, and sessions from GA4. Qualified enquiries come only from the tracker's own enquiry records. It asks for **read-only** scopes and never sends enquiry data or any personal data to an ad platform.
 
 In the steps below, `TRACKER_URL` is where the tracker runs, for example `https://tracker.elchaigroup.com` (production) or `http://localhost:3210` (local). Register both redirect URIs if you want to test locally.
 
@@ -9,6 +18,7 @@ In the steps below, `TRACKER_URL` is where the tracker runs, for example `https:
 | LinkedIn | `TRACKER_URL/api/connect/linkedin/callback` | `r_ads`, `r_ads_reporting` | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` |
 | Google Ads | `TRACKER_URL/api/connect/google_ads/callback` | `https://www.googleapis.com/auth/adwords` | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID` |
 | Meta (off for now) | `TRACKER_URL/api/connect/meta/callback` | `ads_read` | `META_APP_ID`, `META_APP_SECRET`, `META_ENABLED=true` |
+| GA4 | none: service account | `https://www.googleapis.com/auth/analytics.readonly` | `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_KEY` |
 | Sign-in (not an ad platform) | `TRACKER_URL/api/auth/callback/google` | `openid email profile` | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` |
 
 After the credentials are in the environment, an **admin** opens **Settings → Ad platforms → Connect**, approves access, and (if they can see several ad accounts) picks the account to sync. The daily sync then runs at 03:00 UTC; **Sync now** runs it on demand.
@@ -78,7 +88,23 @@ This is separate from the Ads client, though it can live in the same Cloud proje
 
 ---
 
-## 3. Meta: app for the Marketing API (built, switched off)
+## 3. Google Analytics 4: service account (read-only)
+
+GA4 uses a **service account** instead of an OAuth link: you create it once, and Jasna grants its email Viewer access on the property.
+
+1. In Google Cloud Console (same project as the Ads client is fine): **APIs & Services → Library** → enable **Google Analytics Data API**.
+2. **IAM & Admin → Service accounts → Create service account**, e.g. `tuego-tracker-ga4`. It needs **no** Cloud roles. Its email looks like `tuego-tracker-ga4@<project-id>.iam.gserviceaccount.com`. This is the email to send Jasna.
+3. On the service account: **Keys → Add key → JSON**. A file downloads. Do not email it or commit it.
+   - If your organisation blocks key creation (policy `iam.disableServiceAccountKeyCreation`), an org admin must allow it for this project.
+4. Put the key in the tracker's secret store: locally, add `GA4_SERVICE_ACCOUNT_KEY=` followed by the base64 of the file (`base64 -i key.json`) to `apps/web/.env.local`; in production, add the same value as a **Vercel environment variable** (encrypted, marked Sensitive). Then delete the downloaded file.
+5. Jasna: in GA4, **Admin → Property → Property access management → + → Add users**, enter the service account email, role **Viewer**, untick "Notify new users", **Add**.
+6. In the tracker, **Settings → Google Analytics 4 → Sync now**. The card shows the service account email it is using.
+
+What it reads: daily sessions, engaged sessions, users and key events by session campaign, source, medium and manual ad content. The dashboard adds GA4 sessions to each campaign and creative using the same `utm_campaign` / `utm_content` matching as enquiries.
+
+---
+
+## 4. Meta: app for the Marketing API (built, switched off)
 
 Meta tagging is off for this release, so `META_ENABLED=false` by default. When you turn it on:
 

@@ -12,3 +12,4 @@
 - 2026-11-23 08:30 UTC: Seed script with labelled sample data; README, platform connection guide, ingest contract and phase-two notes.
 - 2026-11-23 08:31 UTC: Ingest CORS also allows the Accept header; site:create defaults to https://www.tuego.ai and https://tuego.ai; test for the site's null-field payload.
 - 2026-11-23 08:44 UTC: AUTH_DISABLED=true turns sign-in off for internal use; everyone acts as one internal admin.
+- 2026-11-23 08:54 UTC: Campaign status and video views from all ad platforms (Google: metrics.video_trueview_views); GA4 sessions through a read-only service account, matched to campaigns; account IDs from Jasna's request pinned in .env.example.

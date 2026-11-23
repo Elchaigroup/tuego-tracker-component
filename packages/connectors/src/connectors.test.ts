@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createGoogleAdsConnector, createLinkedInConnector, createMetaConnector, ConnectorError } from "./index";
+import { generateKeyPairSync } from "node:crypto";
+import { createGa4Connector, createGoogleAdsConnector, createLinkedInConnector, createMetaConnector, ConnectorError, parseServiceAccountKey } from "./index";
 
 type Route = [match: (url: string, init?: RequestInit) => boolean, body: unknown, status?: number];
 
@@ -24,7 +25,7 @@ describe("LinkedIn connector", () => {
         elements: [{
           pivotValues: ["urn:li:sponsoredCampaign:111", "urn:li:sponsoredCreative:999"],
           dateRange: { start: { year: 2026, month: 11, day: 20 }, end: { year: 2026, month: 11, day: 20 } },
-          costInLocalCurrency: "123.45", impressions: 5000, clicks: 40, externalWebsiteConversions: 2,
+          costInLocalCurrency: "123.45", impressions: 5000, clicks: 40, videoViews: 900, externalWebsiteConversions: 2,
         }],
       }],
       [(u) => u.includes("/adCampaigns"), { elements: [{ id: 111, name: "TUEGO Launch", status: "ACTIVE" }] }],
@@ -35,7 +36,7 @@ describe("LinkedIn connector", () => {
     const rows = await li.fetchDailyInsights({ accessToken: "t", accountId: "42" }, range);
     expect(rows).toEqual([{
       platform: "linkedin", date: "2026-11-20", campaignId: "111", campaignName: "TUEGO Launch",
-      creativeId: "999", creativeName: "Video A", spend: 123.45, currency: "USD", impressions: 5000, clicks: 40, conversions: 2,
+      creativeId: "999", creativeName: "Video A", spend: 123.45, currency: "USD", impressions: 5000, clicks: 40, videoViews: 900, conversions: 2,
     }]);
     const analytics = calls.find((c) => c.url.includes("/adAnalytics"))!;
     expect(analytics.url).toContain("pivots=List(CAMPAIGN,CREATIVE)");
@@ -66,12 +67,13 @@ describe("Google Ads connector", () => {
         campaign: { id: "7", name: "Search Brand" },
         adGroupAd: { ad: { id: "70", name: "RSA 1" } },
         segments: { date: "2026-11-20" },
-        metrics: { costMicros: "45500000", impressions: "900", clicks: "30", conversions: 1.5 },
+        metrics: { costMicros: "45500000", impressions: "900", clicks: "30", videoTrueviewViews: "120", conversions: 1.5 },
       }],
     }]]]);
     const g = createGoogleAdsConnector({ clientId: "c", clientSecret: "s", developerToken: "dev", loginCustomerId: "123-456-7890", fetch: impl });
     const rows = await g.fetchDailyInsights({ accessToken: "t", accountId: "111-222-3333" }, range);
-    expect(rows[0]).toMatchObject({ campaignId: "7", creativeId: "70", spend: 45.5, clicks: 30, conversions: 1.5 });
+    expect(rows[0]).toMatchObject({ campaignId: "7", creativeId: "70", spend: 45.5, clicks: 30, videoViews: 120, conversions: 1.5 });
+    expect(JSON.parse(String(calls[0]!.init?.body)).query).toContain("metrics.video_trueview_views");
     expect(calls[0]!.url).toContain("/customers/1112223333/googleAds:searchStream");
     const headers = calls[0]!.init?.headers as Record<string, string>;
     expect(headers["developer-token"]).toBe("dev");
@@ -94,14 +96,51 @@ describe("Meta connector", () => {
       [(u) => u === page2, { data: [{ campaign_id: "c", campaign_name: "C", ad_id: "a2", ad_name: "A2", spend: "5", impressions: "10", clicks: "1", date_start: "2026-11-21" }] }],
       [(u) => u.includes("/insights"), {
         data: [{ campaign_id: "c", campaign_name: "C", ad_id: "a1", ad_name: "A1", spend: "10.5", impressions: "100", clicks: "4", date_start: "2026-11-20",
-          actions: [{ action_type: "lead", value: "2" }, { action_type: "link_click", value: "4" }] }],
+          actions: [{ action_type: "lead", value: "2" }, { action_type: "video_view", value: "50" }] }],
         paging: { next: page2 },
       }],
     ]);
     const m = createMetaConnector({ appId: "a", appSecret: "s", fetch: impl });
     const rows = await m.fetchDailyInsights({ accessToken: "t", accountId: "5" }, range);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ creativeId: "a1", spend: 10.5, conversions: 2 });
+    expect(rows[0]).toMatchObject({ creativeId: "a1", spend: 10.5, conversions: 2, videoViews: 50 });
     expect(rows[1]).toMatchObject({ creativeId: "a2", conversions: 0 });
+  });
+});
+
+describe("GA4 connector", () => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const key = { client_email: "tracker@project.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
+
+  it("signs a service-account JWT and maps the report by campaign and ad content", async () => {
+    const { impl, calls } = mockFetch([
+      [(u) => u.includes("oauth2.googleapis.com/token"), { access_token: "ga-token", expires_in: 3600 }],
+      [(u) => u.includes(":runReport"), {
+        rows: [
+          { dimensionValues: [{ value: "20261120" }, { value: "tuego_launch" }, { value: "linkedin" }, { value: "paid_social" }, { value: "910000001" }],
+            metricValues: [{ value: "40" }, { value: "25" }, { value: "38" }, { value: "2" }] },
+          { dimensionValues: [{ value: "20261120" }, { value: "(direct)" }, { value: "(direct)" }, { value: "(none)" }, { value: "(not set)" }],
+            metricValues: [{ value: "10" }, { value: "4" }, { value: "9" }, { value: "0" }] },
+        ],
+      }],
+    ]);
+    const ga = createGa4Connector({ propertyId: "563713184", serviceAccount: key, fetch: impl });
+    const rows = await ga.fetchDailyTraffic(range);
+    expect(rows[0]).toEqual({ date: "2026-11-20", utmCampaign: "tuego_launch", utmSource: "linkedin", utmMedium: "paid_social", utmContent: "910000001", sessions: 40, engagedSessions: 25, totalUsers: 38, keyEvents: 2 });
+    expect(rows[1]).toMatchObject({ utmCampaign: null, utmContent: null, sessions: 10 });
+
+    const tokenCall = calls.find((c) => c.url.includes("oauth2"))!;
+    const assertion = new URLSearchParams(String(tokenCall.init?.body)).get("assertion")!;
+    const claims = JSON.parse(Buffer.from(assertion.split(".")[1]!, "base64url").toString());
+    expect(claims).toMatchObject({ iss: key.client_email, scope: "https://www.googleapis.com/auth/analytics.readonly" });
+    const report = calls.find((c) => c.url.includes(":runReport"))!;
+    expect(report.url).toContain("/properties/563713184:runReport");
+    expect((report.init?.headers as Record<string, string>).Authorization).toBe("Bearer ga-token");
+  });
+
+  it("parses a key given as JSON or base64", () => {
+    const json = JSON.stringify(key);
+    expect(parseServiceAccountKey(json).client_email).toBe(key.client_email);
+    expect(parseServiceAccountKey(Buffer.from(json).toString("base64")).client_email).toBe(key.client_email);
   });
 });

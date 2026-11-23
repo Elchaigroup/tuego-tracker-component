@@ -1,7 +1,7 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { buildPerformanceReport, isoDate, type DateRange, type InsightRow, type PerformanceReport, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
-import { adCampaigns, adCreatives, adInsightsDaily, enquiries } from "@/db/schema";
+import { adCampaigns, adCreatives, adInsightsDaily, enquiries, siteTrafficDaily } from "@/db/schema";
 
 export interface DashboardData {
   range: DateRange;
@@ -9,6 +9,8 @@ export interface DashboardData {
   currencies: string[];
   hasSampleData: boolean;
   allEnquiries: number;
+  /** GA4 sessions by campaign, source and medium. */
+  traffic: { utmCampaign: string | null; utmSource: string | null; utmMedium: string | null; sessions: number; engagedSessions: number; totalUsers: number; keyEvents: number }[];
 }
 
 const compact = (...values: (string | null | undefined)[]) => values.filter((v): v is string => Boolean(v));
@@ -24,9 +26,11 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
       currency: adInsightsDaily.currency,
       impressions: adInsightsDaily.impressions,
       clicks: adInsightsDaily.clicks,
+      videoViews: adInsightsDaily.videoViews,
       conversions: adInsightsDaily.conversions,
       isSample: adInsightsDaily.isSample,
       campaignName: adCampaigns.name,
+      campaignStatus: adCampaigns.status,
       campaignUtm: adCampaigns.utmCampaign,
       creativeName: adCreatives.name,
       creativeUtm: adCreatives.utmContent,
@@ -40,6 +44,7 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
     platform: r.platform,
     campaignId: r.campaignId,
     campaignName: r.campaignName ?? r.campaignId,
+    campaignStatus: r.campaignStatus,
     // Match on the explicit tag first, then the platform ID, then the name.
     utmCampaign: compact(r.campaignUtm, r.campaignId, r.campaignName),
     creativeId: r.creativeId || null,
@@ -48,6 +53,7 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
     spend: Number(r.spend),
     impressions: r.impressions,
     clicks: r.clicks,
+    videoViews: r.videoViews,
     conversions: Number(r.conversions),
   }));
 
@@ -63,11 +69,44 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
     .from(enquiries)
     .where(and(gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`));
 
+  const trafficRows = await db
+    .select({
+      utmCampaign: siteTrafficDaily.utmCampaign,
+      utmSource: siteTrafficDaily.utmSource,
+      utmMedium: siteTrafficDaily.utmMedium,
+      utmContent: siteTrafficDaily.utmContent,
+      sessions: siteTrafficDaily.sessions,
+      engagedSessions: siteTrafficDaily.engagedSessions,
+      totalUsers: siteTrafficDaily.totalUsers,
+      keyEvents: siteTrafficDaily.keyEvents,
+      isSample: siteTrafficDaily.isSample,
+    })
+    .from(siteTrafficDaily)
+    .where(and(gte(siteTrafficDaily.date, range.from), lte(siteTrafficDaily.date, range.to)));
+
+  // Group for the traffic table (campaign × source × medium). Users are summed per day, so they over-count repeat visitors.
+  const grouped = new Map<string, DashboardData["traffic"][number]>();
+  for (const t of trafficRows) {
+    const key = [t.utmCampaign, t.utmSource, t.utmMedium].join("|");
+    const g = grouped.get(key) ?? { utmCampaign: t.utmCampaign || null, utmSource: t.utmSource || null, utmMedium: t.utmMedium || null, sessions: 0, engagedSessions: 0, totalUsers: 0, keyEvents: 0 };
+    g.sessions += t.sessions;
+    g.engagedSessions += t.engagedSessions;
+    g.totalUsers += t.totalUsers;
+    g.keyEvents += Number(t.keyEvents);
+    grouped.set(key, g);
+  }
+
   return {
     range,
-    report: buildPerformanceReport(insights, enquiryRows),
+    traffic: [...grouped.values()].sort((a, b) => b.sessions - a.sessions),
+    report: buildPerformanceReport(
+      insights,
+      enquiryRows,
+      undefined,
+      trafficRows.map((t) => ({ utmCampaign: t.utmCampaign || null, utmContent: t.utmContent || null, sessions: t.sessions })),
+    ),
     currencies: [...new Set(insightRows.map((r) => r.currency))],
-    hasSampleData: insightRows.some((r) => r.isSample) || enquiryRows.some((r) => r.isSample),
+    hasSampleData: insightRows.some((r) => r.isSample) || enquiryRows.some((r) => r.isSample) || trafficRows.some((r) => r.isSample),
     allEnquiries: enquiryRows.filter((e) => !e.isSpam).length,
   };
 }

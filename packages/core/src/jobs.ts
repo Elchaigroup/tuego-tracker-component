@@ -3,7 +3,7 @@ import type { DateRange, Platform } from "./types";
 // Seams for phase two (a Claude-driven scheduler). Phase one only uses "platform_sync" jobs fired by Vercel Cron,
 // but every run goes through these types so a scheduler can create, run and read jobs the same way.
 
-export const JOB_KINDS = ["platform_sync", "report"] as const;
+export const JOB_KINDS = ["platform_sync", "analytics_sync", "report"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export const JOB_STATUSES = ["queued", "running", "succeeded", "failed", "skipped"] as const;
