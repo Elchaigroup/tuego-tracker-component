@@ -10,7 +10,7 @@ import { ingestEnquiry } from "../src/server/ingest";
 //   pnpm db:seed            add sample data (replaces earlier sample data)
 //   pnpm db:seed --clear    remove all sample data
 
-const { values } = parseArgs({ options: { clear: { type: "boolean", default: false }, days: { type: "string", default: "30" } } });
+const { values } = parseArgs({ options: { clear: { type: "boolean", default: false }, days: { type: "string", default: "60" } } });
 const db = getDb();
 
 const SAMPLE_SITE = { slug: "sample.local", name: "Sample site (local development)", siteKey: "tsk_sample_local_dev", allowedOrigins: ["http://localhost:3000", "http://localhost:3210"] };

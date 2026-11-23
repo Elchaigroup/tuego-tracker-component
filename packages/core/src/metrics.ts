@@ -111,6 +111,8 @@ export interface PerformanceReport {
   unattributed: Pick<PerformanceMetrics, "enquiries" | "uniqueContacts" | "qualifiedContacts" | "sessions">;
   /** True when analytics traffic was supplied, so the sessions column means something. */
   hasTraffic: boolean;
+  /** Totals per ad platform, each contact counted once per platform. */
+  platforms: Partial<Record<Platform, PerformanceMetrics>>;
 }
 
 const UNMATCHED_CREATIVE = "__unmatched__";
@@ -228,6 +230,12 @@ export function buildPerformanceReport(
 
   const totals = emptyBucket();
   const unattributed = emptyBucket();
+  const platformBuckets = new Map<Platform, Bucket>();
+  const platformBucket = (p: Platform) => {
+    let b = platformBuckets.get(p);
+    if (!b) platformBuckets.set(p, (b = emptyBucket()));
+    return b;
+  };
 
   for (const e of enquiries) {
     if (e.isSpam) continue;
@@ -239,6 +247,7 @@ export function buildPerformanceReport(
     }
     addEnquiry(acc.bucket, e);
     addEnquiry(totals, e);
+    addEnquiry(platformBucket(acc.meta.platform), e);
     const creativeKey = acc.creativeByUtm.get(matchKey(e.utmContent) ?? "") ?? UNMATCHED_CREATIVE;
     let creative = acc.creatives.get(creativeKey);
     if (!creative) {
@@ -257,6 +266,7 @@ export function buildPerformanceReport(
     }
     acc.bucket.sessions += t.sessions;
     totals.sessions += t.sessions;
+    platformBucket(acc.meta.platform).sessions += t.sessions;
     const creativeKey = acc.creativeByUtm.get(matchKey(t.utmContent) ?? "") ?? UNMATCHED_CREATIVE;
     let creative = acc.creatives.get(creativeKey);
     if (!creative) {
@@ -267,6 +277,12 @@ export function buildPerformanceReport(
   }
 
   const campaignRows: CampaignPerformance[] = [...campaigns.values()].map((acc) => {
+    const pb = platformBucket(acc.meta.platform);
+    pb.spend += acc.bucket.spend;
+    pb.impressions += acc.bucket.impressions;
+    pb.clicks += acc.bucket.clicks;
+    pb.videoViews += acc.bucket.videoViews;
+    pb.conversions += acc.bucket.conversions;
     totals.spend += acc.bucket.spend;
     totals.impressions += acc.bucket.impressions;
     totals.clicks += acc.bucket.clicks;
@@ -294,6 +310,7 @@ export function buildPerformanceReport(
     totals: finish(totals, benchmark),
     unattributed: { enquiries: u.enquiries, uniqueContacts: u.uniqueContacts, qualifiedContacts: u.qualifiedContacts, sessions: u.sessions },
     hasTraffic: traffic.length > 0,
+    platforms: Object.fromEntries([...platformBuckets].map(([p, b]) => [p, finish(b, benchmark)])),
   };
 }
 

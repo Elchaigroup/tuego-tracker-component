@@ -1,6 +1,8 @@
 import { CITIES, COMPANY_SIZES, LABELS, QUALIFICATION_STATUSES, WORKFLOWS } from "@tuego/core";
 
 export interface EnquiryFilterValues {
+  /** Free-text search on name, company and email. */
+  q?: string;
   from?: string;
   to?: string;
   campaign?: string;
@@ -23,6 +25,10 @@ export interface EnquiryFiltersProps {
 export function EnquiryFilters({ values, campaigns, action = "" }: EnquiryFiltersProps) {
   return (
     <form method="get" action={action} className="tt-filters">
+      <label>
+        Search
+        <input type="search" name="q" defaultValue={values.q ?? ""} placeholder="Name, company, email" />
+      </label>
       <label>
         From
         <input type="date" name="from" defaultValue={values.from ?? ""} />

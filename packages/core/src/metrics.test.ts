@@ -125,6 +125,9 @@ describe("buildPerformanceReport", () => {
       enquiry({ contactId: "p1", status: "qualified" }),
       enquiry({ contactId: "p1", utmCampaign: "search_brand", status: "qualified" }),
     ]);
+    expect(report.platforms.linkedin!.spend).toBe(750);
+    expect(report.platforms.linkedin!.qualifiedContacts).toBe(1);
+    expect(report.platforms.google_ads!.costPerQualified).toBe(100);
     expect(report.totals.uniqueContacts).toBe(1);
     expect(report.totals.qualifiedContacts).toBe(1);
     expect(report.campaigns.every((c) => c.qualifiedContacts === 1)).toBe(true);

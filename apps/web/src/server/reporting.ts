@@ -127,3 +127,78 @@ export function lastDays(days: number, now = new Date()): DateRange {
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1)));
   return { from: isoDate(from), to: isoDate(now) };
 }
+
+/** The range of the same length immediately before `range`, for period-over-period changes. */
+export function previousRange(range: DateRange): DateRange {
+  const from = Date.parse(`${range.from}T00:00:00Z`);
+  const to = Date.parse(`${range.to}T00:00:00Z`);
+  const days = Math.round((to - from) / 86400_000) + 1;
+  return { from: isoDate(new Date(from - days * 86400_000)), to: isoDate(new Date(from - 86400_000)) };
+}
+
+export interface DailySeries {
+  dates: string[];
+  spend: number[];
+  clicks: number[];
+  impressions: number[];
+  sessions: number[];
+  engagedSessions: number[];
+  enquiries: number[];
+  spendByPlatform: Record<string, number[]>;
+}
+
+/** Day-by-day totals for charts. Missing days are zero. Dates are UTC. */
+export async function loadDailySeries(db: Db, range: DateRange): Promise<DailySeries> {
+  const dates: string[] = [];
+  for (let t = Date.parse(`${range.from}T00:00:00Z`); t <= Date.parse(`${range.to}T00:00:00Z`); t += 86400_000) dates.push(isoDate(new Date(t)));
+  const idx = new Map(dates.map((d, i) => [d, i]));
+  const zeros = () => dates.map(() => 0);
+  const out: DailySeries = { dates, spend: zeros(), clicks: zeros(), impressions: zeros(), sessions: zeros(), engagedSessions: zeros(), enquiries: zeros(), spendByPlatform: {} };
+
+  const ads = await db
+    .select({
+      date: adInsightsDaily.date,
+      platform: adInsightsDaily.platform,
+      spend: sql<number>`sum(${adInsightsDaily.spend})::float`,
+      clicks: sql<number>`sum(${adInsightsDaily.clicks})::int`,
+      impressions: sql<number>`sum(${adInsightsDaily.impressions})::int`,
+    })
+    .from(adInsightsDaily)
+    .where(and(gte(adInsightsDaily.date, range.from), lte(adInsightsDaily.date, range.to)))
+    .groupBy(adInsightsDaily.date, adInsightsDaily.platform);
+  for (const r of ads) {
+    const i = idx.get(r.date);
+    if (i === undefined) continue;
+    out.spend[i]! += r.spend;
+    out.clicks[i]! += r.clicks;
+    out.impressions[i]! += r.impressions;
+    (out.spendByPlatform[r.platform] ??= zeros())[i]! += r.spend;
+  }
+
+  const traffic = await db
+    .select({
+      date: siteTrafficDaily.date,
+      sessions: sql<number>`sum(${siteTrafficDaily.sessions})::int`,
+      engaged: sql<number>`sum(${siteTrafficDaily.engagedSessions})::int`,
+    })
+    .from(siteTrafficDaily)
+    .where(and(gte(siteTrafficDaily.date, range.from), lte(siteTrafficDaily.date, range.to)))
+    .groupBy(siteTrafficDaily.date);
+  for (const r of traffic) {
+    const i = idx.get(r.date);
+    if (i === undefined) continue;
+    out.sessions[i] = r.sessions;
+    out.engagedSessions[i] = r.engaged;
+  }
+
+  const enq = await db
+    .select({ day: sql<string>`to_char(${enquiries.submittedAt} at time zone 'UTC', 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
+    .from(enquiries)
+    .where(and(eq(enquiries.isSpam, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`))
+    .groupBy(sql`1`);
+  for (const r of enq) {
+    const i = idx.get(r.day);
+    if (i !== undefined) out.enquiries[i] = r.n;
+  }
+  return out;
+}

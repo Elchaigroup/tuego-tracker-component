@@ -36,6 +36,11 @@ export function filterConditions(f: EnquiryFilterValues): SQL[] {
   if (size) where.push(eq(enquiries.companySize, size));
   const workflow = oneOf(WORKFLOWS, f.workflow);
   if (workflow) where.push(eq(enquiries.workflow, workflow));
+  const q = f.q?.trim().slice(0, 100);
+  if (q) {
+    const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    where.push(sql`(${enquiries.fullName} ilike ${like} or ${enquiries.company} ilike ${like} or ${enquiries.workEmail} ilike ${like})`);
+  }
   if (f.spam === "only") where.push(eq(enquiries.isSpam, true));
   else if (f.spam !== "include") where.push(eq(enquiries.isSpam, false));
   return where;
@@ -207,4 +212,52 @@ export async function saveReview(db: Db, input: ReviewInput, actor: string): Pro
     );
     return changed;
   });
+}
+
+/** Recent enquiries for the dashboard lead list, with counts per tab. Spam excluded. */
+export async function listRecentLeads(db: Db, range: { from: string; to: string }, tab: "review" | "qualified" | "all", limit = 12) {
+  const base = [
+    eq(enquiries.isSpam, false),
+    gte(enquiries.submittedAt, `${range.from}T00:00:00Z`),
+    lt(enquiries.submittedAt, sql`(${range.to}::date + 1)::timestamptz`),
+  ];
+  const tabFilter = tab === "review" ? eq(enquiries.status, "new") : tab === "qualified" ? eq(enquiries.status, "qualified") : undefined;
+  const [rows, counts] = await Promise.all([
+    db
+      .select()
+      .from(enquiries)
+      .where(and(...base, ...(tabFilter ? [tabFilter] : [])))
+      .orderBy(desc(enquiries.submittedAt))
+      .limit(limit),
+    db
+      .select({ status: enquiries.status, n: sql<number>`count(*)::int` })
+      .from(enquiries)
+      .where(and(...base))
+      .groupBy(enquiries.status),
+  ]);
+  const count = (s?: string) => counts.filter((c) => !s || c.status === s).reduce((a, c) => a + c.n, 0);
+  return {
+    leads: rows.map((e) => ({
+      id: e.id,
+      submittedAt: e.submittedAt,
+      fullName: e.fullName,
+      company: e.company,
+      role: e.role,
+      workEmail: e.workEmail,
+      city: e.city,
+      companySize: e.companySize,
+      workflow: e.workflow,
+      improve: e.improve,
+      utmSource: e.utmSource,
+      utmCampaign: e.utmCampaign,
+      utmContent: e.utmContent,
+      status: e.status,
+      reviewer: e.reviewer,
+      reason: e.reason,
+      agreedNextStep: e.agreedNextStep,
+      repeatContact: e.repeatContact,
+      sample: e.isSample,
+    })),
+    counts: { review: count("new"), qualified: count("qualified"), all: count() },
+  };
 }

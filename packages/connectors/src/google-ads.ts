@@ -2,12 +2,15 @@ import type { DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
 import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
 
-// Google Ads API over REST with GAQL. Needs a developer token (Basic access or higher) and an OAuth client.
+// Google Ads API over REST with GAQL. Access is granted per Google Cloud project (developer tokens were
+// retired on 2026-09-09; the header is now optional and ignored). Needs an OAuth client from a project
+// with Explorer, Basic or Standard access.
 
 export interface GoogleAdsConfig {
   clientId: string;
   clientSecret: string;
-  developerToken: string;
+  /** Legacy developer token. Optional: sent only when set, ignored by Google since 2026-09-09. */
+  developerToken?: string | null;
   /** Manager (MCC) account ID, digits only, when the client account is reached through a manager. */
   loginCustomerId?: string | null;
   /** e.g. "v22". Google retires versions about a year after release. */
@@ -24,8 +27,8 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
   const base = `https://googleads.googleapis.com/${config.apiVersion ?? "v22"}`;
   const headers = (token: string): Record<string, string> => ({
     Authorization: `Bearer ${token}`,
-    "developer-token": config.developerToken,
     "Content-Type": "application/json",
+    ...(config.developerToken ? { "developer-token": config.developerToken } : {}),
     ...(config.loginCustomerId ? { "login-customer-id": digits(config.loginCustomerId) } : {}),
   });
 

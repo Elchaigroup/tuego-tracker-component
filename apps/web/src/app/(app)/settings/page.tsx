@@ -56,8 +56,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         toggleAction={isAdmin ? toggleReviewerAction : undefined}
       />
 
-      <section>
-        <h2 className="tt-h2" style={{ marginBottom: 10 }}>Ad platforms</h2>
+      <section id="sources">
+        <h2 className="tt-h2" style={{ marginBottom: 10 }}>Data sources</h2>
         <div className="grid">
           {PLATFORMS.map((p) => {
             const c = connections.find((x) => x.platform === p) ?? null;

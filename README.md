@@ -77,7 +77,7 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 | `SYNC_LOOKBACK_DAYS` | no (7) | Days re-pulled on each sync. |
 | `DATABASE_POOL_MAX` | no (5) | Connections per server instance. |
 | `LINKEDIN_ENABLED`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_API_VERSION`, `LINKEDIN_AD_ACCOUNT_ID` | for LinkedIn | See [connect-platforms](docs/connect-platforms.md#1-linkedin-marketing-developer-platform-access). |
-| `GOOGLE_ADS_ENABLED`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GOOGLE_ADS_API_VERSION`, `GOOGLE_ADS_AD_ACCOUNT_ID` | for Google Ads | See [connect-platforms](docs/connect-platforms.md#2-google-ads-developer-token-and-oauth-client). |
+| `GOOGLE_ADS_ENABLED`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GOOGLE_ADS_API_VERSION`, `GOOGLE_ADS_AD_ACCOUNT_ID` | for Google Ads | See [connect-platforms](docs/connect-platforms.md#2-google-ads-cloud-project-access-and-oauth-client). |
 | `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_KEY`, `GA4_ENABLED` | for GA4 | Property ID and the service account's JSON key (raw or base64). See [connect-platforms](docs/connect-platforms.md#3-google-analytics-4-service-account-read-only). |
 | `META_ENABLED` (`false`), `META_APP_ID`, `META_APP_SECRET`, `META_API_VERSION`, `META_AD_ACCOUNT_ID` | later | Meta is built but off for this release. |
 
@@ -88,7 +88,7 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 3. **Site key.** `DATABASE_URL=… pnpm --filter @tuego/web site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://www.tuego.ai --origin https://tuego.ai` prints `NEXT_PUBLIC_TRACKER_SITE_KEY`.
 4. **Vercel project.** Import the repository, set **Root Directory** to `apps/web` (Vercel detects the pnpm workspace and installs from the root), Node.js 24. Because the repo pins pnpm 12 through `packageManager`, add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` so Vercel uses that exact pnpm.
 5. **Environment variables** from the table above, with `APP_URL` set to the production domain.
-6. **Google sign-in client** and **platform credentials**: [docs/connect-platforms.md](docs/connect-platforms.md).
+6. **Google sign-in client** and **platform credentials** (Google Ads access is now granted per Cloud project; there is no developer token to apply for): [docs/connect-platforms.md](docs/connect-platforms.md).
 7. **Cron.** `apps/web/vercel.json` schedules `/api/cron/sync` daily at 03:00 UTC; Vercel sends `CRON_SECRET` automatically.
 8. **Marketing site.** Give it `NEXT_PUBLIC_TRACKER_URL=<APP_URL>` and `NEXT_PUBLIC_TRACKER_SITE_KEY=<key from step 3>`.
 9. Sign in with an `ADMIN_EMAILS` account, add reviewers in Settings, connect LinkedIn and Google Ads, press **Sync now**.

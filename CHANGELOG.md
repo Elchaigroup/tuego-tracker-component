@@ -13,3 +13,4 @@
 - 2026-11-23 08:31 UTC: Ingest CORS also allows the Accept header; site:create defaults to https://www.tuego.ai and https://tuego.ai; test for the site's null-field payload.
 - 2026-11-23 08:44 UTC: AUTH_DISABLED=true turns sign-in off for internal use; everyone acts as one internal admin.
 - 2026-11-23 08:54 UTC: Campaign status and video views from all ad platforms (Google: metrics.video_trueview_views); GA4 sessions through a read-only service account, matched to campaigns; account IDs from Jasna's request pinned in .env.example.
+- 2026-11-23 09:04 UTC: Redesigned UI: framed light layout with sidebar, KPI strip with period-over-period changes, trend chart, expandable lead list, per-source cards; enquiry search. Google Ads developer token optional (retired by Google 2026-09-09); guide updated for per-project access and live-read verification.

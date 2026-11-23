@@ -24,11 +24,11 @@ export const connectorFromEnv: ConnectorFactory = (platform) => {
       if (!e.LINKEDIN_CLIENT_ID || !e.LINKEDIN_CLIENT_SECRET) return null;
       return createLinkedInConnector({ clientId: e.LINKEDIN_CLIENT_ID, clientSecret: e.LINKEDIN_CLIENT_SECRET, apiVersion: e.LINKEDIN_API_VERSION || undefined });
     case "google_ads":
-      if (!e.GOOGLE_ADS_CLIENT_ID || !e.GOOGLE_ADS_CLIENT_SECRET || !e.GOOGLE_ADS_DEVELOPER_TOKEN) return null;
+      if (!e.GOOGLE_ADS_CLIENT_ID || !e.GOOGLE_ADS_CLIENT_SECRET) return null;
       return createGoogleAdsConnector({
         clientId: e.GOOGLE_ADS_CLIENT_ID,
         clientSecret: e.GOOGLE_ADS_CLIENT_SECRET,
-        developerToken: e.GOOGLE_ADS_DEVELOPER_TOKEN,
+        developerToken: e.GOOGLE_ADS_DEVELOPER_TOKEN || null,
         loginCustomerId: e.GOOGLE_ADS_LOGIN_CUSTOMER_ID || null,
         apiVersion: e.GOOGLE_ADS_API_VERSION || undefined,
       });

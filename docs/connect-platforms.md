@@ -16,7 +16,7 @@ In the steps below, `TRACKER_URL` is where the tracker runs, for example `https:
 | Platform | Redirect URI | Scopes | Env vars |
 |---|---|---|---|
 | LinkedIn | `TRACKER_URL/api/connect/linkedin/callback` | `r_ads`, `r_ads_reporting` | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` |
-| Google Ads | `TRACKER_URL/api/connect/google_ads/callback` | `https://www.googleapis.com/auth/adwords` | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID` |
+| Google Ads | `TRACKER_URL/api/connect/google_ads/callback` | `https://www.googleapis.com/auth/adwords` | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID` (if via a manager) |
 | Meta (off for now) | `TRACKER_URL/api/connect/meta/callback` | `ads_read` | `META_APP_ID`, `META_APP_SECRET`, `META_ENABLED=true` |
 | GA4 | none: service account | `https://www.googleapis.com/auth/analytics.readonly` | `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_KEY` |
 | Sign-in (not an ad platform) | `TRACKER_URL/api/auth/callback/google` | `openid email profile` | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` |
@@ -50,16 +50,19 @@ Token lifetime: access tokens last 60 days and are refreshed automatically with 
 
 ---
 
-## 2. Google Ads: developer token and OAuth client
+## 2. Google Ads: Cloud project access and OAuth client
 
-Who does it: an admin of a Google Ads **manager account** (MCC) that has the TUEGO ad account under it, plus someone with access to the Elchai Group Google Cloud organisation.
+Who does it: someone who can create a Google Cloud project for Elchai Group, plus (to authorise) a person with at least **Read-only** access to the TUEGO ad account `982-721-2174`.
 
-### 2a. Developer token
+### 2a. API access (per Google Cloud project)
 
-1. If there is no manager account yet, create one at <https://ads.google.com/home/tools/manager-accounts/> and link the TUEGO ad account to it.
-2. In the manager account: **Admin → API Center** (older UI: Tools → Setup → API Center). Accept the terms and create a developer token.
-3. A new token has **Test account access** only, which cannot read real campaigns. Apply for **Basic access** (or the lowest level that reads production accounts) from the same page. Describe the tool as *internal, read-only reporting for our own accounts*. Approval usually takes a few business days.
-4. Put the token in `GOOGLE_ADS_DEVELOPER_TOKEN`, and the manager account ID (digits, no dashes) in `GOOGLE_ADS_LOGIN_CUSTOMER_ID`.
+Google retired developer tokens on **9 September 2026**. API access is now granted to the **Google Cloud project** whose OAuth client calls the API, and the old API Center in Google Ads no longer processes requests. ([Developer token](https://developers.google.com/google-ads/api/docs/api-policy/developer-token), [Access levels](https://developers.google.com/google-ads/api/docs/api-policy/access-levels), [New onboarding](https://developers.google.com/ads/blog/posts/2026/09/new-onboarding-experience-for-google-ads-api))
+
+1. In Google Cloud Console, create (or pick) the project for the tracker, e.g. "tuego-tracker".
+2. **APIs & Services → Library → Google Ads API → Enable.** This gives the project **Test** access, which cannot read real accounts.
+3. On the **Google Ads API → Overview** page of the project, apply for **Explorer** access. Review is automated in most cases. Explorer allows about 2,880 operations a day against production accounts, far more than a daily sync uses. Basic or Standard are only needed for much heavier use.
+4. Confirm the access level shown on that Overview page before connecting. A manager account is no longer required to get access.
+5. `GOOGLE_ADS_DEVELOPER_TOKEN` is optional and ignored by Google; leave it empty for a new project. If the ad account is reached through a manager account, still set `GOOGLE_ADS_LOGIN_CUSTOMER_ID` to that manager's ID (digits only).
 
 ### 2b. OAuth client
 
@@ -69,7 +72,7 @@ Who does it: an admin of a Google Ads **manager account** (MCC) that has the TUE
 4. **Credentials → Create credentials → OAuth client ID → Web application**:
    - Authorized redirect URI: `TRACKER_URL/api/connect/google_ads/callback`.
    - Copy the client ID and secret into `GOOGLE_ADS_CLIENT_ID` and `GOOGLE_ADS_CLIENT_SECRET`.
-5. The person who clicks **Connect** must have access to the ad account (directly or through the manager account). The tracker asks for offline access, so Google returns a refresh token and syncs keep working without anyone signed in.
+5. The person who clicks **Connect** needs at least **Read-only** access to `982-721-2174` (directly or through a manager account). The tracker only asks for the `adwords` scope and only runs read queries. The tracker asks for offline access, so Google returns a refresh token and syncs keep working without anyone signed in.
 6. If the account picker in Settings does not list the TUEGO account (accounts reached only through a manager are not listed), set `GOOGLE_ADS_AD_ACCOUNT_ID` to its customer ID.
 
 `GOOGLE_ADS_API_VERSION` (default `v22`) picks the API version. Google retires versions about a year after release; move it forward when Google announces a sunset.
@@ -125,3 +128,15 @@ Token lifetime: Meta issues a long-lived user token (about 60 days) and no refre
 - Scopes are read-only. The tracker does not create audiences, upload conversions or send any enquiry field to LinkedIn, Google or Meta.
 - Click IDs (`li_fat_id`, `gclid`, `fbclid`) are stored with the enquiry only as the site sends them (the site keeps `li_fat_id` only with marketing consent). They are not sent anywhere.
 - OAuth tokens are encrypted at rest with AES-256-GCM (`TOKEN_ENCRYPTION_KEY`).
+
+---
+
+## Verifying live access (one successful read per source)
+
+Connected is not the same as verified. For each source, after connecting:
+
+1. In **Settings → Data sources**, press **Sync now** on the card.
+2. The card's **Last sync** must say `succeeded` with a row count above zero, and **Settings → Recent sync jobs** shows the same run with its date range.
+3. On the Overview, the source's card shows figures that match the platform's own UI for the same dates (allow for time zone: the tracker uses UTC).
+
+Until all three show a succeeded run with rows, treat the dashboard as not yet reading live data. Sample data is labelled on every page where it appears.

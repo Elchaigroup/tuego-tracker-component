@@ -1,0 +1,459 @@
+import type { ReactNode } from "react";
+import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
+import { cx, formatDateTime, formatInt } from "./format";
+import { StatusBadge } from "./StatusBadge";
+
+// Layout pieces for an analytics dashboard: sidebar, KPI strip, trend chart, lead list, source cards.
+// All data comes through props; links render through an optional renderLink so any router works.
+
+type LinkRenderer = (href: string, children: ReactNode, className?: string) => ReactNode;
+const defaultLink: LinkRenderer = (href, children, className) => (
+  <a href={href} className={className}>
+    {children}
+  </a>
+);
+
+// ---------- Icons (stroke, 18px) ----------
+
+const PATHS = {
+  overview: "M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z",
+  enquiries: "M4 6h16M4 12h16M4 18h10",
+  ads: "M4 13V8l11-4v16L4 16v-3zm11-5h3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3M7 16l1 4h3l-1-3.5",
+  sources: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
+  settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z",
+  arrow: "M7 17 17 7M9 7h8v8",
+  chevron: "m9 6 6 6-6 6",
+} as const;
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+// ---------- Sidebar ----------
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon?: IconName;
+  active?: boolean;
+  children?: { href: string; label: string; active?: boolean; note?: string }[];
+}
+
+export function Sidebar({ brand, items, footer, renderLink = defaultLink }: { brand: ReactNode; items: NavItem[]; footer?: ReactNode; renderLink?: LinkRenderer }) {
+  return (
+    <aside className="tt-sidebar">
+      <div className="tt-brand">
+        <span className="tt-brand-mark">
+          <Icon name="globe" size={20} />
+        </span>
+        {brand}
+      </div>
+      <nav className="tt-nav" aria-label="Main">
+        {items.map((item) => (
+          <div key={item.href}>
+            {renderLink(
+              item.href,
+              <>
+                {item.icon && <Icon name={item.icon} />}
+                <span>{item.label}</span>
+              </>,
+              cx("tt-nav-item", item.active && "tt-nav-active"),
+            )}
+            {item.children && (
+              <div className="tt-nav-sub">
+                {item.children.map((c) => (
+                  <div key={c.href + c.label}>
+                    {renderLink(
+                      c.href,
+                      <>
+                        <span>{c.label}</span>
+                        {c.note && <span className="tt-nav-note">{c.note}</span>}
+                      </>,
+                      cx("tt-nav-subitem", c.active && "tt-nav-active"),
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </nav>
+      {footer && <div className="tt-sidebar-foot">{footer}</div>}
+    </aside>
+  );
+}
+
+// ---------- Deltas and KPI strip ----------
+
+/** Percentage change, null when there is no baseline. */
+export function pctChange(current: number | null, previous: number | null): number | null {
+  if (current == null || previous == null || previous === 0) return null;
+  return (current - previous) / Math.abs(previous);
+}
+
+export function Delta({ value, lowerIsBetter = false }: { value: number | null; lowerIsBetter?: boolean }) {
+  if (value == null || !Number.isFinite(value)) return <span className="tt-delta tt-delta-flat">—</span>;
+  const good = lowerIsBetter ? value < 0 : value > 0;
+  const flat = Math.abs(value) < 0.0005;
+  return (
+    <span className={cx("tt-delta", flat ? "tt-delta-flat" : good ? "tt-delta-up" : "tt-delta-down")}>
+      {value > 0 ? "+" : ""}
+      {(value * 100).toFixed(1)}%
+    </span>
+  );
+}
+
+export interface Kpi {
+  label: string;
+  value: string;
+  change?: number | null;
+  lowerIsBetter?: boolean;
+  /** Highlight the cell, e.g. cost above benchmark. */
+  alert?: boolean;
+  hint?: string;
+}
+
+export function KpiStrip({ items, caption }: { items: Kpi[]; caption?: string }) {
+  return (
+    <section className="tt-card tt-kpis" aria-label="Key figures">
+      {items.map((k) => (
+        <div key={k.label} className={cx("tt-kpi-cell", k.alert && "tt-kpi-alert")} title={k.hint}>
+          <div className="tt-kpi-cell-label">{k.label}</div>
+          <div className="tt-kpi-cell-row">
+            <span className="tt-kpi-cell-value">{k.value}</span>
+            {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} />}
+          </div>
+          {k.hint && <div className="tt-kpi-cell-hint">{k.hint}</div>}
+        </div>
+      ))}
+      {caption && <div className="tt-kpis-caption">{caption}</div>}
+    </section>
+  );
+}
+
+// ---------- Trend chart ----------
+
+export interface TrendSeries {
+  key: string;
+  label: string;
+  /** One value per date in `dates`. */
+  values: number[];
+  format?: (v: number) => string;
+  /** CSS color, defaults to the series palette. */
+  color?: string;
+}
+
+const SERIES_COLORS = ["var(--tt-accent)", "var(--tt-series-2)", "var(--tt-series-3)"];
+
+/**
+ * Lines for several daily series, each scaled to its own maximum so shapes compare on one chart
+ * (spend in dollars next to sessions next to enquiries). Hover a point for exact values.
+ */
+export function TrendChart({ title, dates, series, height = 220 }: { title: string; dates: string[]; series: TrendSeries[]; height?: number }) {
+  const W = 800;
+  const H = height;
+  const padX = 8;
+  const padTop = 12;
+  const padBottom = 26;
+  const n = dates.length;
+  const x = (i: number) => padX + (n <= 1 ? (W - 2 * padX) / 2 : (i * (W - 2 * padX)) / (n - 1));
+  const plotH = H - padTop - padBottom;
+  const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const tickIdx = n <= 1 ? [0] : [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1];
+  const empty = n === 0 || series.every((s) => s.values.every((v) => !v));
+  return (
+    <section className="tt-card tt-trend">
+      <header className="tt-trend-head">
+        <h3 className="tt-h3">{title}</h3>
+        <ul className="tt-legend">
+          {series.map((s, i) => (
+            <li key={s.key}>
+              <span className="tt-legend-dot" style={{ borderColor: s.color ?? SERIES_COLORS[i % 3] }} />
+              {s.label}
+            </li>
+          ))}
+        </ul>
+      </header>
+      {empty ? (
+        <p className="tt-empty">No activity in this period yet.</p>
+      ) : (
+        <svg className="tt-trend-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${title}: ${series.map((s) => s.label).join(", ")} by day`}>
+          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+            <line key={f} x1={0} x2={W} y1={padTop + plotH * f} y2={padTop + plotH * f} className="tt-grid" />
+          ))}
+          {series.map((s, si) => {
+            const max = Math.max(...s.values, 0) || 1;
+            const y = (v: number) => padTop + plotH - (v / max) * plotH;
+            const d = s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+            const color = s.color ?? SERIES_COLORS[si % 3];
+            return (
+              <g key={s.key}>
+                <path d={d} fill="none" stroke={color} strokeWidth={si === 0 ? 2.2 : 1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                {s.values.map((v, i) => (
+                  <circle key={i} cx={x(i)} cy={y(v)} r={6} fill="transparent" className="tt-hit">
+                    <title>{`${fmtDate(dates[i]!)} · ${s.label}: ${s.format ? s.format(v) : formatInt(v)}`}</title>
+                  </circle>
+                ))}
+              </g>
+            );
+          })}
+          {tickIdx.map((i) => (
+            <text key={i} x={x(i)} y={H - 6} className="tt-axis" textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}>
+              {fmtDate(dates[i]!)}
+            </text>
+          ))}
+        </svg>
+      )}
+    </section>
+  );
+}
+
+// ---------- Ring and bars ----------
+
+export function Ring({ value, label, size = 64 }: { value: number | null; label?: string; size?: number }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const v = value == null ? 0 : Math.max(0, Math.min(1, value));
+  return (
+    <div className="tt-ring" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
+        <circle cx="32" cy="32" r={r} className="tt-ring-track" />
+        <circle cx="32" cy="32" r={r} className="tt-ring-value" strokeDasharray={`${v * c} ${c}`} transform="rotate(-90 32 32)" />
+      </svg>
+      <div className="tt-ring-text">
+        <strong>{value == null ? "—" : `${Math.round(v * 100)}%`}</strong>
+        {label && <span>{label}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function Bars({ values, labels, format = formatInt }: { values: number[]; labels?: string[]; format?: (v: number) => string }) {
+  const max = Math.max(...values, 0) || 1;
+  return (
+    <div className="tt-bars" role="img" aria-label="Daily values">
+      {values.map((v, i) => (
+        <div key={i} className="tt-bar-col" title={`${labels?.[i] ?? ""} ${format(v)}`.trim()}>
+          <div className="tt-bar" style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Source card (one per platform) ----------
+
+export interface SourceCardProps {
+  title: string;
+  badge?: ReactNode;
+  headline: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean };
+  ring?: { value: number | null; label: string; caption: string };
+  stats: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean }[];
+  bars?: { title: string; values: number[]; labels?: string[]; format?: (v: number) => string };
+  empty?: string;
+}
+
+export function SourceCard(p: SourceCardProps) {
+  return (
+    <section className="tt-card tt-source">
+      <header className="tt-source-head">
+        <h3 className="tt-h3">{p.title}</h3>
+        {p.badge}
+      </header>
+      {p.empty ? (
+        <p className="tt-empty">{p.empty}</p>
+      ) : (
+        <>
+          <div className="tt-source-top">
+            <div className="tt-source-headline">
+              <div className="tt-sub">{p.headline.label}</div>
+              <div className="tt-source-value">
+                {p.headline.value} {p.headline.change !== undefined && <Delta value={p.headline.change} lowerIsBetter={p.headline.lowerIsBetter} />}
+              </div>
+            </div>
+            {p.ring && (
+              <div className="tt-source-ring">
+                <Ring value={p.ring.value} label={p.ring.label} />
+                <div className="tt-sub">{p.ring.caption}</div>
+              </div>
+            )}
+          </div>
+          <dl className="tt-source-stats">
+            {p.stats.map((s) => (
+              <div key={s.label}>
+                <dt>{s.label}</dt>
+                <dd>
+                  {s.value}
+                  {s.change !== undefined && <Delta value={s.change} lowerIsBetter={s.lowerIsBetter} />}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {p.bars && p.bars.values.length > 0 && (
+            <div className="tt-source-bars">
+              <div className="tt-sub">{p.bars.title}</div>
+              <Bars values={p.bars.values} labels={p.bars.labels} format={p.bars.format} />
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+// ---------- Lead list with expandable rows ----------
+
+export interface LeadItem {
+  id: string;
+  submittedAt: string;
+  fullName: string;
+  company: string;
+  role: string;
+  workEmail: string;
+  city: City;
+  companySize: CompanySize;
+  workflow: Workflow;
+  improve?: string | null;
+  utmSource: string | null;
+  utmCampaign: string | null;
+  utmContent: string | null;
+  status: QualificationStatus;
+  reviewer: string | null;
+  reason: string | null;
+  agreedNextStep: string | null;
+  repeatContact: boolean;
+  sample?: boolean;
+}
+
+export interface LeadTab {
+  key: string;
+  label: string;
+  href: string;
+  count?: number;
+  active?: boolean;
+}
+
+/** Recent enquiries; each row opens in place to show the details and a link to the review. */
+export function LeadQualityList({
+  tabs,
+  leads,
+  reviewHref,
+  allHref,
+  renderLink = defaultLink,
+}: {
+  tabs: LeadTab[];
+  leads: LeadItem[];
+  reviewHref: (lead: LeadItem) => string;
+  allHref?: string;
+  renderLink?: LinkRenderer;
+}) {
+  return (
+    <section className="tt-card tt-leads">
+      <header className="tt-leads-head">
+        <nav className="tt-tabs" aria-label="Lead filters">
+          {tabs.map((t) => (
+            <span key={t.key}>
+              {renderLink(
+                t.href,
+                <>
+                  {t.label}
+                  {t.count != null && <span className="tt-tab-count">{t.count}</span>}
+                </>,
+                cx("tt-tab", t.active && "tt-tab-active"),
+              )}
+            </span>
+          ))}
+        </nav>
+        {allHref && renderLink(allHref, <>All enquiries →</>, "tt-link-quiet")}
+      </header>
+      {leads.length === 0 ? (
+        <p className="tt-empty">Nothing here for this period.</p>
+      ) : (
+        <div className="tt-lead-rows">
+          <div className="tt-lead-row tt-lead-colhead" aria-hidden="true">
+            <span>Date</span>
+            <span>Company</span>
+            <span>Email</span>
+            <span>Source</span>
+            <span>Status</span>
+            <span>City</span>
+          </div>
+          {leads.map((l) => (
+            <details key={l.id} className="tt-lead">
+              <summary className="tt-lead-row">
+                <span className="tt-nowrap">{formatDateTime(l.submittedAt).replace(" UTC", "")}</span>
+                <span>
+                  <strong>{l.company}</strong>
+                  {l.repeatContact && <span className="tt-tag">Repeat</span>}
+                  {l.sample && <span className="tt-tag">Sample</span>}
+                </span>
+                <span className="tt-ellipsis tt-sub">{l.workEmail}</span>
+                <span>
+                  <span className="tt-src">{sourceLabel(l.utmSource, l.utmCampaign)}</span>
+                </span>
+                <span>
+                  <StatusBadge status={l.status} />
+                </span>
+                <span>{LABELS.city[l.city]}</span>
+              </summary>
+              <div className="tt-lead-body">
+                <dl className="tt-dl">
+                  <dt>Contact</dt>
+                  <dd>
+                    {l.fullName} · {l.role}
+                  </dd>
+                  <dt>Company size</dt>
+                  <dd>{l.companySize}</dd>
+                  <dt>Workflow</dt>
+                  <dd>{LABELS.workflow[l.workflow]}</dd>
+                  <dt>Campaign</dt>
+                  <dd>
+                    {l.utmCampaign ?? "(none)"}
+                    {l.utmContent ? ` / ${l.utmContent}` : ""}
+                  </dd>
+                  {l.improve && (
+                    <>
+                      <dt>Wants to improve</dt>
+                      <dd className="tt-prewrap">{l.improve}</dd>
+                    </>
+                  )}
+                  <dt>Reviewer</dt>
+                  <dd>{l.reviewer ?? "Unassigned"}</dd>
+                  {l.reason && (
+                    <>
+                      <dt>Reason</dt>
+                      <dd>{l.reason}</dd>
+                    </>
+                  )}
+                  {l.agreedNextStep && (
+                    <>
+                      <dt>Next step</dt>
+                      <dd>{l.agreedNextStep}</dd>
+                    </>
+                  )}
+                </dl>
+                <div className="tt-actions">{renderLink(reviewHref(l), <>{l.status === "new" ? "Review lead" : "Open review"} ↗</>, "tt-button")}</div>
+              </div>
+            </details>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function sourceLabel(source: string | null, campaign: string | null): string {
+  if (!source && !campaign) return "Direct";
+  const s = (source ?? "").toLowerCase();
+  if (s.includes("linkedin")) return "LinkedIn";
+  if (s.includes("google")) return "Google";
+  if (s.includes("meta") || s.includes("facebook") || s.includes("instagram")) return "Meta";
+  return source ?? "Tagged";
+}

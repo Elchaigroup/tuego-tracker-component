@@ -81,6 +81,13 @@ describe("Google Ads connector", () => {
     expect(JSON.parse(String(calls[0]!.init?.body)).query).toContain("BETWEEN '2026-11-20' AND '2026-11-21'");
   });
 
+  it("works without a developer token (retired 2026-09-09)", async () => {
+    const { impl, calls } = mockFetch([[(u) => u.includes("searchStream"), [{ results: [] }]]]);
+    const g = createGoogleAdsConnector({ clientId: "c", clientSecret: "s", fetch: impl });
+    await g.fetchDailyInsights({ accessToken: "t", accountId: "9827212174" }, range);
+    expect((calls[0]!.init?.headers as Record<string, string>)["developer-token"]).toBeUndefined();
+  });
+
   it("asks for offline access so a refresh token is issued", () => {
     const g = createGoogleAdsConnector({ clientId: "c", clientSecret: "s", developerToken: "d" });
     const url = new URL(g.authorizationUrl({ redirectUri: "https://x/cb", state: "s" }));
