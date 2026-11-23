@@ -1,5 +1,21 @@
 # Connecting the ad platforms and GA4
 
+## Current setup (2026-11-23)
+
+| Item | Value |
+|---|---|
+| Tracker URL | https://tuego-tracker.200-141-4-102.sslip.io (also https://srv1855459.hstgr.cloud) |
+| Google Cloud project | `elchai-ops` (Elchai Group org; the account was at its project limit, so the tracker shares this project) |
+| APIs enabled | Google Analytics Data API, Google Ads API |
+| Google Ads API access | **Explorer** (approved; 2,880 production operations a day) |
+| GA4 service account | `tuego-tracker-ga4@elchai-ops.iam.gserviceaccount.com` (no Cloud roles; key on the server only) |
+| Google Ads OAuth client | "TUEGO tracker - Google Ads" (Web), redirect `…/api/connect/google_ads/callback`; ID and secret on the server only |
+| OAuth consent screen | elchai-ops, External, **In production** (unverified: the person connecting sees "Google hasn't verified this app" → Advanced → Continue). Home page and privacy link set to elchaigroup.com. |
+| LinkedIn app | "TUEGO Campaign Tracker", app 265159199, Client ID `77sta2weh3ml56`, owned by Flavio E, linked to the Elchai Group page; redirect `…/api/connect/linkedin/callback` |
+
+Secrets are never in git. Add or change one with `deploy/set-secret.sh NAME` (hidden input).
+
+
 Accounts in scope (from Jasna's request, 2026-11-23), all read-only:
 
 | Source | Account | Env var |
