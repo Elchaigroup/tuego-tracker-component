@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
+import { env } from "@/lib/env";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -21,14 +22,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span>
             {user.email} · {user.role}
           </span>
-          <form
-            action={async () => {
-              "use server";
-              await signOut({ redirectTo: "/signin" });
-            }}
-          >
-            <button type="submit">Sign out</button>
-          </form>
+          {env.authDisabled() ? (
+            <span title="AUTH_DISABLED=true">Sign-in off</span>
+          ) : (
+            <form
+              action={async () => {
+                "use server";
+                await signOut({ redirectTo: "/signin" });
+              }}
+            >
+              <button type="submit">Sign out</button>
+            </form>
+          )}
         </div>
       </header>
       <main>{children}</main>

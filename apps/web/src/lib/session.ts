@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/db/client";
+import { env } from "@/lib/env";
 import { findReviewer } from "@/server/reviewers";
 
 export interface CurrentUser {
@@ -9,8 +10,14 @@ export interface CurrentUser {
   role: "admin" | "reviewer";
 }
 
+/** With AUTH_DISABLED=true there is no sign-in: every visitor acts as this internal admin. */
+function internalUser(): CurrentUser {
+  return { email: env.internalUserEmail(), name: "Internal", role: "admin" };
+}
+
 /** The signed-in, active reviewer, or a redirect to /signin. */
 export async function requireUser(): Promise<CurrentUser> {
+  if (env.authDisabled()) return internalUser();
   const session = await auth();
   const email = session?.user?.email?.toLowerCase();
   if (!email) redirect("/signin");
@@ -27,6 +34,7 @@ export async function requireAdmin(): Promise<CurrentUser> {
 
 /** For route handlers: the current active reviewer or null. */
 export async function currentUser(): Promise<CurrentUser | null> {
+  if (env.authDisabled()) return internalUser();
   const session = await auth();
   const email = session?.user?.email?.toLowerCase();
   if (!email) return null;

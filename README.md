@@ -37,7 +37,7 @@ pnpm db:seed          # optional SAMPLE DATA, every row flagged is_sample
 pnpm dev              # http://localhost:3210
 ```
 
-For local sign-in without Google, set `AUTH_DEV_LOGIN=true` in `.env.local`: the sign-in page then offers a development form that accepts any **allowlisted** reviewer email. It is ignored outside `next dev`.
+To use the app with no sign-in at all (internal use on your own machine), set `AUTH_DISABLED=true`. For local sign-in without Google but with the allowlist, set `AUTH_DEV_LOGIN=true` in `.env.local`: the sign-in page then offers a development form that accepts any **allowlisted** reviewer email. It is ignored outside `next dev`.
 
 Remove sample data with `pnpm db:seed --clear`. The seed also creates a local-only site with key `tsk_sample_local_dev`.
 
@@ -67,6 +67,7 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | yes | Google OAuth client for sign-in. |
 | `ALLOWED_EMAIL_DOMAIN` | no (`elchaigroup.com`) | Only Workspace accounts on this domain can sign in. |
 | `ADMIN_EMAILS` | first deploy | Comma-separated; added as admins on first sign-in. |
+| `AUTH_DISABLED` | no (`false`) | `true` turns sign-in off: every visitor acts as one internal admin (`INTERNAL_USER_EMAIL`, shown in the audit log). Only for a machine or network nobody else can reach. |
 | `AUTH_DEV_LOGIN` | no | `true` enables the local development sign-in (dev server only). |
 | `TOKEN_ENCRYPTION_KEY` | yes | 32 bytes base64; encrypts platform tokens. Do not change once tokens are stored. |
 | `CRON_SECRET` | yes | Vercel Cron bearer secret for `/api/cron/sync`. |

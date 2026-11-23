@@ -6,6 +6,7 @@ export const metadata = { title: "Sign in" };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  if (env.authDisabled()) redirect("/");
   const session = await auth();
   if (session?.user?.email && !error) redirect("/");
   const domain = env.allowedEmailDomain();

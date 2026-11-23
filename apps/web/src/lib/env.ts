@@ -17,6 +17,9 @@ export const env = {
   ingestPerHour: () => Number(process.env.INGEST_RATE_LIMIT_PER_HOUR ?? 60),
   ipHashSalt: () => process.env.IP_HASH_SALT ?? process.env.AUTH_SECRET ?? "tuego-dev-salt",
   syncLookbackDays: () => Number(process.env.SYNC_LOOKBACK_DAYS ?? 7),
+  /** Internal use without sign-in: everyone who can reach the app acts as one admin user. */
+  authDisabled: () => bool(process.env.AUTH_DISABLED, false),
+  internalUserEmail: () => (process.env.INTERNAL_USER_EMAIL ?? "internal@elchaigroup.com").toLowerCase(),
   devLogin: () => process.env.NODE_ENV === "development" && bool(process.env.AUTH_DEV_LOGIN, false),
   googleAuthConfigured: () => Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET),
 
