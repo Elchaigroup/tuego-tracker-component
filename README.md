@@ -81,7 +81,24 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 | `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_KEY`, `GA4_ENABLED` | for GA4 | Property ID and the service account's JSON key (raw or base64). See [connect-platforms](docs/connect-platforms.md#3-google-analytics-4-service-account-read-only). |
 | `META_ENABLED` (`false`), `META_APP_ID`, `META_APP_SECRET`, `META_API_VERSION`, `META_AD_ACCOUNT_ID` | later | Meta is built but off for this release. |
 
-## Deploying to Vercel
+## Live deployment (Hostinger VPS)
+
+The tracker runs at **https://srv1855459.hstgr.cloud** on the Hostinger VPS (`200.141.4.102`, Ubuntu 24.04), in Docker under `/opt/tuego-tracker`, separate from the other app on that server:
+
+- `deploy/docker-compose.yml`: Postgres 17 (data in the `pgdata` volume), the tracker, and Caddy (automatic Let's Encrypt HTTPS).
+- `deploy/Caddyfile`: dashboard pages need a shared login (user `elchai`; password in Charles's macOS Keychain under "TUEGO tracker (srv1855459.hstgr.cloud)"). The ingest endpoint, OAuth callbacks, cron and health check stay public.
+- `deploy/.env.production`: secrets, generated locally, copied to the server with mode 600, never committed.
+- `/etc/cron.d/tuego-tracker`: runs `deploy/cron-sync.sh` daily at 03:00 UTC (log: `/var/log/tuego-tracker-sync.log`).
+
+Deploy a new version from the repo root on the Mac:
+
+```bash
+git archive HEAD | ssh tuego-vps 'tar -x -C /opt/tuego-tracker' && ssh tuego-vps 'cd /opt/tuego-tracker/deploy && docker compose --env-file .env.production up -d --build && docker compose --env-file .env.production run --rm -T web pnpm --filter @tuego/web exec tsx scripts/migrate.ts'
+```
+
+`tuego-vps` is the SSH host entry in `~/.ssh/config` (key `~/.ssh/id_ed25519_hostinger_vps`).
+
+## Deploying to Vercel (alternative)
 
 1. **Postgres.** Create a database (Neon through the Vercel Marketplace is simplest; Supabase or RDS also work). Copy the pooled connection string.
 2. **Migrate** from your machine against it: `DATABASE_URL=… pnpm db:migrate`. Repeat after every schema change, before deploying the code that needs it.

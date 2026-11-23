@@ -14,3 +14,4 @@
 - 2026-11-23 08:44 UTC: AUTH_DISABLED=true turns sign-in off for internal use; everyone acts as one internal admin.
 - 2026-11-23 08:54 UTC: Campaign status and video views from all ad platforms (Google: metrics.video_trueview_views); GA4 sessions through a read-only service account, matched to campaigns; account IDs from Jasna's request pinned in .env.example.
 - 2026-11-23 09:04 UTC: Redesigned UI: framed light layout with sidebar, KPI strip with period-over-period changes, trend chart, expandable lead list, per-source cards; enquiry search. Google Ads developer token optional (retired by Google 2026-09-09); guide updated for per-project access and live-read verification.
+- 2026-11-23 09:27 UTC: Live on the Hostinger VPS at https://srv1855459.hstgr.cloud (Docker, Postgres 17, Caddy HTTPS, shared login, daily cron); production site key created for tuego.ai.
