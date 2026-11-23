@@ -28,5 +28,6 @@ export {
   type SourceCardProps,
   type IconName,
 } from "./Dashboard";
+export { CampaignStatusBadge, campaignState, type CampaignState } from "./StatusBadge";
 export { StatusBadge } from "./StatusBadge";
 export * from "./format";

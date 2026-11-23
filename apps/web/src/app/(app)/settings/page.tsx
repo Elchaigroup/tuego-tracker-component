@@ -1,5 +1,5 @@
 import { PLATFORMS, LABELS } from "@tuego/core";
-import { AnalyticsStatusCard, ConnectorStatusCard, ReviewerList, formatDateTime } from "@tuego/ui";
+import { AnalyticsStatusCard, CampaignStatusBadge, ConnectorStatusCard, ReviewerList, campaignState, formatDateTime } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { schema } from "@/db/client";
 import { env, redirectUri } from "@/lib/env";
@@ -20,6 +20,9 @@ import {
 } from "./actions";
 
 export const metadata = { title: "Settings" };
+
+// Active campaigns first, then paused, then ended.
+const STATE_ORDER = { active: 0, paused: 1, unknown: 2, ended: 3 } as const;
 
 const NOTES: Record<string, string> = {
   linkedin: "Reads campaign and creative analytics (r_ads, r_ads_reporting).",
@@ -119,7 +122,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section className="tt-card">
         <h3 className="tt-h3">Campaign matching</h3>
         <p className="tt-sub">
-          Enquiries are matched to campaigns by <code>utm_campaign</code> and to creatives by <code>utm_content</code>. A campaign matches its explicit
+          Status comes from each platform at the last sync (Active, Paused, or Ended for completed, archived or removed campaigns). Enquiries are matched to campaigns by <code>utm_campaign</code> and to creatives by <code>utm_content</code>. A campaign matches its explicit
           tag below, its platform ID, or its name (case-insensitive). Creatives match their ID or name.
         </p>
         {campaigns.length === 0 ? (
@@ -130,15 +133,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <thead>
                 <tr>
                   <th>Platform</th>
+                  <th>Status</th>
                   <th>Campaign</th>
                   <th>ID</th>
                   <th>utm_campaign tag</th>
                 </tr>
               </thead>
               <tbody>
-                {campaigns.map((c) => (
+                {[...campaigns]
+                  .sort((x, y) => STATE_ORDER[campaignState(x.status)] - STATE_ORDER[campaignState(y.status)])
+                  .map((c) => (
                   <tr key={`${c.platform}:${c.id}`}>
                     <td>{LABELS.platform[c.platform]}</td>
+                    <td>
+                      <CampaignStatusBadge status={c.status} />
+                    </td>
                     <td>
                       {c.name}
                       {c.isSample && <span className="tt-tag"> Sample data</span>}

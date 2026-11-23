@@ -18,3 +18,4 @@
 - 2026-11-23 09:53 UTC: Credentials created: GA4 service account and Google Ads OAuth client in elchai-ops (Explorer access approved, consent screen published); LinkedIn app 265159199 with redirect URL. Secrets installed on the server only.
 - 2026-11-23 11:55 UTC: Allowed origins accept * patterns (letters, digits, hyphens only); pattern-matched submissions are stored as test records with their origin and excluded from reporting; enquiries:delete-test command.
 - 2026-11-23 13:32 UTC: Google Ads API default moved from v22 (now blocked by Google) to v26.
+- 2026-11-23 13:40 UTC: Campaign status (Active/Paused/Ended) shown everywhere a campaign appears: dashboard, Campaign matching, enquiry list and detail, lead list. Dashboard lists every synced campaign even with no spend. Sync all now button on Overview.

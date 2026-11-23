@@ -6,7 +6,7 @@ import {
   type Enquiry,
 } from "@tuego/core";
 import { formatDateTime } from "./format";
-import { StatusBadge } from "./StatusBadge";
+import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
 export interface ReviewerOption {
   email: string;
@@ -27,10 +27,12 @@ export interface EnquiryReviewProps {
   readOnly?: boolean;
   /** Shown after a save. */
   notice?: string | null;
+  /** The synced campaign this enquiry matched, with its platform status. */
+  campaign?: { name: string; status: string | null; platform?: string } | null;
 }
 
 /** The detail view for one enquiry with the reviewer's qualification fields. */
-export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, readOnly, notice }: EnquiryReviewProps) {
+export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, readOnly, notice, campaign }: EnquiryReviewProps) {
   const r = e.review;
   const a = e.attribution;
   return (
@@ -70,6 +72,11 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
           <dd>{formatDateTime(e.submittedAt)}</dd>
           <dt>Campaign</dt>
           <dd>
+            {campaign && (
+              <div>
+                <strong>{campaign.name}</strong> <CampaignStatusBadge status={campaign.status} />
+              </div>
+            )}
             {a.utm_campaign ?? "(none)"}
             {a.utm_content ? ` / ${a.utm_content}` : ""}
             {a.utm_source ? ` · ${a.utm_source}` : ""}

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { LABELS, ctr, type CampaignPerformance as CampaignRow, type PerformanceReport } from "@tuego/core";
 import { cx, formatInt, formatMoney, formatPct } from "./format";
+import { CampaignStatusBadge } from "./StatusBadge";
 
 export interface CampaignPerformanceProps {
   report: PerformanceReport;
@@ -39,10 +40,9 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
               <Row
                 name={
                   <>
-                    <strong>{c.campaignName}</strong>
+                    <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} />
                     <div className="tt-sub">
                       {LABELS.platform[c.platform]}
-                      {c.campaignStatus ? ` · ${formatStatus(c.campaignStatus)}` : ""}
                       {c.utmCampaign ? ` · utm_campaign=${c.utmCampaign}` : ""}
                     </div>
                   </>
@@ -88,13 +88,6 @@ type Metrics = Pick<
   CampaignRow,
   "spend" | "impressions" | "clicks" | "videoViews" | "platformConversions" | "sessions" | "enquiries" | "uniqueContacts" | "qualifiedContacts" | "costPerQualified" | "overBenchmark"
 >;
-
-/** ACTIVE → Active, PAUSED → Paused, ENABLED → Active (Google's word for running). */
-function formatStatus(status: string): string {
-  const s = status.toUpperCase();
-  if (s === "ENABLED" || s === "ACTIVE") return "Active";
-  return s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ");
-}
 
 function Row({ name, m, currency, nested, traffic }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean; traffic?: boolean }) {
   return (

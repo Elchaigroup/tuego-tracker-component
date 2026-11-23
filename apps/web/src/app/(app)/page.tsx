@@ -8,6 +8,7 @@ import {
   TrendChart,
   formatInt,
   formatMoney,
+  formatDateTime,
   formatPct,
   pctChange,
   type Kpi,
@@ -16,6 +17,8 @@ import { getDb } from "@/db/client";
 import { env } from "@/lib/env";
 import { listRecentLeads } from "@/server/enquiries";
 import { lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { recentJobs } from "@/server/sync-service";
+import { syncAllAction } from "./settings/actions";
 
 export const metadata = { title: "Overview" };
 
@@ -27,7 +30,7 @@ const TABS = [
   { key: "all", label: "All leads" },
 ] as const;
 
-type Search = { from?: string; to?: string; days?: string; leads?: string };
+type Search = { from?: string; to?: string; days?: string; leads?: string; synced?: string };
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -39,12 +42,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const tab = TABS.find((t) => t.key === sp.leads)?.key ?? "review";
 
   const db = getDb();
-  const [data, before, series, leads] = await Promise.all([
+  const [data, before, series, leads, jobs] = await Promise.all([
     loadDashboard(db, range),
     loadDashboard(db, prev),
     loadDailySeries(db, range),
     listRecentLeads(db, range, tab),
+    recentJobs(db, 1),
   ]);
+  const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
   const { report } = data;
   const t = report.totals;
   const p = before.report.totals;
@@ -101,8 +106,15 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             Apply
           </button>
         </form>
+        <form action={syncAllAction} className="range" title={lastSync ? `Last sync ${lastSync}` : "Never synced"}>
+          <span className="muted">Last sync {lastSync ? formatDateTime(lastSync) : "never"}</span>
+          <button className="tt-button tt-button-ghost" type="submit">
+            Sync all now
+          </button>
+        </form>
       </div>
 
+      {sp.synced && <p className="banner">Sync finished: {sp.synced.replace("of", " of ")} sources succeeded. Campaign status and figures are refreshed everywhere.</p>}
       {data.hasSampleData && (
         <p className="banner">
           <strong>Sample data.</strong> This period includes synthetic records from the seed script. Run <code>pnpm db:seed --clear</code> to remove

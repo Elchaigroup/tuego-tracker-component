@@ -48,6 +48,18 @@ export async function syncNowAction(fd: FormData) {
   done(`synced=${p}&job=${job.status}`);
 }
 
+/** Sync every enabled ad platform and GA4 now (the same work as the daily cron). */
+export async function syncAllAction() {
+  const admin = await requireAdmin();
+  const range = trailingRange(env.syncLookbackDays());
+  const db = getDb();
+  const jobs = await new DbSyncService(db).syncAll(range, "manual", admin.email);
+  jobs.push(await syncAnalytics(db, range, "manual", admin.email));
+  const ok = jobs.filter((j) => j.status === "succeeded").length;
+  revalidatePath("/");
+  redirect(`/?synced=${ok}of${jobs.length}`);
+}
+
 export async function syncAnalyticsAction() {
   const admin = await requireAdmin();
   const job = await syncAnalytics(getDb(), trailingRange(env.syncLookbackDays()), "manual", admin.email);

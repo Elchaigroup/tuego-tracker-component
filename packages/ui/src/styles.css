@@ -193,3 +193,8 @@
   .tt-lead-body { padding-left: 14px; }
   .tt-kpi-cell { border-right: 0; border-bottom: 1px solid var(--tt-border); }
 }
+
+/* Campaign status */
+.tt-campaign-active { background: var(--tt-ok-bg); color: var(--tt-ok); }
+.tt-campaign-paused { background: var(--tt-warn-bg); color: var(--tt-warn); }
+.tt-campaign-ended, .tt-campaign-unknown { background: var(--tt-bg); color: var(--tt-muted); }

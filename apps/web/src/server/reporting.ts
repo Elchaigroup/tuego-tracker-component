@@ -57,6 +57,28 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
     conversions: Number(r.conversions),
   }));
 
+  // Campaigns with no delivery in the range still appear (with zeros), so paused and ended ones stay visible.
+  const withData = new Set(insights.map((i) => `${i.platform}:${i.campaignId}`));
+  const allCampaigns = await db.select().from(adCampaigns);
+  for (const c of allCampaigns) {
+    if (withData.has(`${c.platform}:${c.id}`)) continue;
+    insights.push({
+      platform: c.platform,
+      campaignId: c.id,
+      campaignName: c.name,
+      campaignStatus: c.status,
+      utmCampaign: compact(c.utmCampaign, c.id, c.name),
+      creativeId: null,
+      creativeName: null,
+      utmContent: null,
+      spend: 0,
+      impressions: 0,
+      clicks: 0,
+      videoViews: 0,
+      conversions: 0,
+    });
+  }
+
   const enquiryRows = await db
     .select({
       contactId: enquiries.contactId,

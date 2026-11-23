@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
 import { formatDateTime } from "./format";
-import { StatusBadge } from "./StatusBadge";
+import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
 export interface EnquiryListItem {
   id: string;
@@ -22,6 +22,8 @@ export interface EnquiryListItem {
   sample?: boolean;
   /** From a preview deployment. */
   test?: boolean;
+  /** The synced campaign this enquiry's utm_campaign matched, with its platform status. */
+  campaign?: { name: string; status: string | null } | null;
 }
 
 export interface EnquiryTableProps {
@@ -75,8 +77,21 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage = "N
               <td>{e.companySize}</td>
               <td>{LABELS.workflow[e.workflow]}</td>
               <td>
-                {e.utmCampaign ?? <span className="tt-sub">(none)</span>}
-                {e.utmContent && <div className="tt-sub">{e.utmContent}</div>}
+                {e.campaign ? (
+                  <>
+                    {e.campaign.name} <CampaignStatusBadge status={e.campaign.status} />
+                    <div className="tt-sub">
+                      {e.utmCampaign}
+                      {e.utmContent ? ` / ${e.utmContent}` : ""}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {e.utmCampaign ?? <span className="tt-sub">(none)</span>}
+                    {e.utmContent && <div className="tt-sub">{e.utmContent}</div>}
+                    {e.utmCampaign && <div className="tt-sub">Not matched to a synced campaign</div>}
+                  </>
+                )}
               </td>
               <td>
                 <StatusBadge status={e.status} />

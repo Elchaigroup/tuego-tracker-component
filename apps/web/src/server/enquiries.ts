@@ -13,6 +13,7 @@ import {
 import type { EnquiryFilterValues, EnquiryListItem } from "@tuego/ui";
 import type { Db } from "@/db/client";
 import { auditLog, contacts, enquiries, reviewers } from "@/db/schema";
+import { loadCampaignIndex, resolveCampaign } from "./campaigns";
 
 type Row = typeof enquiries.$inferSelect;
 
@@ -56,7 +57,9 @@ export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500)
     .where(and(...filterConditions(f)))
     .orderBy(desc(enquiries.submittedAt))
     .limit(limit);
+  const index = await loadCampaignIndex(db);
   return rows.map(({ e, contactEnquiryCount }) => ({
+    campaign: resolveCampaign(index, e.utmCampaign),
     id: e.id,
     submittedAt: e.submittedAt,
     fullName: e.fullName,
@@ -148,7 +151,8 @@ export async function getEnquiry(db: Db, id: string) {
       .orderBy(desc(enquiries.submittedAt)),
     listAudit(db, "enquiry", row.id),
   ]);
-  return { enquiry: toEnquiry(row), siblings: siblings.map(toEnquiry), audit };
+  const campaign = resolveCampaign(await loadCampaignIndex(db), row.utmCampaign);
+  return { enquiry: toEnquiry(row), siblings: siblings.map(toEnquiry), audit, campaign };
 }
 
 export async function listAudit(db: Db, entity: string, entityId: string): Promise<AuditEntry[]> {
@@ -242,8 +246,10 @@ export async function listRecentLeads(db: Db, range: { from: string; to: string 
       .groupBy(enquiries.status),
   ]);
   const count = (s?: string) => counts.filter((c) => !s || c.status === s).reduce((a, c) => a + c.n, 0);
+  const index = await loadCampaignIndex(db);
   return {
     leads: rows.map((e) => ({
+      campaign: resolveCampaign(index, e.utmCampaign),
       id: e.id,
       submittedAt: e.submittedAt,
       fullName: e.fullName,

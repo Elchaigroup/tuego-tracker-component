@@ -21,7 +21,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const db = getDb();
   const [data, reviewers] = await Promise.all([getEnquiry(db, id), listReviewers(db)]);
   if (!data) notFound();
-  const { enquiry, siblings, audit } = data;
+  const { enquiry, siblings, audit, campaign } = data;
   return (
     <div className="stack">
       <p>
@@ -33,6 +33,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         defaultReviewer={user.email}
         action={saveReviewAction}
         notice={notice ? (NOTICES[notice] ?? null) : null}
+        campaign={campaign}
       />
       {siblings.length > 0 && (
         <section className="tt-card">

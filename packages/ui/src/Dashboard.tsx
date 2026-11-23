@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
 import { cx, formatDateTime, formatInt } from "./format";
-import { StatusBadge } from "./StatusBadge";
+import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
 // Layout pieces for an analytics dashboard: sidebar, KPI strip, trend chart, lead list, source cards.
 // All data comes through props; links render through an optional renderLink so any router works.
@@ -330,6 +330,8 @@ export interface LeadItem {
   agreedNextStep: string | null;
   repeatContact: boolean;
   sample?: boolean;
+  /** The synced campaign this lead's utm_campaign matched, with its platform status. */
+  campaign?: { name: string; status: string | null } | null;
 }
 
 export interface LeadTab {
@@ -397,6 +399,7 @@ export function LeadQualityList({
                 <span className="tt-ellipsis tt-sub">{l.workEmail}</span>
                 <span>
                   <span className="tt-src">{sourceLabel(l.utmSource, l.utmCampaign)}</span>
+                  {l.campaign && <CampaignStatusBadge status={l.campaign.status} />}
                 </span>
                 <span>
                   <StatusBadge status={l.status} />
@@ -415,6 +418,11 @@ export function LeadQualityList({
                   <dd>{LABELS.workflow[l.workflow]}</dd>
                   <dt>Campaign</dt>
                   <dd>
+                    {l.campaign && (
+                      <>
+                        {l.campaign.name} <CampaignStatusBadge status={l.campaign.status} />{" "}
+                      </>
+                    )}
                     {l.utmCampaign ?? "(none)"}
                     {l.utmContent ? ` / ${l.utmContent}` : ""}
                   </dd>

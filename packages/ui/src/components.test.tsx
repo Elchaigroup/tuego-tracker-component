@@ -55,3 +55,15 @@ describe("EnquiryTable", () => {
     expect(screen.getByText("Repeat contact")).toBeTruthy();
   });
 });
+
+describe("CampaignStatusBadge", () => {
+  it("maps each platform's statuses to Active, Paused or Ended", async () => {
+    const { campaignState } = await import("./StatusBadge");
+    expect(campaignState("ENABLED")).toBe("active"); // Google
+    expect(campaignState("ACTIVE")).toBe("active"); // LinkedIn, Meta
+    expect(campaignState("PAUSED")).toBe("paused");
+    expect(campaignState("COMPLETED")).toBe("ended");
+    expect(campaignState("REMOVED")).toBe("ended");
+    expect(campaignState(null)).toBe("unknown");
+  });
+});
