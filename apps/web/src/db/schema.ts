@@ -90,6 +90,10 @@ export const enquiries = pgTable(
     consentAnalytics: boolean("consent_analytics").notNull(),
     consentMarketing: boolean("consent_marketing").notNull(),
     isSpam: boolean("is_spam").notNull().default(false),
+    /** Came from a wildcard (preview) origin: a test record, kept out of reporting and removable in bulk. */
+    isTest: boolean("is_test").notNull().default(false),
+    /** The browser Origin header, when there was one. */
+    origin: text("origin"),
     /** The contact already existed when this enquiry arrived. Returned to the site as `duplicate`. */
     repeatContact: boolean("repeat_contact").notNull().default(false),
     ipHash: text("ip_hash"),

@@ -41,6 +41,8 @@ export function filterConditions(f: EnquiryFilterValues): SQL[] {
     const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     where.push(sql`(${enquiries.fullName} ilike ${like} or ${enquiries.company} ilike ${like} or ${enquiries.workEmail} ilike ${like})`);
   }
+  if (f.test === "only") where.push(eq(enquiries.isTest, true));
+  else if (f.test !== "include") where.push(eq(enquiries.isTest, false));
   if (f.spam === "only") where.push(eq(enquiries.isSpam, true));
   else if (f.spam !== "include") where.push(eq(enquiries.isSpam, false));
   return where;
@@ -71,6 +73,7 @@ export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500)
     repeatContact: e.repeatContact,
     contactEnquiryCount,
     sample: e.isSample,
+    test: e.isTest,
   }));
 }
 
@@ -118,6 +121,8 @@ export function toEnquiry(e: Row): Enquiry {
     isSpam: e.isSpam,
     repeatContact: e.repeatContact,
     sample: e.isSample,
+    test: e.isTest,
+    origin: e.origin,
     review: {
       reviewer: e.reviewer,
       status: e.status,
@@ -218,6 +223,7 @@ export async function saveReview(db: Db, input: ReviewInput, actor: string): Pro
 export async function listRecentLeads(db: Db, range: { from: string; to: string }, tab: "review" | "qualified" | "all", limit = 12) {
   const base = [
     eq(enquiries.isSpam, false),
+    eq(enquiries.isTest, false),
     gte(enquiries.submittedAt, `${range.from}T00:00:00Z`),
     lt(enquiries.submittedAt, sql`(${range.to}::date + 1)::timestamptz`),
   ];

@@ -13,7 +13,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "site:create": "tsx --env-file-if-exists=.env.local scripts/create-site.ts",
-    "reviewer:add": "tsx --env-file-if-exists=.env.local scripts/add-reviewer.ts"
+    "reviewer:add": "tsx --env-file-if-exists=.env.local scripts/add-reviewer.ts",
+    "enquiries:delete-test": "tsx --env-file-if-exists=.env.local scripts/delete-test-enquiries.ts"
   },
   "dependencies": {
     "@tuego/connectors": "workspace:*",

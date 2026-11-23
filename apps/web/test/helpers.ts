@@ -15,11 +15,12 @@ export async function testDb(): Promise<{ db: Db; close: () => Promise<void> }> 
 
 export const SITE_KEY = "tsk_test_key";
 export const ORIGIN = "https://tuego.ai";
+export const PREVIEW_PATTERN = "https://tuego-marketing-page-*-info-17855782s-projects.vercel.app";
 
 export async function seedSite(db: Db) {
   const [site] = await db
     .insert(schema.sites)
-    .values({ slug: "tuego.ai", name: "TUEGO", siteKey: SITE_KEY, allowedOrigins: [ORIGIN, "https://www.tuego.ai"] })
+    .values({ slug: "tuego.ai", name: "TUEGO", siteKey: SITE_KEY, allowedOrigins: [ORIGIN, "https://www.tuego.ai", PREVIEW_PATTERN] })
     .returning();
   return site!;
 }

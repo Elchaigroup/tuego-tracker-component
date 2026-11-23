@@ -84,6 +84,7 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
           {e.repeatContact && <span className="tt-tag">Repeat contact</span>}
           {e.isSpam && <span className="tt-tag tt-tag-warn">Flagged as spam (honeypot)</span>}
           {e.sample && <span className="tt-tag">Sample data</span>}
+          {e.test && <span className="tt-tag tt-tag-warn">Test record from {e.origin ?? "a preview deployment"}: not counted in reporting</span>}
         </div>
       </section>
 

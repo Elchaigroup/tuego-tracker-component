@@ -105,6 +105,9 @@ export interface Enquiry {
   repeatContact: boolean;
   review: Review;
   sample?: boolean;
+  /** From a preview deployment: a test record, excluded from reporting. */
+  test?: boolean;
+  origin?: string | null;
 }
 
 export interface AuditEntry {

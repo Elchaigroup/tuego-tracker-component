@@ -30,8 +30,29 @@ function corsHeaders(origin: string | null): Record<string, string> {
   };
 }
 
-const originAllowed = (site: Pick<Site, "allowedOrigins">, origin: string) =>
-  site.allowedOrigins.some((o) => o.replace(/\/$/, "").toLowerCase() === origin.toLowerCase());
+export type OriginMatch = "exact" | "pattern" | null;
+
+/**
+ * Allowed origins are exact (https://www.tuego.ai) or a pattern with one or more `*`
+ * (https://tuego-marketing-page-*-team.vercel.app). A `*` matches letters, digits and hyphens only,
+ * never a dot or slash, so a pattern cannot be widened to another domain. Pattern matches are test traffic.
+ */
+export function matchOrigin(allowed: string[], origin: string): OriginMatch {
+  const o = origin.toLowerCase();
+  let pattern = false;
+  for (const raw of allowed) {
+    const a = raw.replace(/\/$/, "").toLowerCase();
+    if (!a.includes("*")) {
+      if (a === o) return "exact";
+      continue;
+    }
+    const re = new RegExp(`^${a.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[a-z0-9-]+")}$`);
+    if (re.test(o)) pattern = true;
+  }
+  return pattern ? "pattern" : null;
+}
+
+const originAllowed = (site: Pick<Site, "allowedOrigins">, origin: string) => matchOrigin(site.allowedOrigins, origin) !== null;
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -63,6 +84,10 @@ export interface IngestMeta {
   ip: string | null;
   userAgent: string | null;
   now?: Date;
+  /** Browser Origin header. */
+  origin?: string | null;
+  /** Request came from a wildcard (preview) origin. */
+  isTest?: boolean;
 }
 
 export function clientIp(req: Request): string | null {
@@ -79,7 +104,8 @@ export async function handleIngestPost(db: Db, req: Request): Promise<Response> 
   const [site] = await db.select().from(sites).where(eq(sites.siteKey, siteKey)).limit(1);
   if (!site || !site.active) return json({ error: "unknown_site_key" }, 401, { Vary: "Origin" });
   // Requests without an Origin header come from servers or tools (curl), not browsers; CORS does not apply.
-  if (origin && !originAllowed(site, origin)) return json({ error: "origin_not_allowed" }, 403, { Vary: "Origin" });
+  const originMatch = origin ? matchOrigin(site.allowedOrigins, origin) : null;
+  if (origin && !originMatch) return json({ error: "origin_not_allowed" }, 403, { Vary: "Origin" });
   const cors = corsHeaders(origin);
 
   const ip = clientIp(req);
@@ -113,6 +139,8 @@ export async function handleIngestPost(db: Db, req: Request): Promise<Response> 
   }
 
   const { result, created } = await ingestEnquiry(db, site, parsed.data, {
+    origin,
+    isTest: originMatch === "pattern",
     ip: ipHash,
     userAgent: req.headers.get("user-agent"),
   });
@@ -136,6 +164,9 @@ export async function ingestEnquiry(
   if (existing) return { result: existing, created: false };
 
   const isSpam = isHoneypotFilled(p);
+  const isTest = meta.isTest === true;
+  // Spam and test records never change a real contact's details or its enquiry count.
+  const isNoise = isSpam || isTest;
   const f = p.fields;
   const now = (meta.now ?? new Date()).toISOString();
   const emailNormalized = normaliseEmail(f.work_email);
@@ -153,12 +184,12 @@ export async function ingestEnquiry(
           phone: f.phone,
           firstSeenAt: now,
           lastSeenAt: now,
-          enquiryCount: isSpam ? 0 : 1,
+          enquiryCount: isNoise ? 0 : 1,
         })
         .onConflictDoUpdate({
           target: contacts.emailNormalized,
           // Spam never overwrites a real contact's details.
-          set: isSpam
+          set: isNoise
             ? { lastSeenAt: sql`greatest(${contacts.lastSeenAt}, excluded.last_seen_at)` }
             : {
                 email: sql`excluded.email`,
@@ -174,7 +205,7 @@ export async function ingestEnquiry(
         .returning({ id: contacts.id, inserted: sql<boolean>`(xmax = 0)`, enquiryCount: contacts.enquiryCount });
       if (!contact) throw new Error("Contact upsert returned nothing");
       // A repeat contact already had a real (non-spam) enquiry before this one.
-      const repeatContact = isSpam ? !contact.inserted : contact.enquiryCount > 1;
+      const repeatContact = isNoise ? !contact.inserted : contact.enquiryCount > 1;
 
       const a = p.attribution;
       const inserted = await tx
@@ -209,6 +240,8 @@ export async function ingestEnquiry(
           consentAnalytics: p.consent.analytics,
           consentMarketing: p.consent.marketing,
           isSpam,
+          isTest,
+          origin: meta.origin?.slice(0, 300) ?? null,
           repeatContact,
           ipHash: meta.ip,
           userAgent: meta.userAgent?.slice(0, 500) ?? null,

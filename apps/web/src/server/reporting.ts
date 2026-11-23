@@ -67,7 +67,8 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
       isSample: enquiries.isSample,
     })
     .from(enquiries)
-    .where(and(gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`));
+    // Test records (preview deployments) never count in reporting.
+    .where(and(eq(enquiries.isTest, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`));
 
   const trafficRows = await db
     .select({
@@ -194,7 +195,7 @@ export async function loadDailySeries(db: Db, range: DateRange): Promise<DailySe
   const enq = await db
     .select({ day: sql<string>`to_char(${enquiries.submittedAt} at time zone 'UTC', 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
     .from(enquiries)
-    .where(and(eq(enquiries.isSpam, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`))
+    .where(and(eq(enquiries.isSpam, false), eq(enquiries.isTest, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`))
     .groupBy(sql`1`);
   for (const r of enq) {
     const i = idx.get(r.day);

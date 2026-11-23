@@ -20,6 +20,8 @@ export interface EnquiryListItem {
   repeatContact: boolean;
   contactEnquiryCount?: number;
   sample?: boolean;
+  /** From a preview deployment. */
+  test?: boolean;
 }
 
 export interface EnquiryTableProps {
@@ -66,6 +68,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage = "N
                   {e.repeatContact && <span className="tt-tag">Repeat contact</span>}
                   {e.isSpam && <span className="tt-tag tt-tag-warn">Spam</span>}
                   {e.sample && <span className="tt-tag">Sample data</span>}
+                  {e.test && <span className="tt-tag tt-tag-warn">Test (preview)</span>}
                 </div>
               </td>
               <td>{LABELS.city[e.city]}</td>

@@ -2,8 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { contacts, enquiries, rateLimits } from "@/db/schema";
-import { handleIngestOptions, handleIngestPost } from "@/server/ingest";
-import { ORIGIN, SITE_KEY, payload, post, seedSite, testDb } from "./helpers";
+import { handleIngestOptions, handleIngestPost, matchOrigin } from "@/server/ingest";
+import { loadDashboard } from "@/server/reporting";
+import { ORIGIN, PREVIEW_PATTERN, SITE_KEY, payload, post, seedSite, testDb } from "./helpers";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -182,3 +183,50 @@ describe("rate limit per IP and site", () => {
 });
 
 it("uses the site key constant", () => expect(SITE_KEY).toMatch(/^tsk_/));
+
+describe("preview origins (wildcard pattern)", () => {
+  const preview = "https://tuego-marketing-page-git-h-walkthrough-abc123-info-17855782s-projects.vercel.app";
+
+  it("matches only letters, digits and hyphens in place of *", () => {
+    expect(matchOrigin([PREVIEW_PATTERN], preview)).toBe("pattern");
+    expect(matchOrigin([PREVIEW_PATTERN, ORIGIN], ORIGIN)).toBe("exact");
+    expect(matchOrigin([PREVIEW_PATTERN], "https://tuego-marketing-page-x.evil.com-info-17855782s-projects.vercel.app")).toBeNull();
+    expect(matchOrigin([PREVIEW_PATTERN], "https://tuego-marketing-page-abc-info-17855782s-projects.vercel.app.evil.com")).toBeNull();
+    expect(matchOrigin([PREVIEW_PATTERN], "https://other-project-abc-info-17855782s-projects.vercel.app")).toBeNull();
+    expect(matchOrigin([PREVIEW_PATTERN], "http://tuego-marketing-page-abc-info-17855782s-projects.vercel.app")).toBeNull();
+  });
+
+  it("answers the preflight for a preview origin and refuses other vercel.app origins", async () => {
+    const pre = (origin: string) =>
+      handleIngestOptions(db, new Request("http://localhost/api/ingest/enquiries", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } }));
+    const ok = await pre(preview);
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get("access-control-allow-origin")).toBe(preview);
+    expect((await pre("https://someone-else.vercel.app")).status).toBe(403);
+  });
+
+  it("stores a preview submission as a test record with its origin, same reply shape, and keeps it out of reporting", async () => {
+    const body = payload({}, { work_email: "preview.tester@example.com" });
+    const res = await handleIngestPost(db, post(body, { Origin: preview, "X-Forwarded-For": "192.0.2.50" }));
+    expect(res.status).toBe(201);
+    expect(res.headers.get("access-control-allow-origin")).toBe(preview);
+    const json = await res.json();
+    expect(Object.keys(json).sort()).toEqual(["contact_id", "duplicate", "submission_id"]);
+    const [row] = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
+    expect(row!.isTest).toBe(true);
+    expect(row!.origin).toBe(preview);
+    const [contact] = await db.select().from(contacts).where(eq(contacts.id, json.contact_id));
+    expect(contact!.enquiryCount).toBe(0);
+    // Replays return the same reply.
+    const replay = await handleIngestPost(db, post(body, { Origin: preview, "X-Forwarded-For": "192.0.2.50" }));
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(json);
+    // Production-origin submissions are not test records.
+    const prod = payload({}, { work_email: "real.person@example.com" });
+    await handleIngestPost(db, post(prod, { "X-Forwarded-For": "192.0.2.51" }));
+    const [prodRow] = await db.select().from(enquiries).where(eq(enquiries.submissionId, prod.submission_id));
+    expect(prodRow!.isTest).toBe(false);
+    const dash = await loadDashboard(db, { from: "2026-11-20", to: "2026-11-20" });
+    expect(dash.allEnquiries).toBe((await db.select().from(enquiries).where(sql`${enquiries.isSpam} = false and ${enquiries.isTest} = false and ${enquiries.submittedAt}::date = '2026-11-20'`)).length);
+  });
+});

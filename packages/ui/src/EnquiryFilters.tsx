@@ -11,6 +11,7 @@ export interface EnquiryFilterValues {
   size?: string;
   workflow?: string;
   spam?: string;
+  test?: string;
 }
 
 export interface EnquiryFiltersProps {
@@ -43,6 +44,7 @@ export function EnquiryFilters({ values, campaigns, action = "" }: EnquiryFilter
       <Select name="size" label="Company size" value={values.size} options={COMPANY_SIZES.map((s) => [s, s])} />
       <Select name="workflow" label="Workflow" value={values.workflow} options={WORKFLOWS.map((w) => [w, LABELS.workflow[w]])} />
       <Select name="spam" label="Spam" value={values.spam} options={[["include", "Include spam"], ["only", "Spam only"]]} allLabel="Hide spam" />
+      <Select name="test" label="Test records" value={values.test} options={[["include", "Include test"], ["only", "Test only"]]} allLabel="Hide test" />
       <div className="tt-filter-actions">
         <button type="submit" className="tt-button">
           Apply
