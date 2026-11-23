@@ -1,0 +1,210 @@
+import { and, asc, desc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import {
+  CITIES,
+  COMPANY_SIZES,
+  DECISION_ROLES,
+  QUALIFICATION_STATUSES,
+  WORKFLOWS,
+  WORKFLOW_FITS,
+  type AuditEntry,
+  type Enquiry,
+} from "@tuego/core";
+import type { EnquiryFilterValues, EnquiryListItem } from "@tuego/ui";
+import type { Db } from "@/db/client";
+import { auditLog, contacts, enquiries, reviewers } from "@/db/schema";
+
+type Row = typeof enquiries.$inferSelect;
+
+const oneOf = <T extends readonly string[]>(list: T, v: string | undefined): T[number] | undefined =>
+  v && (list as readonly string[]).includes(v) ? (v as T[number]) : undefined;
+const isDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+
+export function filterConditions(f: EnquiryFilterValues): SQL[] {
+  const where: SQL[] = [];
+  const from = isDate(f.from);
+  const to = isDate(f.to);
+  if (from) where.push(gte(enquiries.submittedAt, `${from}T00:00:00Z`));
+  if (to) where.push(lt(enquiries.submittedAt, sql`(${to}::date + 1)::timestamptz`));
+  if (f.campaign === "__none") where.push(isNull(enquiries.utmCampaign));
+  else if (f.campaign) where.push(sql`lower(${enquiries.utmCampaign}) = lower(${f.campaign})`);
+  const status = oneOf(QUALIFICATION_STATUSES, f.status);
+  if (status) where.push(eq(enquiries.status, status));
+  const city = oneOf(CITIES, f.city);
+  if (city) where.push(eq(enquiries.city, city));
+  const size = oneOf(COMPANY_SIZES, f.size);
+  if (size) where.push(eq(enquiries.companySize, size));
+  const workflow = oneOf(WORKFLOWS, f.workflow);
+  if (workflow) where.push(eq(enquiries.workflow, workflow));
+  if (f.spam === "only") where.push(eq(enquiries.isSpam, true));
+  else if (f.spam !== "include") where.push(eq(enquiries.isSpam, false));
+  return where;
+}
+
+export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500): Promise<EnquiryListItem[]> {
+  const rows = await db
+    .select({ e: enquiries, contactEnquiryCount: contacts.enquiryCount })
+    .from(enquiries)
+    .innerJoin(contacts, eq(contacts.id, enquiries.contactId))
+    .where(and(...filterConditions(f)))
+    .orderBy(desc(enquiries.submittedAt))
+    .limit(limit);
+  return rows.map(({ e, contactEnquiryCount }) => ({
+    id: e.id,
+    submittedAt: e.submittedAt,
+    fullName: e.fullName,
+    company: e.company,
+    role: e.role,
+    city: e.city,
+    companySize: e.companySize,
+    workflow: e.workflow,
+    utmCampaign: e.utmCampaign,
+    utmContent: e.utmContent,
+    status: e.status,
+    reviewer: e.reviewer,
+    isSpam: e.isSpam,
+    repeatContact: e.repeatContact,
+    contactEnquiryCount,
+    sample: e.isSample,
+  }));
+}
+
+export async function listCampaignValues(db: Db): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ c: enquiries.utmCampaign })
+    .from(enquiries)
+    .where(sql`${enquiries.utmCampaign} is not null`)
+    .orderBy(asc(enquiries.utmCampaign));
+  return rows.map((r) => r.c!).filter(Boolean);
+}
+
+export function toEnquiry(e: Row): Enquiry {
+  return {
+    id: e.id,
+    submissionId: e.submissionId,
+    contactId: e.contactId,
+    submittedAt: e.submittedAt,
+    receivedAt: e.receivedAt,
+    site: e.siteLabel,
+    form: e.form,
+    fullName: e.fullName,
+    workEmail: e.workEmail,
+    company: e.company,
+    role: e.role,
+    city: e.city,
+    companySize: e.companySize,
+    workflow: e.workflow,
+    improve: e.improve,
+    phone: e.phone,
+    attribution: {
+      utm_source: e.utmSource,
+      utm_medium: e.utmMedium,
+      utm_campaign: e.utmCampaign,
+      utm_content: e.utmContent,
+      utm_term: e.utmTerm,
+      li_fat_id: e.liFatId,
+      gclid: e.gclid,
+      fbclid: e.fbclid,
+      referrer: e.referrer,
+      landing_url: e.landingUrl,
+    },
+    consentAnalytics: e.consentAnalytics,
+    consentMarketing: e.consentMarketing,
+    isSpam: e.isSpam,
+    repeatContact: e.repeatContact,
+    sample: e.isSample,
+    review: {
+      reviewer: e.reviewer,
+      status: e.status,
+      reason: e.reason,
+      salesConversationHeld: e.salesConversationHeld,
+      agreedNextStep: e.agreedNextStep,
+      decisionRole: e.decisionRole,
+      workflowFit: e.workflowFit,
+      reviewedAt: e.reviewedAt,
+    },
+  };
+}
+
+export async function getEnquiry(db: Db, id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const [row] = await db.select().from(enquiries).where(eq(enquiries.id, id)).limit(1);
+  if (!row) return null;
+  const [siblings, audit] = await Promise.all([
+    db
+      .select()
+      .from(enquiries)
+      .where(and(eq(enquiries.contactId, row.contactId), sql`${enquiries.id} <> ${row.id}`))
+      .orderBy(desc(enquiries.submittedAt)),
+    listAudit(db, "enquiry", row.id),
+  ]);
+  return { enquiry: toEnquiry(row), siblings: siblings.map(toEnquiry), audit };
+}
+
+export async function listAudit(db: Db, entity: string, entityId: string): Promise<AuditEntry[]> {
+  const rows = await db
+    .select()
+    .from(auditLog)
+    .where(and(eq(auditLog.entity, entity), eq(auditLog.entityId, entityId)))
+    .orderBy(desc(auditLog.at));
+  return rows.map((r) => ({ id: r.id, at: r.at, actor: r.actor, entity: r.entity, entityId: r.entityId, field: r.field, from: r.fromValue, to: r.toValue }));
+}
+
+// ---------- Review ----------
+
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v));
+
+export const reviewInputSchema = z.object({
+  enquiryId: z.uuid(),
+  reviewer: text(320),
+  status: z.enum(QUALIFICATION_STATUSES),
+  reason: text(2000),
+  salesConversationHeld: z.boolean(),
+  agreedNextStep: text(2000),
+  decisionRole: z.enum(DECISION_ROLES),
+  workflowFit: z.enum(WORKFLOW_FITS),
+});
+export type ReviewInput = z.infer<typeof reviewInputSchema>;
+
+export function reviewInputFromForm(fd: FormData) {
+  return reviewInputSchema.safeParse({
+    enquiryId: fd.get("enquiryId"),
+    reviewer: fd.get("reviewer") ?? "",
+    status: fd.get("status"),
+    reason: fd.get("reason") ?? "",
+    salesConversationHeld: fd.get("salesConversationHeld") === "on",
+    agreedNextStep: fd.get("agreedNextStep") ?? "",
+    decisionRole: fd.get("decisionRole") ?? "unknown",
+    workflowFit: fd.get("workflowFit") ?? "unknown",
+  });
+}
+
+const REVIEW_FIELDS = ["reviewer", "status", "reason", "salesConversationHeld", "agreedNextStep", "decisionRole", "workflowFit"] as const;
+
+/** Save the review fields and write one audit entry per changed field. Returns the changed field names. */
+export async function saveReview(db: Db, input: ReviewInput, actor: string): Promise<string[]> {
+  if (input.reviewer) {
+    const [rv] = await db.select().from(reviewers).where(eq(reviewers.email, input.reviewer.toLowerCase())).limit(1);
+    if (!rv) throw new Error("The reviewer must be on the reviewer list.");
+  }
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(enquiries).where(eq(enquiries.id, input.enquiryId)).for("update").limit(1);
+    if (!current) throw new Error("Enquiry not found");
+    const changed = REVIEW_FIELDS.filter((k) => current[k] !== input[k]);
+    if (changed.length === 0) return [];
+    const now = new Date().toISOString();
+    await tx
+      .update(enquiries)
+      .set({ ...Object.fromEntries(changed.map((k) => [k, input[k]])), reviewedAt: now, updatedAt: now })
+      .where(eq(enquiries.id, input.enquiryId));
+    await tx.insert(auditLog).values(
+      changed.map((k) => ({ at: now, actor, entity: "enquiry", entityId: input.enquiryId, field: k, fromValue: current[k], toValue: input[k] })),
+    );
+    return changed;
+  });
+}

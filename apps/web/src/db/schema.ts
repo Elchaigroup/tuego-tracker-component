@@ -1,0 +1,246 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type {
+  City,
+  CompanySize,
+  DecisionRole,
+  JobKind,
+  JobStatus,
+  JobTrigger,
+  Platform,
+  QualificationStatus,
+  Workflow,
+  WorkflowFit,
+} from "@tuego/core";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "string" });
+const createdAt = () => ts("created_at").notNull().defaultNow();
+
+/** Sites allowed to post enquiries. The site key is public; CORS origins restrict browsers. */
+export const sites = pgTable("sites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  siteKey: text("site_key").notNull().unique(),
+  allowedOrigins: text("allowed_origins").array().notNull().default(sql`'{}'::text[]`),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+/** One row per unique person, keyed on the normalised work email. */
+export const contacts = pgTable("contacts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  emailNormalized: text("email_normalized").notNull().unique(),
+  email: text("email").notNull(),
+  fullName: text("full_name").notNull(),
+  company: text("company").notNull(),
+  role: text("role").notNull(),
+  phone: text("phone"),
+  firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  enquiryCount: integer("enquiry_count").notNull().default(0),
+  isSample: boolean("is_sample").notNull().default(false),
+});
+
+export const enquiries = pgTable(
+  "enquiries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    submissionId: uuid("submission_id").notNull().unique(),
+    siteId: uuid("site_id").notNull().references(() => sites.id),
+    siteLabel: text("site_label").notNull(),
+    contactId: uuid("contact_id").notNull().references(() => contacts.id),
+    form: text("form").notNull().$type<"walkthrough">(),
+    submittedAt: ts("submitted_at").notNull(),
+    receivedAt: ts("received_at").notNull().defaultNow(),
+
+    fullName: text("full_name").notNull(),
+    workEmail: text("work_email").notNull(),
+    company: text("company").notNull(),
+    role: text("role").notNull(),
+    city: text("city").notNull().$type<City>(),
+    companySize: text("company_size").notNull().$type<CompanySize>(),
+    workflow: text("workflow").notNull().$type<Workflow>(),
+    improve: text("improve"),
+    phone: text("phone"),
+
+    utmSource: text("utm_source"),
+    utmMedium: text("utm_medium"),
+    utmCampaign: text("utm_campaign"),
+    utmContent: text("utm_content"),
+    utmTerm: text("utm_term"),
+    liFatId: text("li_fat_id"),
+    gclid: text("gclid"),
+    fbclid: text("fbclid"),
+    referrer: text("referrer"),
+    landingUrl: text("landing_url"),
+
+    consentAnalytics: boolean("consent_analytics").notNull(),
+    consentMarketing: boolean("consent_marketing").notNull(),
+    isSpam: boolean("is_spam").notNull().default(false),
+    /** The contact already existed when this enquiry arrived. Returned to the site as `duplicate`. */
+    repeatContact: boolean("repeat_contact").notNull().default(false),
+    ipHash: text("ip_hash"),
+    userAgent: text("user_agent"),
+
+    reviewer: text("reviewer"),
+    status: text("status").notNull().default("new").$type<QualificationStatus>(),
+    reason: text("reason"),
+    salesConversationHeld: boolean("sales_conversation_held").notNull().default(false),
+    agreedNextStep: text("agreed_next_step"),
+    decisionRole: text("decision_role").notNull().default("unknown").$type<DecisionRole>(),
+    workflowFit: text("workflow_fit").notNull().default("unknown").$type<WorkflowFit>(),
+    reviewedAt: ts("reviewed_at"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    isSample: boolean("is_sample").notNull().default(false),
+  },
+  (t) => [
+    index("enquiries_submitted_at_idx").on(t.submittedAt),
+    index("enquiries_contact_idx").on(t.contactId),
+    index("enquiries_utm_campaign_idx").on(t.utmCampaign),
+    index("enquiries_status_idx").on(t.status),
+  ],
+);
+
+/** Who changed what and when. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    at: ts("at").notNull().defaultNow(),
+    actor: text("actor").notNull(),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id").notNull(),
+    field: text("field").notNull(),
+    fromValue: jsonb("from_value"),
+    toValue: jsonb("to_value"),
+  },
+  (t) => [index("audit_entity_idx").on(t.entity, t.entityId)],
+);
+
+/** The sign-in allowlist. */
+export const reviewers = pgTable("reviewers", {
+  email: text("email").primaryKey(),
+  name: text("name"),
+  role: text("role").notNull().default("reviewer").$type<"admin" | "reviewer">(),
+  active: boolean("active").notNull().default(true),
+  addedBy: text("added_by"),
+  addedAt: ts("added_at").notNull().defaultNow(),
+  lastSignInAt: ts("last_sign_in_at"),
+});
+
+/** One OAuth connection per platform. Tokens are AES-256-GCM encrypted. */
+export const platformConnections = pgTable("platform_connections", {
+  platform: text("platform").primaryKey().$type<Platform>(),
+  accountId: text("account_id"),
+  accountName: text("account_name"),
+  currency: text("currency"),
+  availableAccounts: jsonb("available_accounts").$type<{ id: string; name: string; currency?: string | null }[]>(),
+  accessTokenEnc: text("access_token_enc"),
+  refreshTokenEnc: text("refresh_token_enc"),
+  tokenExpiresAt: ts("token_expires_at"),
+  refreshTokenExpiresAt: ts("refresh_token_expires_at"),
+  scope: text("scope"),
+  connectedBy: text("connected_by"),
+  connectedAt: ts("connected_at"),
+  lastError: text("last_error"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const adCampaigns = pgTable(
+  "ad_campaigns",
+  {
+    platform: text("platform").notNull().$type<Platform>(),
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    status: text("status"),
+    /** Explicit utm_campaign tag. Matching also tries the campaign ID and name. */
+    utmCampaign: text("utm_campaign"),
+    isSample: boolean("is_sample").notNull().default(false),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.platform, t.id] })],
+);
+
+export const adCreatives = pgTable(
+  "ad_creatives",
+  {
+    platform: text("platform").notNull().$type<Platform>(),
+    id: text("id").notNull(),
+    campaignId: text("campaign_id").notNull(),
+    name: text("name"),
+    /** Explicit utm_content tag. Matching also tries the creative ID and name. */
+    utmContent: text("utm_content"),
+    isSample: boolean("is_sample").notNull().default(false),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.platform, t.id] })],
+);
+
+/** Daily performance per creative. creative_id is '' for campaign-level rows. */
+export const adInsightsDaily = pgTable(
+  "ad_insights_daily",
+  {
+    platform: text("platform").notNull().$type<Platform>(),
+    date: date("date", { mode: "string" }).notNull(),
+    campaignId: text("campaign_id").notNull(),
+    creativeId: text("creative_id").notNull().default(""),
+    spend: numeric("spend", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+    currency: text("currency").notNull().default("USD"),
+    impressions: integer("impressions").notNull().default(0),
+    clicks: integer("clicks").notNull().default(0),
+    conversions: numeric("conversions", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+    jobId: uuid("job_id"),
+    isSample: boolean("is_sample").notNull().default(false),
+    syncedAt: ts("synced_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.platform, t.date, t.campaignId, t.creativeId] })],
+);
+
+/**
+ * Every sync or report run. Phase one: platform_sync jobs from Vercel Cron or "Sync now".
+ * Phase two: a scheduler inserts queued jobs with scheduled_for and a natural-language `instruction`.
+ */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull().$type<JobKind>(),
+    status: text("status").notNull().default("queued").$type<JobStatus>(),
+    trigger: text("trigger").notNull().$type<JobTrigger>(),
+    params: jsonb("params"),
+    result: jsonb("result"),
+    error: text("error"),
+    /** Reserved for phase two: the plain-language request this job came from. */
+    instruction: text("instruction"),
+    scheduledFor: ts("scheduled_for"),
+    startedAt: ts("started_at"),
+    finishedAt: ts("finished_at"),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("jobs_kind_created_idx").on(t.kind, t.createdAt)],
+);
+
+/** Fixed-window counters for the ingest rate limit. */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").notNull(),
+    windowStart: ts("window_start").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+);

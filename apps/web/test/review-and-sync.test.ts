@@ -1,0 +1,120 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import type { AdPlatformConnector } from "@tuego/connectors";
+import type { Db } from "@/db/client";
+import { adInsightsDaily, enquiries, jobs, platformConnections, reviewers } from "@/db/schema";
+import { encryptSecret } from "@/lib/crypto";
+import { listAudit, saveReview } from "@/server/enquiries";
+import { handleIngestPost } from "@/server/ingest";
+import { loadDashboard } from "@/server/reporting";
+import { DbSyncService } from "@/server/sync-service";
+import { payload, post, seedSite, testDb } from "./helpers";
+
+let db: Db;
+let close: () => Promise<void>;
+
+beforeAll(async () => {
+  process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+  ({ db, close } = await testDb());
+  await seedSite(db);
+  await db.insert(reviewers).values({ email: "reviewer@elchaigroup.com", role: "reviewer" });
+});
+afterAll(() => close());
+
+describe("review with audit log", () => {
+  it("saves review fields and records who changed what", async () => {
+    const res = await handleIngestPost(db, post(payload({}, { work_email: "audit@example.com" })));
+    const { submission_id } = await res.json();
+    const [e] = await db.select().from(enquiries).where(eq(enquiries.submissionId, submission_id));
+
+    const changed = await saveReview(
+      db,
+      {
+        enquiryId: e!.id,
+        reviewer: "reviewer@elchaigroup.com",
+        status: "qualified",
+        reason: "COO, Dubai, fits",
+        salesConversationHeld: true,
+        agreedNextStep: "Demo on Thursday",
+        decisionRole: "decision_maker",
+        workflowFit: "fits",
+      },
+      "reviewer@elchaigroup.com",
+    );
+    expect(changed.sort()).toEqual(["agreedNextStep", "decisionRole", "reason", "reviewer", "salesConversationHeld", "status", "workflowFit"]);
+    const audit = await listAudit(db, "enquiry", e!.id);
+    const status = audit.find((a) => a.field === "status")!;
+    expect(status).toMatchObject({ actor: "reviewer@elchaigroup.com", from: "new", to: "qualified" });
+
+    // Saving the same values changes nothing and writes no audit rows.
+    const again = await saveReview(
+      db,
+      { enquiryId: e!.id, reviewer: "reviewer@elchaigroup.com", status: "qualified", reason: "COO, Dubai, fits", salesConversationHeld: true, agreedNextStep: "Demo on Thursday", decisionRole: "decision_maker", workflowFit: "fits" },
+      "reviewer@elchaigroup.com",
+    );
+    expect(again).toEqual([]);
+    expect(await listAudit(db, "enquiry", e!.id)).toHaveLength(audit.length);
+  });
+
+  it("refuses a reviewer who is not on the list", async () => {
+    const [e] = await db.select().from(enquiries).limit(1);
+    await expect(
+      saveReview(db, { enquiryId: e!.id, reviewer: "someone@else.com", status: "new", reason: null, salesConversationHeld: false, agreedNextStep: null, decisionRole: "unknown", workflowFit: "unknown" }, "x"),
+    ).rejects.toThrow(/reviewer list/);
+  });
+});
+
+describe("sync service and dashboard", () => {
+  const fake: AdPlatformConnector = {
+    platform: "linkedin",
+    scopes: [],
+    authorizationUrl: () => "",
+    exchangeCode: async () => ({ accessToken: "a" }),
+    refresh: async () => ({ accessToken: "a" }),
+    listAccounts: async () => [],
+    fetchCampaigns: async () => [{ id: "111", name: "TUEGO Launch", status: "ACTIVE", creatives: [{ id: "999", name: "Video A" }] }],
+    fetchDailyInsights: async (_ctx, range) => [
+      { platform: "linkedin", date: range.from, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 20, conversions: 1 },
+      { platform: "linkedin", date: range.to, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 25, conversions: 0 },
+    ],
+  };
+
+  it("records a skipped job when the platform is not connected", async () => {
+    const svc = new DbSyncService(db, () => fake);
+    const job = await svc.syncPlatform({ platform: "linkedin", range: { from: "2026-11-20", to: "2026-11-21" } }, "manual", "t");
+    expect(job.status).toBe("skipped");
+  });
+
+  it("syncs insights, records the job, and feeds the cost per qualified enquiry", async () => {
+    await db.insert(platformConnections).values({ platform: "linkedin", accountId: "42", accessTokenEnc: encryptSecret("token"), tokenExpiresAt: "2099-01-01T00:00:00Z" });
+    const svc = new DbSyncService(db, () => fake);
+    const range = { from: "2026-11-20", to: "2026-11-21" };
+    const job = await svc.syncPlatform({ platform: "linkedin", range }, "cron");
+    expect(job.status).toBe("succeeded");
+    expect(job.result).toMatchObject({ campaigns: 1, insightRows: 2 });
+    // Re-running replaces the window rather than doubling it.
+    await svc.syncPlatform({ platform: "linkedin", range }, "cron");
+    const rows = await db.select().from(adInsightsDaily);
+    expect(rows.reduce((s, r) => s + Number(r.spend), 0)).toBe(500);
+    expect((await db.select().from(jobs)).length).toBe(3);
+
+    // The enquiries from the tests above used utm_campaign=tuego_launch; match it via the campaign name? No: tag it.
+    const { setCampaignUtm } = await import("@/server/reporting");
+    await setCampaignUtm(db, "linkedin", "111", "tuego_launch");
+    const data = await loadDashboard(db, range);
+    const c = data.report.campaigns[0]!;
+    expect(c.spend).toBe(500);
+    expect(c.qualifiedContacts).toBe(1); // only the audit test's enquiry was qualified
+    expect(c.costPerQualified).toBe(500);
+    expect(c.overBenchmark).toBe(true);
+  });
+
+  it("records a failed job with the error when the platform API fails", async () => {
+    const broken = { ...fake, fetchCampaigns: async () => Promise.reject(new Error("LinkedIn API 401")) };
+    const job = await new DbSyncService(db, () => broken).syncPlatform({ platform: "linkedin", range: { from: "2026-11-20", to: "2026-11-21" } }, "manual");
+    expect(job.status).toBe("failed");
+    expect(job.error).toContain("401");
+    const [conn] = await db.select().from(platformConnections);
+    expect(conn!.lastError).toContain("401");
+  });
+});

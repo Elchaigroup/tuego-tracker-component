@@ -1,0 +1,34 @@
+import type { Platform } from "@tuego/core";
+
+// Environment, read lazily so builds and tests do not need every variable.
+
+const bool = (v: string | undefined, fallback: boolean) => (v == null || v === "" ? fallback : /^(1|true|yes|on)$/i.test(v));
+
+export const env = {
+  appUrl: () => (process.env.APP_URL ?? process.env.AUTH_URL ?? "http://localhost:3210").replace(/\/$/, ""),
+  allowedEmailDomain: () => (process.env.ALLOWED_EMAIL_DOMAIN ?? "elchaigroup.com").toLowerCase(),
+  adminEmails: () =>
+    (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  cronSecret: () => process.env.CRON_SECRET ?? "",
+  ingestPerMinute: () => Number(process.env.INGEST_RATE_LIMIT_PER_MINUTE ?? 10),
+  ingestPerHour: () => Number(process.env.INGEST_RATE_LIMIT_PER_HOUR ?? 60),
+  ipHashSalt: () => process.env.IP_HASH_SALT ?? process.env.AUTH_SECRET ?? "tuego-dev-salt",
+  syncLookbackDays: () => Number(process.env.SYNC_LOOKBACK_DAYS ?? 7),
+  devLogin: () => process.env.NODE_ENV === "development" && bool(process.env.AUTH_DEV_LOGIN, false),
+  googleAuthConfigured: () => Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET),
+
+  platformEnabled: (p: Platform): boolean =>
+    ({
+      linkedin: bool(process.env.LINKEDIN_ENABLED, true),
+      google_ads: bool(process.env.GOOGLE_ADS_ENABLED, true),
+      // Meta tagging is off for this release.
+      meta: bool(process.env.META_ENABLED, false),
+    })[p],
+};
+
+export function redirectUri(platform: Platform): string {
+  return `${env.appUrl()}/api/connect/${platform}/callback`;
+}

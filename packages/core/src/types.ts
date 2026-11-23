@@ -1,0 +1,139 @@
+// Domain types shared by every part of the tracker. No UI, no database, no framework.
+
+export const CITIES = ["dubai", "abu_dhabi", "other"] as const;
+export type City = (typeof CITIES)[number];
+
+export const COMPANY_SIZES = ["1-50", "51-200", "201-500", "501+"] as const;
+export type CompanySize = (typeof COMPANY_SIZES)[number];
+
+export const WORKFLOWS = ["hr_hiring", "technology_ai", "operations", "risk_governance", "other"] as const;
+export type Workflow = (typeof WORKFLOWS)[number];
+
+export const QUALIFICATION_STATUSES = ["new", "qualified", "not_qualified"] as const;
+export type QualificationStatus = (typeof QUALIFICATION_STATUSES)[number];
+
+export const PLATFORMS = ["linkedin", "google_ads", "meta"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export const LABELS = {
+  city: { dubai: "Dubai", abu_dhabi: "Abu Dhabi", other: "Other" } satisfies Record<City, string>,
+  workflow: {
+    hr_hiring: "HR & hiring",
+    technology_ai: "Technology & AI",
+    operations: "Operations",
+    risk_governance: "Risk & governance",
+    other: "Other",
+  } satisfies Record<Workflow, string>,
+  status: { new: "New", qualified: "Qualified", not_qualified: "Not qualified" } satisfies Record<QualificationStatus, string>,
+  platform: { linkedin: "LinkedIn", google_ads: "Google Ads", meta: "Meta" } satisfies Record<Platform, string>,
+  decisionRole: {
+    decision_maker: "Decision maker",
+    influencer: "Influencer",
+    end_user: "End user",
+    unknown: "Not yet known",
+  } satisfies Record<DecisionRole, string>,
+  workflowFit: { fits: "Fits TUEGO", partial: "Partial fit", no_fit: "Does not fit", unknown: "Not yet assessed" } satisfies Record<WorkflowFit, string>,
+} as const;
+
+export interface Attribution {
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  utm_term?: string | null;
+  li_fat_id?: string | null;
+  gclid?: string | null;
+  fbclid?: string | null;
+  referrer?: string | null;
+  landing_url?: string | null;
+}
+
+export interface Contact {
+  id: string;
+  email: string; // normalised work email, the dedup key
+  fullName: string;
+  company: string;
+  role: string;
+  phone?: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  enquiryCount: number;
+}
+
+export const DECISION_ROLES = ["decision_maker", "influencer", "end_user", "unknown"] as const;
+export type DecisionRole = (typeof DECISION_ROLES)[number];
+
+export const WORKFLOW_FITS = ["fits", "partial", "no_fit", "unknown"] as const;
+export type WorkflowFit = (typeof WORKFLOW_FITS)[number];
+
+/** The fields a reviewer fills in. City and company size come from the form; the reviewer checks them. */
+export interface Review {
+  reviewer: string | null;
+  status: QualificationStatus;
+  reason: string | null;
+  salesConversationHeld: boolean;
+  agreedNextStep: string | null;
+  /** The contact's role in the buying decision. */
+  decisionRole: DecisionRole;
+  /** Whether the workflow they described fits TUEGO. */
+  workflowFit: WorkflowFit;
+  reviewedAt?: string | null;
+}
+
+export interface Enquiry {
+  id: string;
+  submissionId: string;
+  contactId: string;
+  submittedAt: string;
+  receivedAt: string;
+  site: string;
+  form: "walkthrough";
+  fullName: string;
+  workEmail: string;
+  company: string;
+  role: string;
+  city: City;
+  companySize: CompanySize;
+  workflow: Workflow;
+  improve?: string | null;
+  phone?: string | null;
+  attribution: Attribution;
+  consentAnalytics: boolean;
+  consentMarketing: boolean;
+  isSpam: boolean;
+  /** True when the contact already existed when this enquiry arrived (a repeat submission). */
+  repeatContact: boolean;
+  review: Review;
+  sample?: boolean;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actor: string;
+  entity: string;
+  entityId: string;
+  field: string;
+  from: unknown;
+  to: unknown;
+}
+
+/** One day of platform performance for one creative (or campaign, when creativeId is null). */
+export interface DailyInsight {
+  platform: Platform;
+  date: string; // YYYY-MM-DD
+  campaignId: string;
+  campaignName: string;
+  creativeId: string | null;
+  creativeName?: string | null;
+  spend: number; // in account currency, major units
+  currency: string;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+}
+
+export interface DateRange {
+  from: string; // YYYY-MM-DD inclusive
+  to: string; // YYYY-MM-DD inclusive
+}

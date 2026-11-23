@@ -1,0 +1,67 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { PLATFORMS, trailingRange } from "@tuego/core";
+import { getDb } from "@/db/client";
+import { env } from "@/lib/env";
+import { requireAdmin } from "@/lib/session";
+import { chooseAccount, disconnect } from "@/server/connections";
+import { setCampaignUtm } from "@/server/reporting";
+import { addReviewer, setReviewerActive } from "@/server/reviewers";
+import { DbSyncService } from "@/server/sync-service";
+
+const platform = z.enum(PLATFORMS);
+const done = (q = "saved=1") => {
+  revalidatePath("/settings");
+  redirect(`/settings?${q}`);
+};
+
+export async function addReviewerAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const input = z
+    .object({ email: z.email(), name: z.string().trim().max(200).optional(), role: z.enum(["admin", "reviewer"]) })
+    .safeParse({ email: fd.get("email"), name: fd.get("name") || undefined, role: fd.get("role") });
+  if (!input.success) return done("error=invalid_reviewer");
+  try {
+    await addReviewer(getDb(), input.data, admin.email);
+  } catch {
+    return done("error=reviewer_domain");
+  }
+  done();
+}
+
+export async function toggleReviewerAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const email = String(fd.get("email") ?? "");
+  if (email === admin.email) return done("error=self_deactivate");
+  await setReviewerActive(getDb(), email, fd.get("active") === "true", admin.email);
+  done();
+}
+
+export async function syncNowAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const p = platform.parse(fd.get("platform"));
+  const job = await new DbSyncService(getDb()).syncPlatform({ platform: p, range: trailingRange(env.syncLookbackDays()) }, "manual", admin.email);
+  done(`synced=${p}&job=${job.status}`);
+}
+
+export async function disconnectAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await disconnect(getDb(), platform.parse(fd.get("platform")), admin.email);
+  done();
+}
+
+export async function chooseAccountAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await chooseAccount(getDb(), platform.parse(fd.get("platform")), String(fd.get("accountId") ?? ""), admin.email);
+  done();
+}
+
+export async function setCampaignUtmAction(fd: FormData) {
+  await requireAdmin();
+  const utm = String(fd.get("utmCampaign") ?? "").trim();
+  await setCampaignUtm(getDb(), platform.parse(fd.get("platform")), String(fd.get("id") ?? ""), utm || null);
+  done();
+}

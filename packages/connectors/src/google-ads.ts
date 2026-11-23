@@ -1,0 +1,137 @@
+import type { DailyInsight, DateRange } from "@tuego/core";
+import { num, requestJson, tokenRequest } from "./http";
+import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
+
+// Google Ads API over REST with GAQL. Needs a developer token (Basic access or higher) and an OAuth client.
+
+export interface GoogleAdsConfig {
+  clientId: string;
+  clientSecret: string;
+  developerToken: string;
+  /** Manager (MCC) account ID, digits only, when the client account is reached through a manager. */
+  loginCustomerId?: string | null;
+  /** e.g. "v22". Google retires versions about a year after release. */
+  apiVersion?: string;
+  fetch?: FetchLike;
+}
+
+export const GOOGLE_ADS_SCOPES = ["https://www.googleapis.com/auth/adwords"] as const;
+
+const digits = (id: string) => id.replace(/\D/g, "");
+
+export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformConnector {
+  const f = config.fetch ?? fetch;
+  const base = `https://googleads.googleapis.com/${config.apiVersion ?? "v22"}`;
+  const headers = (token: string): Record<string, string> => ({
+    Authorization: `Bearer ${token}`,
+    "developer-token": config.developerToken,
+    "Content-Type": "application/json",
+    ...(config.loginCustomerId ? { "login-customer-id": digits(config.loginCustomerId) } : {}),
+  });
+
+  async function gaql<T>(ctx: ConnectionContext, query: string): Promise<T[]> {
+    const batches = await requestJson<{ results?: T[] }[]>(
+      f,
+      "google_ads",
+      `${base}/customers/${digits(ctx.accountId)}/googleAds:searchStream`,
+      { method: "POST", headers: headers(ctx.accessToken), body: JSON.stringify({ query }) },
+    );
+    return batches.flatMap((b) => b.results ?? []);
+  }
+
+  async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
+    type Row = { campaign: { id: string; name: string; status: string } };
+    type AdRow = { campaign: { id: string }; adGroupAd: { ad: { id: string; name?: string } } };
+    const [campaigns, ads] = await Promise.all([
+      gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status FROM campaign WHERE campaign.status != 'REMOVED'"),
+      gaql<AdRow>(ctx, "SELECT campaign.id, ad_group_ad.ad.id, ad_group_ad.ad.name FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'"),
+    ]);
+    return campaigns.map((r) => ({
+      id: String(r.campaign.id),
+      name: r.campaign.name,
+      status: r.campaign.status,
+      creatives: ads
+        .filter((a) => String(a.campaign.id) === String(r.campaign.id))
+        .map((a) => ({ id: String(a.adGroupAd.ad.id), name: a.adGroupAd.ad.name || null })),
+    }));
+  }
+
+  return {
+    platform: "google_ads",
+    scopes: GOOGLE_ADS_SCOPES,
+
+    authorizationUrl({ redirectUri, state }) {
+      const p = new URLSearchParams({
+        response_type: "code",
+        client_id: config.clientId,
+        redirect_uri: redirectUri,
+        state,
+        scope: GOOGLE_ADS_SCOPES.join(" "),
+        access_type: "offline",
+        prompt: "consent",
+        include_granted_scopes: "true",
+      });
+      return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
+    },
+
+    exchangeCode({ code, redirectUri }) {
+      return tokenRequest(f, "google_ads", "https://oauth2.googleapis.com/token", {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      });
+    },
+
+    refresh(refreshToken) {
+      return tokenRequest(f, "google_ads", "https://oauth2.googleapis.com/token", {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      });
+    },
+
+    async listAccounts(accessToken): Promise<AdAccount[]> {
+      const data = await requestJson<{ resourceNames?: string[] }>(f, "google_ads", `${base}/customers:listAccessibleCustomers`, {
+        headers: headers(accessToken),
+      });
+      return (data.resourceNames ?? []).map((rn) => {
+        const id = rn.split("/")[1] ?? rn;
+        return { id, name: `Customer ${id}` };
+      });
+    },
+
+    fetchCampaigns,
+
+    async fetchDailyInsights(ctx, range: DateRange): Promise<DailyInsight[]> {
+      type Row = {
+        customer: { currencyCode?: string };
+        campaign: { id: string; name: string };
+        adGroupAd: { ad: { id: string; name?: string } };
+        segments: { date: string };
+        metrics: { costMicros?: string; impressions?: string; clicks?: string; conversions?: number };
+      };
+      const rows = await gaql<Row>(
+        ctx,
+        `SELECT customer.currency_code, campaign.id, campaign.name, ad_group_ad.ad.id, ad_group_ad.ad.name, segments.date, ` +
+          `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM ad_group_ad ` +
+          `WHERE segments.date BETWEEN '${range.from}' AND '${range.to}'`,
+      );
+      return rows.map((r) => ({
+        platform: "google_ads",
+        date: r.segments.date,
+        campaignId: String(r.campaign.id),
+        campaignName: r.campaign.name,
+        creativeId: String(r.adGroupAd.ad.id),
+        creativeName: r.adGroupAd.ad.name || null,
+        spend: num(r.metrics.costMicros) / 1_000_000,
+        currency: r.customer.currencyCode ?? "USD",
+        impressions: num(r.metrics.impressions),
+        clicks: num(r.metrics.clicks),
+        conversions: num(r.metrics.conversions),
+      }));
+    },
+  };
+}

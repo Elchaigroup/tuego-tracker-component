@@ -1,0 +1,102 @@
+# TUEGO Tracker
+
+Enquiry review and ad reporting for the TUEGO campaigns run by Elchai Group. It is the source of truth for walkthrough enquiries and their qualification, and it reports **cost per qualified enquiry** (campaign spend ÷ unique qualified contacts) against the **US$200** benchmark, by campaign and creative.
+
+- **Ingest:** the marketing site posts each "Book a walkthrough" form to `POST /api/ingest/enquiries` ([contract](docs/ingest-contract.md)).
+- **Review:** reviewers (@elchaigroup.com Google accounts on an allowlist) qualify each enquiry; every change is audited.
+- **Ad data:** daily syncs from the LinkedIn Marketing API and Google Ads API (Meta built, switched off) ([how to connect](docs/connect-platforms.md)).
+- **Reporting:** spend, clicks, platform conversions, enquiries, unique contacts, qualified contacts and cost per qualified enquiry, matched through `utm_campaign` and `utm_content`.
+
+Phase two (a plain-language scheduler using the Claude API) is not built; the seams are described in [docs/phase-2.md](docs/phase-2.md).
+
+## Structure
+
+A pnpm workspace. The packages have no dependency on the app, so other Elchai software can reuse them.
+
+| Path | What it is |
+|---|---|
+| `packages/core` | Domain types, the ingest zod schema, email normalisation and contact dedup, metric maths (`buildPerformanceReport`, `costPerQualified`), job and `SyncService` types. No UI, no database. |
+| `packages/connectors` | One adapter per ad platform behind `AdPlatformConnector` (`fetchCampaigns`, `fetchDailyInsights(range)`, plus OAuth helpers): LinkedIn, Google Ads (GAQL), Meta. Uses `fetch` only. |
+| `packages/ui` | React components that take data through props and hold no global state: `EnquiryTable`, `EnquiryFilters`, `EnquiryReview`, `AuditLog`, `CampaignPerformance`, `CostPerQualifiedEnquiryCard`, `StatCard`, `ConnectorStatusCard`, `ReviewerList`. Import `@tuego/ui/styles.css`; theme with the `--tt-*` CSS variables. Forms use plain `action` props, so they work with React 19 server actions or client handlers. |
+| `apps/web` | Next.js App Router app: Postgres via Drizzle, Auth.js, ingest API, review pages, settings, OAuth connect flows, Vercel Cron sync. |
+
+Versions are pinned: Next.js 16.4.6, React 19.3.1, Drizzle ORM 0.45.4 / drizzle-kit 0.31.11, Auth.js (next-auth) 5.0.0-beta.32, zod 4.6.7, postgres.js 3.4.9, TypeScript 6.0.3, Vitest 4.1.12, ESLint 10.15.0, pnpm 12.21.0. Notes: Auth.js v5 has only ever shipped as a beta and is the version Auth.js recommends for the App Router; TypeScript 7 (the native compiler) is out but typescript-eslint does not support it yet, so the repo uses 6.0.3; postgres.js and Vitest stay on their previous major lines (3.x, 4.x) because the new majors are under a month old.
+
+## Local setup
+
+Needs Node 22 or later, pnpm 12 (`npm i -g pnpm@12.21.0`) and a local Postgres.
+
+```bash
+pnpm install
+createdb tuego_tracker
+cp apps/web/.env.example apps/web/.env.local   # then fill in the values below
+pnpm db:migrate
+pnpm --filter @tuego/web site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://tuego.ai --origin http://localhost:3000
+pnpm --filter @tuego/web reviewer:add --email you@elchaigroup.com --role admin
+pnpm db:seed          # optional SAMPLE DATA, every row flagged is_sample
+pnpm dev              # http://localhost:3210
+```
+
+For local sign-in without Google, set `AUTH_DEV_LOGIN=true` in `.env.local`: the sign-in page then offers a development form that accepts any **allowlisted** reviewer email. It is ignored outside `next dev`.
+
+Remove sample data with `pnpm db:seed --clear`. The seed also creates a local-only site with key `tsk_sample_local_dev`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Run the app on port 3210. |
+| `pnpm test` | All tests: core metric maths and dedup, connectors (mocked HTTP), UI components, and app integration tests against an in-memory Postgres (PGlite) with the real migrations: ingest idempotency (including concurrent replays), dedup, CORS, honeypot, rate limit, review audit, sync jobs. |
+| `pnpm lint` / `pnpm typecheck` | ESLint and `tsc` across the workspace. |
+| `pnpm build` | Production build of the app. |
+| `pnpm db:generate` | Generate a SQL migration after changing `apps/web/src/db/schema.ts`. |
+| `pnpm db:migrate` | Apply migrations to `DATABASE_URL`. |
+| `pnpm db:seed [--clear]` | Add or remove sample data. |
+| `pnpm --filter @tuego/web site:create …` | Create a site and print its public site key (add `--rotate-key` to replace it). |
+| `pnpm --filter @tuego/web reviewer:add --email … [--role admin]` | Add a reviewer from the command line. |
+
+## Environment variables
+
+Set these in `apps/web/.env.local` locally and in the Vercel project for production. `apps/web/.env.example` has the same list with comments.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | Postgres connection string (use the pooled URL on Vercel). |
+| `APP_URL` | yes | Public URL, no trailing slash. OAuth redirect URIs are built from it. |
+| `AUTH_SECRET` | yes | Auth.js secret (`openssl rand -base64 32`). |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | yes | Google OAuth client for sign-in. |
+| `ALLOWED_EMAIL_DOMAIN` | no (`elchaigroup.com`) | Only Workspace accounts on this domain can sign in. |
+| `ADMIN_EMAILS` | first deploy | Comma-separated; added as admins on first sign-in. |
+| `AUTH_DEV_LOGIN` | no | `true` enables the local development sign-in (dev server only). |
+| `TOKEN_ENCRYPTION_KEY` | yes | 32 bytes base64; encrypts platform tokens. Do not change once tokens are stored. |
+| `CRON_SECRET` | yes | Vercel Cron bearer secret for `/api/cron/sync`. |
+| `IP_HASH_SALT` | no | Salt for hashing client IPs (raw IPs are never stored). Defaults to `AUTH_SECRET`. |
+| `INGEST_RATE_LIMIT_PER_MINUTE`, `INGEST_RATE_LIMIT_PER_HOUR` | no (10, 60) | Ingest limits per IP and site. |
+| `SYNC_LOOKBACK_DAYS` | no (7) | Days re-pulled on each sync. |
+| `DATABASE_POOL_MAX` | no (5) | Connections per server instance. |
+| `LINKEDIN_ENABLED`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_API_VERSION`, `LINKEDIN_AD_ACCOUNT_ID` | for LinkedIn | See [connect-platforms](docs/connect-platforms.md#1-linkedin-marketing-developer-platform-access). |
+| `GOOGLE_ADS_ENABLED`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GOOGLE_ADS_API_VERSION`, `GOOGLE_ADS_AD_ACCOUNT_ID` | for Google Ads | See [connect-platforms](docs/connect-platforms.md#2-google-ads-developer-token-and-oauth-client). |
+| `META_ENABLED` (`false`), `META_APP_ID`, `META_APP_SECRET`, `META_API_VERSION`, `META_AD_ACCOUNT_ID` | later | Meta is built but off for this release. |
+
+## Deploying to Vercel
+
+1. **Postgres.** Create a database (Neon through the Vercel Marketplace is simplest; Supabase or RDS also work). Copy the pooled connection string.
+2. **Migrate** from your machine against it: `DATABASE_URL=… pnpm db:migrate`. Repeat after every schema change, before deploying the code that needs it.
+3. **Site key.** `DATABASE_URL=… pnpm --filter @tuego/web site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://tuego.ai --origin https://www.tuego.ai` prints `NEXT_PUBLIC_TRACKER_SITE_KEY`.
+4. **Vercel project.** Import the repository, set **Root Directory** to `apps/web` (Vercel detects the pnpm workspace and installs from the root), Node.js 24. Because the repo pins pnpm 12 through `packageManager`, add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` so Vercel uses that exact pnpm.
+5. **Environment variables** from the table above, with `APP_URL` set to the production domain.
+6. **Google sign-in client** and **platform credentials**: [docs/connect-platforms.md](docs/connect-platforms.md).
+7. **Cron.** `apps/web/vercel.json` schedules `/api/cron/sync` daily at 03:00 UTC; Vercel sends `CRON_SECRET` automatically.
+8. **Marketing site.** Give it `NEXT_PUBLIC_TRACKER_URL=<APP_URL>` and `NEXT_PUBLIC_TRACKER_SITE_KEY=<key from step 3>`.
+9. Sign in with an `ADMIN_EMAILS` account, add reviewers in Settings, connect LinkedIn and Google Ads, press **Sync now**.
+
+## Matching and metrics
+
+- **Contacts.** One contact per normalised work email (trimmed, lower-cased, `+tag` removed; dots ignored for Gmail). Repeat submissions link to the existing contact.
+- **Qualified.** A contact is qualified for a campaign or creative row when any of its enquiries in that row is qualified. Spam is excluded everywhere.
+- **Campaign matching.** `utm_campaign` matches a synced campaign's explicit tag (Settings → Campaign matching), its platform ID, or its name, case-insensitively. `utm_content` matches a creative's tag, ID or name. Enquiries that match no campaign are counted as unattributed and shown under the table.
+- **Cost per qualified enquiry** = spend ÷ unique qualified contacts. Above US$200 is highlighted; a row with spend over US$200 and no qualified contacts is also highlighted. All dates are UTC.
+
+## Personal data
+
+Nothing from an enquiry is sent to an ad platform: the platform connections use read-only scopes and only pull aggregate metrics. Client IPs are stored only as salted hashes. OAuth tokens are encrypted at rest. The site sends `li_fat_id` only with marketing consent.

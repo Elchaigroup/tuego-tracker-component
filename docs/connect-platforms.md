@@ -1,0 +1,101 @@
+# Connecting the ad platforms
+
+The tracker reads spend, impressions, clicks and conversions from each platform's API. It asks for **read-only** scopes and never sends enquiry data or any personal data to an ad platform.
+
+In the steps below, `TRACKER_URL` is where the tracker runs, for example `https://tracker.elchaigroup.com` (production) or `http://localhost:3210` (local). Register both redirect URIs if you want to test locally.
+
+| Platform | Redirect URI | Scopes | Env vars |
+|---|---|---|---|
+| LinkedIn | `TRACKER_URL/api/connect/linkedin/callback` | `r_ads`, `r_ads_reporting` | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` |
+| Google Ads | `TRACKER_URL/api/connect/google_ads/callback` | `https://www.googleapis.com/auth/adwords` | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID` |
+| Meta (off for now) | `TRACKER_URL/api/connect/meta/callback` | `ads_read` | `META_APP_ID`, `META_APP_SECRET`, `META_ENABLED=true` |
+| Sign-in (not an ad platform) | `TRACKER_URL/api/auth/callback/google` | `openid email profile` | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` |
+
+After the credentials are in the environment, an **admin** opens **Settings → Ad platforms → Connect**, approves access, and (if they can see several ad accounts) picks the account to sync. The daily sync then runs at 03:00 UTC; **Sync now** runs it on demand.
+
+---
+
+## 1. LinkedIn: Marketing Developer Platform access
+
+Who does it: someone who is an admin of the TUEGO (or Elchai Group) LinkedIn Page and has a role on the LinkedIn ad account.
+
+1. Go to <https://www.linkedin.com/developers/apps> → **Create app**.
+   - App name: e.g. "TUEGO Tracker".
+   - LinkedIn Page: the company page the ads run from. A page admin must **verify** the app (Settings tab → Verify).
+   - Logo and privacy policy URL (use the tracker's or Elchai Group's privacy page).
+2. **Products** tab → request **Advertising API** (this is the Marketing Developer Platform).
+   - Fill in the access form. Describe the use as: *"Read-only reporting on our own ad accounts: campaign and creative spend, impressions, clicks and conversions, joined with our own website enquiries. No ad management, no audience data, no personal data uploaded."*
+   - Approval usually takes days to a few weeks. The **Development tier** covers reading a small number of ad accounts you have a role on, which is enough here. Standard tier is only needed if you later report on many accounts.
+3. **Auth** tab:
+   - Copy the **Client ID** and **Primary Client Secret** into `LINKEDIN_CLIENT_ID` and `LINKEDIN_CLIENT_SECRET`.
+   - Under **Authorized redirect URLs**, add `TRACKER_URL/api/connect/linkedin/callback`.
+   - Once Advertising API is approved, the OAuth scopes list shows `r_ads` and `r_ads_reporting`. The tracker asks for only these two.
+4. In Campaign Manager, make sure the person who will click **Connect** has at least the **Viewer** role on the ad account.
+5. Optional: if that person sees several ad accounts, set `LINKEDIN_AD_ACCOUNT_ID` (digits only) or choose it in Settings after connecting.
+6. `LINKEDIN_API_VERSION` (default `202610`) sets the `LinkedIn-Version` header. LinkedIn retires each monthly version after about a year: move it forward at least once a year.
+
+Token lifetime: access tokens last 60 days and are refreshed automatically with the refresh token, which lasts a year. Reconnect once a year (Settings shows the expiry).
+
+**Tagging ads so enquiries match:** in Campaign Manager, give each ad's URL `utm_source=linkedin&utm_medium=paid_social`, a `utm_campaign` and a `utm_content`. The tracker matches `utm_campaign` to a campaign's **ID, name, or an explicit tag** you set in Settings → Campaign matching, and `utm_content` to the creative's **ID or name**. Using the creative ID for `utm_content` (LinkedIn's dynamic UTM parameters can insert it) gives exact per-creative matching.
+
+---
+
+## 2. Google Ads: developer token and OAuth client
+
+Who does it: an admin of a Google Ads **manager account** (MCC) that has the TUEGO ad account under it, plus someone with access to the Elchai Group Google Cloud organisation.
+
+### 2a. Developer token
+
+1. If there is no manager account yet, create one at <https://ads.google.com/home/tools/manager-accounts/> and link the TUEGO ad account to it.
+2. In the manager account: **Admin → API Center** (older UI: Tools → Setup → API Center). Accept the terms and create a developer token.
+3. A new token has **Test account access** only, which cannot read real campaigns. Apply for **Basic access** (or the lowest level that reads production accounts) from the same page. Describe the tool as *internal, read-only reporting for our own accounts*. Approval usually takes a few business days.
+4. Put the token in `GOOGLE_ADS_DEVELOPER_TOKEN`, and the manager account ID (digits, no dashes) in `GOOGLE_ADS_LOGIN_CUSTOMER_ID`.
+
+### 2b. OAuth client
+
+1. In Google Cloud Console, create (or pick) a project, e.g. "tuego-tracker".
+2. **APIs & Services → Library** → enable **Google Ads API**.
+3. **OAuth consent screen** → User type **Internal** (only @elchaigroup.com accounts; no Google verification needed). App name "TUEGO Tracker".
+4. **Credentials → Create credentials → OAuth client ID → Web application**:
+   - Authorized redirect URI: `TRACKER_URL/api/connect/google_ads/callback`.
+   - Copy the client ID and secret into `GOOGLE_ADS_CLIENT_ID` and `GOOGLE_ADS_CLIENT_SECRET`.
+5. The person who clicks **Connect** must have access to the ad account (directly or through the manager account). The tracker asks for offline access, so Google returns a refresh token and syncs keep working without anyone signed in.
+6. If the account picker in Settings does not list the TUEGO account (accounts reached only through a manager are not listed), set `GOOGLE_ADS_AD_ACCOUNT_ID` to its customer ID.
+
+`GOOGLE_ADS_API_VERSION` (default `v22`) picks the API version. Google retires versions about a year after release; move it forward when Google announces a sunset.
+
+**Tagging ads so enquiries match:** set the account- or campaign-level **Final URL suffix** to
+`utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={creative}`.
+`{campaignid}` and `{creative}` are Google's ValueTrack parameters for the campaign ID and ad ID, which the tracker matches exactly.
+
+### 2c. Sign-in client (Auth.js)
+
+This is separate from the Ads client, though it can live in the same Cloud project:
+
+1. **Credentials → Create credentials → OAuth client ID → Web application** named "TUEGO Tracker sign-in".
+2. Authorized redirect URI: `TRACKER_URL/api/auth/callback/google`.
+3. Copy into `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. With an **Internal** consent screen only Elchai Group accounts can even reach the sign-in, and the tracker also checks the domain and the reviewer allowlist.
+
+---
+
+## 3. Meta: app for the Marketing API (built, switched off)
+
+Meta tagging is off for this release, so `META_ENABLED=false` by default. When you turn it on:
+
+1. <https://developers.facebook.com/apps> → **Create app** → use case **Other** → type **Business**, and connect it to the Elchai Group **Business portfolio** (Business Manager).
+2. Add the **Marketing API** product. For your own ad accounts, **Standard access** to `ads_read` is enough; Advanced access needs business verification and app review and is only required for accounts you do not own.
+3. Add **Facebook Login for Business**. Under its settings, add **Valid OAuth Redirect URI** `TRACKER_URL/api/connect/meta/callback`.
+4. **App settings → Basic**: copy the App ID and App Secret into `META_APP_ID` and `META_APP_SECRET`. Set `META_ENABLED=true`.
+5. The person who clicks **Connect** needs a role on the ad account in Business Manager.
+
+Token lifetime: Meta issues a long-lived user token (about 60 days) and no refresh token. Reconnect before it expires, or later switch to a **System User** token from Business Manager, which does not expire.
+
+**Tagging:** add URL parameters `utm_source=meta&utm_medium=paid_social&utm_campaign={{campaign.id}}&utm_content={{ad.id}}`. Conversions count `lead` and `offsite_conversion.fb_pixel_lead` actions.
+
+---
+
+## Personal data
+
+- Scopes are read-only. The tracker does not create audiences, upload conversions or send any enquiry field to LinkedIn, Google or Meta.
+- Click IDs (`li_fat_id`, `gclid`, `fbclid`) are stored with the enquiry only as the site sends them (the site keeps `li_fat_id` only with marketing consent). They are not sent anywhere.
+- OAuth tokens are encrypted at rest with AES-256-GCM (`TOKEN_ENCRYPTION_KEY`).

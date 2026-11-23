@@ -1,0 +1,157 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { contacts, enquiries, rateLimits } from "@/db/schema";
+import { handleIngestOptions, handleIngestPost } from "@/server/ingest";
+import { ORIGIN, SITE_KEY, payload, post, seedSite, testDb } from "./helpers";
+
+let db: Db;
+let close: () => Promise<void>;
+
+beforeAll(async () => {
+  ({ db, close } = await testDb());
+  await seedSite(db);
+});
+afterAll(() => close());
+beforeEach(async () => {
+  await db.delete(rateLimits);
+});
+
+const count = async (table: typeof enquiries | typeof contacts) => (await db.select({ n: sql<number>`count(*)::int` }).from(table))[0]!.n;
+
+describe("POST /api/ingest/enquiries: idempotency", () => {
+  it("returns 201 for a new submission and 200 with the same body on replay", async () => {
+    const body = payload();
+    const first = await handleIngestPost(db, post(body));
+    expect(first.status).toBe(201);
+    const firstJson = await first.json();
+    expect(firstJson).toEqual({ submission_id: body.submission_id, contact_id: expect.any(String), duplicate: false });
+
+    const before = await count(enquiries);
+    const replay = await handleIngestPost(db, post(body));
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(firstJson);
+    expect(await count(enquiries)).toBe(before);
+  });
+
+  it("stores one enquiry when the same submission arrives concurrently", async () => {
+    const body = payload({}, { work_email: "race@example.com" });
+    const results = await Promise.all([handleIngestPost(db, post(body)), handleIngestPost(db, post(body)), handleIngestPost(db, post(body))]);
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses.filter((s) => s === 201)).toHaveLength(1);
+    expect(statuses.every((s) => s === 200 || s === 201)).toBe(true);
+    const rows = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
+    expect(rows).toHaveLength(1);
+    const [contact] = await db.select().from(contacts).where(eq(contacts.emailNormalized, "race@example.com"));
+    expect(contact!.enquiryCount).toBe(1);
+  });
+});
+
+describe("dedup: one contact per normalised work email", () => {
+  it("links a repeat submission to the existing contact and reports duplicate", async () => {
+    const a = await (await handleIngestPost(db, post(payload({}, { work_email: "Jane.Roe@Acme.ae" })))).json();
+    const res = await handleIngestPost(db, post(payload({}, { work_email: "  jane.roe+walkthrough@ACME.AE " })));
+    expect(res.status).toBe(201);
+    const b = await res.json();
+    expect(b.contact_id).toBe(a.contact_id);
+    expect(a.duplicate).toBe(false);
+    expect(b.duplicate).toBe(true);
+    const [contact] = await db.select().from(contacts).where(eq(contacts.id, a.contact_id));
+    expect(contact!.enquiryCount).toBe(2);
+    expect(contact!.emailNormalized).toBe("jane.roe@acme.ae");
+  });
+});
+
+describe("honeypot", () => {
+  it("accepts a filled honeypot silently and flags the enquiry as spam", async () => {
+    const body = payload({ honeypot: "http://spam.example" }, { work_email: "bot@example.com" });
+    const res = await handleIngestPost(db, post(body));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.submission_id).toBe(body.submission_id);
+    const [row] = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
+    expect(row!.isSpam).toBe(true);
+    const [contact] = await db.select().from(contacts).where(eq(contacts.id, json.contact_id));
+    expect(contact!.enquiryCount).toBe(0);
+  });
+
+  it("does not overwrite a real contact's details from a spam submission", async () => {
+    await handleIngestPost(db, post(payload({}, { work_email: "real@example.com", company: "Real Co" })));
+    await handleIngestPost(db, post(payload({ honeypot: "x" }, { work_email: "real@example.com", company: "Spam Co" })));
+    const [contact] = await db.select().from(contacts).where(eq(contacts.emailNormalized, "real@example.com"));
+    expect(contact!.company).toBe("Real Co");
+  });
+});
+
+describe("validation and site key", () => {
+  it("rejects an invalid payload with 400 and field paths", async () => {
+    const res = await handleIngestPost(db, post(payload({}, { city: "sharjah", work_email: "not-an-email" })));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe("invalid_payload");
+    expect(json.issues.map((i: { path: string }) => i.path)).toEqual(expect.arrayContaining(["fields.city", "fields.work_email"]));
+    expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+  });
+
+  it("rejects malformed JSON", async () => {
+    expect((await handleIngestPost(db, post("{nope"))).status).toBe(400);
+  });
+
+  it("accepts a text/plain body", async () => {
+    expect((await handleIngestPost(db, post(payload(), { "Content-Type": "text/plain;charset=utf-8" }))).status).toBe(201);
+  });
+
+  it("rejects missing or unknown site keys", async () => {
+    expect((await handleIngestPost(db, post(payload(), { "X-Site-Key": "" }))).status).toBe(401);
+    expect((await handleIngestPost(db, post(payload(), { "X-Site-Key": "tsk_wrong" }))).status).toBe(401);
+  });
+});
+
+describe("CORS", () => {
+  const preflight = (origin: string) =>
+    new Request("http://localhost/api/ingest/enquiries", {
+      method: "OPTIONS",
+      headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-site-key" },
+    });
+
+  it("answers a preflight from an allowed origin", async () => {
+    const res = await handleIngestOptions(db, preflight(ORIGIN));
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(res.headers.get("access-control-allow-methods")).toContain("POST");
+    expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("x-site-key");
+    expect(res.headers.get("vary")).toContain("Origin");
+  });
+
+  it("refuses a preflight from another origin", async () => {
+    const res = await handleIngestOptions(db, preflight("https://evil.example"));
+    expect(res.status).toBe(403);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("refuses a POST from an origin the site does not list", async () => {
+    const res = await handleIngestPost(db, post(payload(), { Origin: "https://evil.example" }));
+    expect(res.status).toBe(403);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("echoes the allowed origin on success", async () => {
+    const res = await handleIngestPost(db, post(payload()));
+    expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+  });
+});
+
+describe("rate limit per IP and site", () => {
+  it("returns 429 with Retry-After once the per-minute limit is passed", async () => {
+    const limit = Number(process.env.INGEST_RATE_LIMIT_PER_MINUTE ?? 10);
+    const headers = { "X-Forwarded-For": "198.51.100.9" };
+    for (let i = 0; i < limit; i++) expect((await handleIngestPost(db, post(payload(), headers))).status).toBe(201);
+    const blocked = await handleIngestPost(db, post(payload(), headers));
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    // A different IP is unaffected.
+    expect((await handleIngestPost(db, post(payload(), { "X-Forwarded-For": "198.51.100.10" }))).status).toBe(201);
+  });
+});
+
+it("uses the site key constant", () => expect(SITE_KEY).toMatch(/^tsk_/));

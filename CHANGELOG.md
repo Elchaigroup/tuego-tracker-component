@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0
+
+- 2026-11-23 08:30 UTC: Monorepo scaffolded (pnpm workspace: core, connectors, ui, web), versions pinned.
+- 2026-11-23 08:30 UTC: Core: ingest schema, email normalisation and contact dedup, cost-per-qualified-enquiry maths with tests, SyncService and job types.
+- 2026-11-23 08:30 UTC: Connectors: LinkedIn adAnalytics (campaign × creative), Google Ads GAQL, Meta insights (off by default), with mocked-HTTP tests.
+- 2026-11-23 08:30 UTC: UI: EnquiryTable, EnquiryFilters, EnquiryReview, AuditLog, CampaignPerformance, CostPerQualifiedEnquiryCard, ConnectorStatusCard, ReviewerList.
+- 2026-11-23 08:30 UTC: Web: Postgres schema and first migration; POST /api/ingest/enquiries with site keys, CORS, rate limit, honeypot and idempotency.
+- 2026-11-23 08:30 UTC: Web: Google sign-in limited to @elchaigroup.com reviewers; enquiry list with filters; review form with audit log; settings.
+- 2026-11-23 08:30 UTC: Web: OAuth connect flows with encrypted tokens, daily Vercel Cron sync recorded in jobs, dashboard by campaign and creative.
+- 2026-11-23 08:30 UTC: Seed script with labelled sample data; README, platform connection guide, ingest contract and phase-two notes.

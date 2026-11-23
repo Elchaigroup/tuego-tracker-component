@@ -1,0 +1,244 @@
+import { eq, sql } from "drizzle-orm";
+import {
+  enquiryPayloadSchema,
+  isHoneypotFilled,
+  normaliseEmail,
+  type EnquiryPayload,
+  type IngestResponse,
+} from "@tuego/core";
+import type { Db } from "@/db/client";
+import { contacts, enquiries, sites } from "@/db/schema";
+import { sha256 } from "@/lib/crypto";
+import { env } from "@/lib/env";
+import { checkRateLimit } from "./rate-limit";
+
+type Site = typeof sites.$inferSelect;
+
+const MAX_BODY_BYTES = 32 * 1024;
+const ALLOWED_HEADERS = "Content-Type, X-Site-Key";
+
+// ---------- CORS ----------
+
+function corsHeaders(origin: string | null): Record<string, string> {
+  if (!origin) return { Vary: "Origin" };
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": ALLOWED_HEADERS,
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+const originAllowed = (site: Pick<Site, "allowedOrigins">, origin: string) =>
+  site.allowedOrigins.some((o) => o.replace(/\/$/, "").toLowerCase() === origin.toLowerCase());
+
+function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
+  });
+}
+
+/**
+ * Preflight. Browsers do not send X-Site-Key on OPTIONS, so allow any origin that some active site lists;
+ * the POST then checks the origin against the site its key belongs to.
+ */
+export async function handleIngestOptions(db: Db, req: Request): Promise<Response> {
+  const origin = req.headers.get("origin");
+  if (!origin) return new Response(null, { status: 204, headers: { Allow: "POST, OPTIONS" } });
+  const rows = await db
+    .select({ allowedOrigins: sites.allowedOrigins })
+    .from(sites)
+    .where(eq(sites.active, true));
+  if (!rows.some((s) => originAllowed(s, origin))) {
+    return new Response(null, { status: 403, headers: { Vary: "Origin" } });
+  }
+  return new Response(null, { status: 204, headers: corsHeaders(origin) });
+}
+
+// ---------- POST ----------
+
+export interface IngestMeta {
+  ip: string | null;
+  userAgent: string | null;
+  now?: Date;
+}
+
+export function clientIp(req: Request): string | null {
+  const fwd = req.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0]!.trim();
+  return req.headers.get("x-real-ip");
+}
+
+export async function handleIngestPost(db: Db, req: Request): Promise<Response> {
+  const origin = req.headers.get("origin");
+  const siteKey = req.headers.get("x-site-key")?.trim();
+  if (!siteKey) return json({ error: "missing_site_key" }, 401, { Vary: "Origin" });
+
+  const [site] = await db.select().from(sites).where(eq(sites.siteKey, siteKey)).limit(1);
+  if (!site || !site.active) return json({ error: "unknown_site_key" }, 401, { Vary: "Origin" });
+  // Requests without an Origin header come from servers or tools (curl), not browsers; CORS does not apply.
+  if (origin && !originAllowed(site, origin)) return json({ error: "origin_not_allowed" }, 403, { Vary: "Origin" });
+  const cors = corsHeaders(origin);
+
+  const ip = clientIp(req);
+  const ipHash = ip ? sha256(`${env.ipHashSalt()}:${ip}`) : "unknown";
+  const limit = await checkRateLimit(db, `ingest:${site.id}:${ipHash}`, [
+    { windowSeconds: 60, limit: env.ingestPerMinute() },
+    { windowSeconds: 3600, limit: env.ingestPerHour() },
+  ]);
+  if (!limit.allowed) {
+    return json({ error: "rate_limited" }, 429, { ...cors, "Retry-After": String(limit.retryAfterSeconds) });
+  }
+
+  const text = await req.text();
+  if (text.length > MAX_BODY_BYTES) return json({ error: "payload_too_large" }, 413, cors);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return json({ error: "invalid_json" }, 400, cors);
+  }
+  const parsed = enquiryPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    return json(
+      {
+        error: "invalid_payload",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+      },
+      400,
+      cors,
+    );
+  }
+
+  const { result, created } = await ingestEnquiry(db, site, parsed.data, {
+    ip: ipHash,
+    userAgent: req.headers.get("user-agent"),
+  });
+  return json(result, created ? 201 : 200, cors);
+}
+
+class ReplayDetected extends Error {}
+
+/**
+ * Store one enquiry. Idempotent on submission_id: a replay returns the stored result and creates nothing.
+ * Upserts the contact on the normalised work email and links the enquiry to it.
+ * `meta.ip` must already be hashed.
+ */
+export async function ingestEnquiry(
+  db: Db,
+  site: Pick<Site, "id">,
+  p: EnquiryPayload,
+  meta: IngestMeta,
+): Promise<{ result: IngestResponse; created: boolean }> {
+  const existing = await findBySubmission(db, p.submission_id);
+  if (existing) return { result: existing, created: false };
+
+  const isSpam = isHoneypotFilled(p);
+  const f = p.fields;
+  const now = (meta.now ?? new Date()).toISOString();
+  const emailNormalized = normaliseEmail(f.work_email);
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [contact] = await tx
+        .insert(contacts)
+        .values({
+          emailNormalized,
+          email: f.work_email.trim(),
+          fullName: f.full_name,
+          company: f.company,
+          role: f.role,
+          phone: f.phone,
+          firstSeenAt: now,
+          lastSeenAt: now,
+          enquiryCount: isSpam ? 0 : 1,
+        })
+        .onConflictDoUpdate({
+          target: contacts.emailNormalized,
+          // Spam never overwrites a real contact's details.
+          set: isSpam
+            ? { lastSeenAt: sql`greatest(${contacts.lastSeenAt}, excluded.last_seen_at)` }
+            : {
+                email: sql`excluded.email`,
+                fullName: sql`excluded.full_name`,
+                company: sql`excluded.company`,
+                role: sql`excluded.role`,
+                phone: sql`coalesce(excluded.phone, ${contacts.phone})`,
+                lastSeenAt: sql`greatest(${contacts.lastSeenAt}, excluded.last_seen_at)`,
+                enquiryCount: sql`${contacts.enquiryCount} + 1`,
+              },
+        })
+        // xmax = 0 only for a freshly inserted row.
+        .returning({ id: contacts.id, inserted: sql<boolean>`(xmax = 0)`, enquiryCount: contacts.enquiryCount });
+      if (!contact) throw new Error("Contact upsert returned nothing");
+      // A repeat contact already had a real (non-spam) enquiry before this one.
+      const repeatContact = isSpam ? !contact.inserted : contact.enquiryCount > 1;
+
+      const a = p.attribution;
+      const inserted = await tx
+        .insert(enquiries)
+        .values({
+          submissionId: p.submission_id,
+          siteId: site.id,
+          siteLabel: p.site,
+          contactId: contact.id,
+          form: p.form,
+          submittedAt: p.submitted_at,
+          receivedAt: now,
+          fullName: f.full_name,
+          workEmail: f.work_email.trim(),
+          company: f.company,
+          role: f.role,
+          city: f.city,
+          companySize: f.company_size,
+          workflow: f.workflow,
+          improve: f.improve,
+          phone: f.phone,
+          utmSource: a.utm_source ?? null,
+          utmMedium: a.utm_medium ?? null,
+          utmCampaign: a.utm_campaign ?? null,
+          utmContent: a.utm_content ?? null,
+          utmTerm: a.utm_term ?? null,
+          liFatId: a.li_fat_id ?? null,
+          gclid: a.gclid ?? null,
+          fbclid: a.fbclid ?? null,
+          referrer: a.referrer ?? null,
+          landingUrl: a.landing_url ?? null,
+          consentAnalytics: p.consent.analytics,
+          consentMarketing: p.consent.marketing,
+          isSpam,
+          repeatContact,
+          ipHash: meta.ip,
+          userAgent: meta.userAgent?.slice(0, 500) ?? null,
+        })
+        .onConflictDoNothing({ target: enquiries.submissionId })
+        .returning({ id: enquiries.id });
+      // A concurrent request stored this submission first: undo the contact change and replay.
+      if (inserted.length === 0) throw new ReplayDetected();
+
+      return { submission_id: p.submission_id, contact_id: contact.id, duplicate: repeatContact };
+    });
+    return { result, created: true };
+  } catch (err) {
+    if (!(err instanceof ReplayDetected) && !isUniqueViolation(err)) throw err;
+    const replay = await findBySubmission(db, p.submission_id);
+    if (!replay) throw err;
+    return { result: replay, created: false };
+  }
+}
+
+async function findBySubmission(db: Db, submissionId: string): Promise<IngestResponse | null> {
+  const [row] = await db
+    .select({ contactId: enquiries.contactId, repeatContact: enquiries.repeatContact })
+    .from(enquiries)
+    .where(eq(enquiries.submissionId, submissionId))
+    .limit(1);
+  return row ? { submission_id: submissionId, contact_id: row.contactId, duplicate: row.repeatContact } : null;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } };
+  return e?.code === "23505" || e?.cause?.code === "23505";
+}
