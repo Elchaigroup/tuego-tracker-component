@@ -96,6 +96,14 @@ Deploy a new version from the repo root on the Mac:
 git archive HEAD | ssh tuego-vps 'tar -x -C /opt/tuego-tracker' && ssh tuego-vps 'cd /opt/tuego-tracker/deploy && docker compose --env-file .env.production up -d --build && docker compose --env-file .env.production run --rm -T web pnpm --filter @tuego/web exec tsx scripts/migrate.ts'
 ```
 
+**Preview deployments.** The tuego.ai site also accepts `https://tuego-marketing-page-*-info-17855782s-projects.vercel.app` (`*` matches letters, digits and hyphens only). Enquiries from a pattern origin are test records: tagged "Test (preview)", hidden from the enquiry list unless "Test records" is set to include, and never counted in reporting. Delete them with:
+
+```bash
+ssh tuego-vps 'cd /opt/tuego-tracker/deploy && docker compose --env-file .env.production run --rm --no-deps -T web pnpm --filter @tuego/web exec tsx scripts/delete-test-enquiries.ts --yes'
+```
+
+Without `--yes` it only reports how many it would delete.
+
 `tuego-vps` is the SSH host entry in `~/.ssh/config` (key `~/.ssh/id_ed25519_hostinger_vps`).
 
 ## Deploying to Vercel (alternative)
