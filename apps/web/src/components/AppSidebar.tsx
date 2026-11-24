@@ -1,28 +1,25 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sidebar, type NavItem } from "@tuego/ui";
+import { TopNav, type NavItem } from "@tuego/ui";
 
-export function AppSidebar({ sources, footer }: { sources: { label: string; note?: string }[]; footer?: string }) {
+/** The framed window's header: brand, pill navigation and the actions passed in (search, sign out, avatar). */
+export function AppSidebar({ actions }: { actions?: ReactNode }) {
   const path = usePathname();
   const items: NavItem[] = [
-    { href: "/", label: "Overview", icon: "overview", active: path === "/" },
-    { href: "/enquiries", label: "Enquiries", icon: "enquiries", active: path.startsWith("/enquiries") },
-    { href: "/#campaigns", label: "Paid ads", icon: "ads" },
-    {
-      href: "/settings#sources",
-      label: "Data sources",
-      icon: "sources",
-      children: sources.map((s) => ({ href: "/settings#sources", label: s.label, note: s.note })),
-    },
-    { href: "/settings", label: "Settings", icon: "settings", active: path.startsWith("/settings") },
+    { href: "/", label: "Overview", active: path === "/" },
+    { href: "/enquiries", label: "Enquiries", active: path.startsWith("/enquiries") },
+    { href: "/#campaigns", label: "Paid ads" },
+    { href: "/settings#sources", label: "Data sources" },
+    { href: "/settings", label: "Settings", active: path.startsWith("/settings") },
   ];
   return (
-    <Sidebar
-      brand={<span>TUEGO Tracker</span>}
+    <TopNav
+      brand={<span>TUEGO</span>}
       items={items}
-      footer={footer}
+      actions={actions}
       renderLink={(href, children, className) => (
         <Link href={href} className={className}>
           {children}

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS, type Platform } from "@tuego/core";
 import {
+  BenchmarkTracker,
   CampaignPerformance,
+  ChannelBars,
+  FunnelChart,
   KpiStrip,
   LeadQualityList,
   SourceCard,
@@ -11,6 +14,8 @@ import {
   formatDateTime,
   formatPct,
   pctChange,
+  type GoalRow,
+  type GoalState,
   type Kpi,
 } from "@tuego/ui";
 import { getDb } from "@/db/client";
@@ -82,36 +87,71 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const last14 = <T,>(arr: T[]) => arr.slice(-14);
   const shownPlatforms = PLATFORMS.filter((pl) => env.platformEnabled(pl) || report.platforms[pl]);
 
+  const funnel = [
+    { label: "Impressions", value: t.impressions },
+    { label: "Clicks", value: t.clicks },
+    ...(report.hasTraffic ? [{ label: "Sessions", value: t.sessions }] : []),
+    { label: "Enquiries", value: t.enquiries },
+    { label: "Qualified", value: t.qualifiedContacts },
+  ];
+  const channelRows = shownPlatforms
+    .map((pl) => ({ label: LABELS.platform[pl], value: report.platforms[pl]?.spend ?? 0, display: money(report.platforms[pl]?.spend ?? 0) }))
+    .sort((a, b) => b.value - a.value);
+
+  // Each campaign that has spent is on track (cost per qualified within the benchmark), at risk (nearing it, or
+  // half the benchmark spent with nothing qualified yet) or off track (above it).
+  const goalOf = (m: { spend: number; qualifiedContacts: number; costPerQualified: number | null; overBenchmark: boolean }): { state: GoalState; progress: number } => {
+    const bench = report.benchmark;
+    if (m.overBenchmark) return { state: "off", progress: 1 };
+    if (m.costPerQualified == null) return { state: m.spend >= bench / 2 ? "risk" : "ok", progress: m.spend / bench };
+    return { state: m.costPerQualified >= bench * 0.8 ? "risk" : "ok", progress: m.costPerQualified / bench };
+  };
+  const spending = report.campaigns.filter((c) => c.spend > 0);
+  const goalCounts: Record<GoalState, number> = { ok: 0, risk: 0, off: 0 };
+  const goalRows: GoalRow[] = spending.map((c) => {
+    const g = goalOf(c);
+    goalCounts[g.state] += 1;
+    return {
+      label: c.campaignName,
+      state: g.state,
+      progress: g.progress,
+      current: c.costPerQualified == null ? `Spent ${money(c.spend)}, none qualified yet` : `${money(c.costPerQualified)} per qualified`,
+      target: `Target ${money(report.benchmark)}`,
+    };
+  });
+
   return (
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1>Overview</h1>
+          <h1>Campaign performance</h1>
           <p className="muted">
             {shortDate(range.from)} – {shortDate(range.to)} · changes compare with {shortDate(prev.from)} – {shortDate(prev.to)} · UTC
           </p>
         </div>
-        <form method="get" className="range">
-          <nav className="chips" aria-label="Period">
-            {PRESETS.map((d) => (
-              <Link key={d} href={`/?days=${d}&leads=${tab}`} aria-current={!custom && d === days ? "true" : undefined}>
-                {d}D
-              </Link>
-            ))}
-          </nav>
-          <input type="date" name="from" defaultValue={range.from} aria-label="From" />
-          <input type="date" name="to" defaultValue={range.to} aria-label="To" />
-          <input type="hidden" name="leads" value={tab} />
-          <button className="tt-button" type="submit">
-            Apply
-          </button>
-        </form>
-        <form action={syncAllAction} className="range" title={lastSync ? `Last sync ${lastSync}` : "Never synced"}>
-          <span className="muted">Last sync {lastSync ? formatDateTime(lastSync) : "never"}</span>
-          <button className="tt-button tt-button-ghost" type="submit">
-            Sync all now
-          </button>
-        </form>
+        <div className="page-tools">
+          <form method="get" className="range">
+            <nav className="chips" aria-label="Period">
+              {PRESETS.map((d) => (
+                <Link key={d} href={`/?days=${d}&leads=${tab}`} aria-current={!custom && d === days ? "true" : undefined}>
+                  {d}D
+                </Link>
+              ))}
+            </nav>
+            <input type="date" name="from" defaultValue={range.from} aria-label="From" />
+            <input type="date" name="to" defaultValue={range.to} aria-label="To" />
+            <input type="hidden" name="leads" value={tab} />
+            <button className="tt-button" type="submit">
+              Apply
+            </button>
+          </form>
+          <form action={syncAllAction} className="range" title={lastSync ? `Last sync ${lastSync}` : "Never synced"}>
+            <span className="muted">Last sync {lastSync ? formatDateTime(lastSync) : "never"}</span>
+            <button className="tt-button tt-button-ghost" type="submit">
+              Sync all now
+            </button>
+          </form>
+        </div>
       </div>
 
       {sp.synced && <p className="banner">Sync finished: {sp.synced.replace("of", " of ")} sources succeeded. Campaign status and figures are refreshed everywhere.</p>}
@@ -123,60 +163,87 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       )}
       {data.currencies.length > 1 && <p className="banner banner-error">Spend comes in several currencies ({data.currencies.join(", ")}); totals add them as-is.</p>}
 
-      <div className="dash">
-        <div className="stack">
-          <KpiStrip items={kpis} caption="Paid campaigns matched by utm_campaign. Qualified = unique contacts a reviewer marked qualified." />
+      <KpiStrip items={kpis} caption="Paid campaigns matched by utm_campaign. Qualified = unique contacts a reviewer marked qualified." />
 
-          <TrendChart
-            title="Trends"
-            dates={series.dates}
-            series={[
-              { key: "spend", label: "Spend", values: series.spend, format: money },
-              ...(report.hasTraffic ? [{ key: "sessions", label: "Site sessions", values: series.sessions }] : []),
-              { key: "enquiries", label: "Enquiries", values: series.enquiries },
-            ]}
-          />
+      <div className="tt-panels">
+        <section className="tt-card">
+          <div className="tt-panel-head">
+            <h3 className="tt-h3">Funnel conversion</h3>
+            <span className="tt-pill">{days}D</span>
+          </div>
+          <FunnelChart steps={funnel} />
+        </section>
 
-          <LeadQualityList
-            tabs={TABS.map((x) => ({ key: x.key, label: x.label, href: keep({ leads: x.key }), count: leads.counts[x.key], active: x.key === tab }))}
-            leads={leads.leads}
-            reviewHref={(l) => `/enquiries/${l.id}`}
-            allHref="/enquiries"
-            renderLink={(href, children, className) => (
-              <Link href={href} className={className} scroll={false}>
-                {children}
-              </Link>
-            )}
-          />
+        <TrendChart
+          title="Trends"
+          dates={series.dates}
+          series={[
+            { key: "spend", label: "Spend", values: series.spend, format: money },
+            ...(report.hasTraffic ? [{ key: "sessions", label: "Site sessions", values: series.sessions }] : []),
+            { key: "enquiries", label: "Enquiries", values: series.enquiries },
+          ]}
+        />
 
-          <section className="tt-card" id="campaigns">
-            <h3 className="tt-h3">Paid ads by campaign and creative</h3>
-            <CampaignPerformance report={report} currency={currency} />
-          </section>
+        <section className="tt-card">
+          <div className="tt-panel-head">
+            <h3 className="tt-h3">Spend by channel</h3>
+            <span className="tt-pill">{currency}</span>
+          </div>
+          <ChannelBars rows={channelRows} />
+        </section>
+      </div>
+
+      <section className="tt-card" id="campaigns">
+        <div className="tt-panel-head">
+          <h3 className="tt-h3">Campaign insights</h3>
+          <span className="tt-sub">by campaign and creative</span>
         </div>
+        <CampaignPerformance report={report} currency={currency} />
+      </section>
 
-        <aside className="dash-side" aria-label="Data sources">
-          {shownPlatforms.map((pl) => (
-            <PlatformCard key={pl} platform={pl} data={data} before={before} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} last14={last14} />
-          ))}
-          <SourceCard
-            title="Google Analytics 4"
-            badge={<span className="tt-sub">{days}D</span>}
-            empty={data.traffic.length ? undefined : "No GA4 traffic yet. Add the service account in Settings."}
-            headline={{ label: "Sessions", value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: pctChange(sum(data.traffic.map((r) => r.sessions)), sum(before.traffic.map((r) => r.sessions))) }}
-            ring={{
-              value: ratio(sum(data.traffic.map((r) => r.engagedSessions)), sum(data.traffic.map((r) => r.sessions))),
-              label: "engaged",
-              caption: "Engagement rate",
-            }}
-            stats={[
-              { label: "Engaged sessions", value: formatInt(sum(data.traffic.map((r) => r.engagedSessions))) },
-              { label: "From paid campaigns", value: formatInt(t.sessions) },
-              { label: "Key events", value: formatInt(sum(data.traffic.map((r) => r.keyEvents))) },
-            ]}
-            bars={{ title: "Daily sessions, last 14 days", values: last14(series.sessions), labels: last14(series.dates).map(shortDate) }}
-          />
-        </aside>
+      <div className="tt-panels tt-panels-2">
+        <LeadQualityList
+          tabs={TABS.map((x) => ({ key: x.key, label: x.label, href: keep({ leads: x.key }), count: leads.counts[x.key], active: x.key === tab }))}
+          leads={leads.leads}
+          reviewHref={(l) => `/enquiries/${l.id}`}
+          allHref="/enquiries"
+          renderLink={(href, children, className) => (
+            <Link href={href} className={className} scroll={false}>
+              {children}
+            </Link>
+          )}
+        />
+
+        <section className="tt-card">
+          <div className="tt-panel-head">
+            <h3 className="tt-h3">Benchmark tracking</h3>
+            <span className="tt-pill">{money(report.benchmark)} / qualified</span>
+          </div>
+          <BenchmarkTracker counts={goalCounts} rows={goalRows} />
+        </section>
+      </div>
+
+      <div className="tt-panels" aria-label="Data sources">
+        {shownPlatforms.map((pl) => (
+          <PlatformCard key={pl} platform={pl} data={data} before={before} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} last14={last14} />
+        ))}
+        <SourceCard
+          title="Google Analytics 4"
+          badge={<span className="tt-pill">{days}D</span>}
+          empty={data.traffic.length ? undefined : "No GA4 traffic yet. Add the service account in Settings."}
+          headline={{ label: "Sessions", value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: pctChange(sum(data.traffic.map((r) => r.sessions)), sum(before.traffic.map((r) => r.sessions))) }}
+          ring={{
+            value: ratio(sum(data.traffic.map((r) => r.engagedSessions)), sum(data.traffic.map((r) => r.sessions))),
+            label: "engaged",
+            caption: "Engagement rate",
+          }}
+          stats={[
+            { label: "Engaged sessions", value: formatInt(sum(data.traffic.map((r) => r.engagedSessions))) },
+            { label: "From paid campaigns", value: formatInt(t.sessions) },
+            { label: "Key events", value: formatInt(sum(data.traffic.map((r) => r.keyEvents))) },
+          ]}
+          bars={{ title: "Daily sessions, last 14 days", values: last14(series.sessions), labels: last14(series.dates).map(shortDate) }}
+        />
       </div>
     </div>
   );

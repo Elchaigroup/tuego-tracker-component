@@ -11,6 +11,11 @@ export { ReviewerList, type ReviewerListProps, type ReviewerRow } from "./Review
 export { SiteTrafficTable, AnalyticsStatusCard, type SiteTrafficRow, type AnalyticsStatusCardProps } from "./SiteTraffic";
 export {
   Sidebar,
+  TopNav,
+  BrandLogo,
+  FunnelChart,
+  ChannelBars,
+  BenchmarkTracker,
   KpiStrip,
   TrendChart,
   LeadQualityList,
@@ -27,6 +32,9 @@ export {
   type LeadTab,
   type SourceCardProps,
   type IconName,
+  type FunnelStep,
+  type GoalRow,
+  type GoalState,
 } from "./Dashboard";
 export { CampaignStatusBadge, campaignState, type CampaignState } from "./StatusBadge";
 export { StatusBadge } from "./StatusBadge";

@@ -36,6 +36,47 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   );
 }
 
+// ---------- Top navigation ----------
+
+/** TUEGO mark: an ink ring with a notch, and a brand-blue dot sitting in it. Ring follows the text colour, the dot is the brand blue. */
+export function BrandLogo({ size = 32 }: { size?: number }) {
+  return (
+    <svg className="tt-brand-logo" width={size} height={size} viewBox="100 100 824 824" aria-hidden="true">
+      <defs>
+        <mask id="tt-logo-notch" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+          <rect width="1024" height="1024" fill="#fff" />
+          <circle cx="733" cy="290" r="170" fill="#000" />
+        </mask>
+      </defs>
+      <path
+        mask="url(#tt-logo-notch)"
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M512 120a392 392 0 1 0 0 784 392 392 0 0 0 0-784zm0 156a235 235 0 1 1 0 470 235 235 0 0 1 0-470z"
+      />
+      <circle cx="733" cy="290" r="133" fill="var(--tt-accent, #3f6dc0)" />
+    </svg>
+  );
+}
+
+/** Framed-window header: brand on the left, pill navigation in the middle, actions on the right. */
+export function TopNav({ brand, items, actions, renderLink = defaultLink }: { brand: ReactNode; items: NavItem[]; actions?: ReactNode; renderLink?: LinkRenderer }) {
+  return (
+    <header className="tt-topbar">
+      <div className="tt-brand">
+        <BrandLogo />
+        {brand}
+      </div>
+      <nav className="tt-topnav" aria-label="Main">
+        {items.map((item) => (
+          <span key={item.href}>{renderLink(item.href, item.label, cx("tt-topnav-item", item.active && "tt-nav-active"))}</span>
+        ))}
+      </nav>
+      <div className="tt-topbar-actions">{actions}</div>
+    </header>
+  );
+}
+
 // ---------- Sidebar ----------
 
 export interface NavItem {
@@ -104,8 +145,8 @@ export function Delta({ value, lowerIsBetter = false }: { value: number | null; 
   const flat = Math.abs(value) < 0.0005;
   return (
     <span className={cx("tt-delta", flat ? "tt-delta-flat" : good ? "tt-delta-up" : "tt-delta-down")}>
-      {value > 0 ? "+" : ""}
-      {(value * 100).toFixed(1)}%
+      {!flat && <span aria-hidden="true">{value > 0 ? "↑" : "↓"}</span>}
+      {Math.abs(value * 100).toFixed(1)}%
     </span>
   );
 }
@@ -150,7 +191,7 @@ export interface TrendSeries {
   color?: string;
 }
 
-const SERIES_COLORS = ["var(--tt-accent)", "var(--tt-series-2)", "var(--tt-series-3)"];
+const SERIES_COLORS = ["var(--tt-deep)", "var(--tt-series-2)", "var(--tt-series-3)"];
 
 /**
  * Lines for several daily series, each scaled to its own maximum so shapes compare on one chart
@@ -244,6 +285,128 @@ export function Bars({ values, labels, format = formatInt }: { values: number[];
           <div className="tt-bar" style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />
         </div>
       ))}
+    </div>
+  );
+}
+
+// ---------- Funnel, channel bars and benchmark tracker ----------
+
+export interface FunnelStep {
+  label: string;
+  value: number;
+  /** Shown above the column: the share of the previous step that reached this one. */
+  display?: string;
+  format?: (v: number) => string;
+}
+
+/** Impressions → clicks → sessions → enquiries → qualified. Each column fills by the share that made it from the step before. */
+export function FunnelChart({ steps }: { steps: FunnelStep[] }) {
+  const pct = (i: number) => {
+    const prev = steps[i - 1]?.value ?? 0;
+    return i === 0 || prev <= 0 ? null : Math.min(1, steps[i]!.value / prev);
+  };
+  return (
+    <div role="img" aria-label={`Funnel: ${steps.map((s) => `${s.label} ${formatInt(s.value)}`).join(", ")}`}>
+      <div className="tt-funnel" style={{ ["--cols" as string]: steps.length }}>
+        {steps.map((s, i) => {
+          const p = pct(i);
+          const fill = i === 0 ? 100 : Math.max(4, Math.round((p ?? 0) * 100));
+          return (
+            <div key={s.label} className="tt-funnel-col">
+              {i > 0 && (
+                <span className="tt-funnel-chip" style={{ bottom: `calc(${fill}% + 6px)` }}>
+                  {p == null ? "—" : `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`}
+                </span>
+              )}
+              <div className="tt-funnel-fill" style={{ height: `${fill}%` }} />
+            </div>
+          );
+        })}
+      </div>
+      <div className="tt-funnel-labels" style={{ ["--cols" as string]: steps.length }}>
+        {steps.map((s) => (
+          <div key={s.label}>
+            <strong>{(s.format ?? formatInt)(s.value)}</strong>
+            {s.label}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Horizontal bars, the largest highlighted. */
+export function ChannelBars({ rows, empty = "No spend in this period." }: { rows: { label: string; value: number; display: string }[]; empty?: string }) {
+  const max = Math.max(...rows.map((r) => r.value), 0);
+  if (rows.length === 0 || max <= 0) return <p className="tt-empty">{empty}</p>;
+  return (
+    <div className="tt-channels">
+      {rows.map((r) => (
+        <div key={r.label} className={cx("tt-channel-row", r.value === max && "tt-top")}>
+          <div className="tt-channel-top">
+            <span>{r.label}</span>
+            <span>{r.display}</span>
+          </div>
+          <div className="tt-channel-track">
+            <div className="tt-channel-fill" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export type GoalState = "ok" | "risk" | "off";
+
+export interface GoalRow {
+  label: string;
+  state: GoalState;
+  /** Where the row stands against its target, 0 to 1+ (spend or cost relative to the benchmark). */
+  progress: number;
+  current: string;
+  target: string;
+}
+
+/** On track / at risk / off track tiles with a progress bar per row. */
+export function BenchmarkTracker({ counts, rows, empty = "No campaign has spent yet." }: { counts: Record<GoalState, number>; rows: GoalRow[]; empty?: string }) {
+  const total = counts.ok + counts.risk + counts.off;
+  const share = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : "—");
+  return (
+    <div>
+      <div className="tt-tiles">
+        <div className="tt-tile tt-tile-ok">
+          <span>On track</span>
+          <strong>{share(counts.ok)}</strong>
+        </div>
+        <div className="tt-tile tt-tile-risk">
+          <span>At risk</span>
+          <strong>{share(counts.risk)}</strong>
+        </div>
+        <div className="tt-tile tt-tile-off">
+          <span>Off track</span>
+          <strong>{share(counts.off)}</strong>
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <p className="tt-empty">{empty}</p>
+      ) : (
+        <div className="tt-goals">
+          {rows.map((r) => (
+            <div key={r.label}>
+              <div className="tt-goal-top">
+                <span>{r.label}</span>
+              </div>
+              <div className={cx("tt-goal-bar", r.state === "off" && "tt-goal-off", r.state === "risk" && "tt-goal-risk")}>
+                <span style={{ width: `${Math.max(3, Math.min(100, r.progress * 100))}%` }} />
+              </div>
+              <div className="tt-goal-meta">
+                <span>{r.current}</span>
+                <span>{r.target}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
