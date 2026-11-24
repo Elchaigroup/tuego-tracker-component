@@ -292,3 +292,5 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.chips-wide { width: fit-content; max-width: 100%; overflow-x: auto; }

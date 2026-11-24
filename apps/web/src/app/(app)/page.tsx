@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { LABELS, PLATFORMS, type Platform } from "@tuego/core";
+import { LABELS, PLATFORMS } from "@tuego/core";
 import {
   BenchmarkTracker,
-  CampaignPerformance,
+  CampaignStatusBadge,
   ChannelBars,
   FunnelChart,
   KpiStrip,
@@ -11,24 +11,21 @@ import {
   TrendChart,
   formatInt,
   formatMoney,
-  formatDateTime,
   formatPct,
   pctChange,
-  type GoalRow,
-  type GoalState,
   type Kpi,
 } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { env } from "@/lib/env";
 import { listRecentLeads } from "@/server/enquiries";
 import { lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { goalsFor } from "@/server/benchmark";
 import { recentJobs } from "@/server/sync-service";
-import { syncAllAction } from "./settings/actions";
+import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 
 export const metadata = { title: "Overview" };
 
 const isDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-const PRESETS = [7, 30, 90] as const;
 const TABS = [
   { key: "review", label: "Needs review" },
   { key: "qualified", label: "Qualified" },
@@ -98,27 +95,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     .map((pl) => ({ label: LABELS.platform[pl], value: report.platforms[pl]?.spend ?? 0, display: money(report.platforms[pl]?.spend ?? 0) }))
     .sort((a, b) => b.value - a.value);
 
-  // Each campaign that has spent is on track (cost per qualified within the benchmark), at risk (nearing it, or
-  // half the benchmark spent with nothing qualified yet) or off track (above it).
-  const goalOf = (m: { spend: number; qualifiedContacts: number; costPerQualified: number | null; overBenchmark: boolean }): { state: GoalState; progress: number } => {
-    const bench = report.benchmark;
-    if (m.overBenchmark) return { state: "off", progress: 1 };
-    if (m.costPerQualified == null) return { state: m.spend >= bench / 2 ? "risk" : "ok", progress: m.spend / bench };
-    return { state: m.costPerQualified >= bench * 0.8 ? "risk" : "ok", progress: m.costPerQualified / bench };
-  };
-  const spending = report.campaigns.filter((c) => c.spend > 0);
-  const goalCounts: Record<GoalState, number> = { ok: 0, risk: 0, off: 0 };
-  const goalRows: GoalRow[] = spending.map((c) => {
-    const g = goalOf(c);
-    goalCounts[g.state] += 1;
-    return {
-      label: c.campaignName,
-      state: g.state,
-      progress: g.progress,
-      current: c.costPerQualified == null ? `Spent ${money(c.spend)}, none qualified yet` : `${money(c.costPerQualified)} per qualified`,
-      target: `Target ${money(report.benchmark)}`,
-    };
-  });
+  const { counts: goalCounts, rows: goalRows } = goalsFor(report.campaigns, report.benchmark, money);
+  const top = [...report.campaigns].sort((x, y) => y.spend - x.spend).slice(0, 5);
+  const adsQuery = new URLSearchParams(custom ? { from: range.from, to: range.to } : { days: String(days) }).toString();
 
   return (
     <div className="stack">
@@ -129,29 +108,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             {shortDate(range.from)} – {shortDate(range.to)} · changes compare with {shortDate(prev.from)} – {shortDate(prev.to)} · UTC
           </p>
         </div>
-        <div className="page-tools">
-          <form method="get" className="range">
-            <nav className="chips" aria-label="Period">
-              {PRESETS.map((d) => (
-                <Link key={d} href={`/?days=${d}&leads=${tab}`} aria-current={!custom && d === days ? "true" : undefined}>
-                  {d}D
-                </Link>
-              ))}
-            </nav>
-            <input type="date" name="from" defaultValue={range.from} aria-label="From" />
-            <input type="date" name="to" defaultValue={range.to} aria-label="To" />
-            <input type="hidden" name="leads" value={tab} />
-            <button className="tt-button" type="submit">
-              Apply
-            </button>
-          </form>
-          <form action={syncAllAction} className="range" title={lastSync ? `Last sync ${lastSync}` : "Never synced"}>
-            <span className="muted">Last sync {lastSync ? formatDateTime(lastSync) : "never"}</span>
-            <button className="tt-button tt-button-ghost" type="submit">
-              Sync all now
-            </button>
-          </form>
-        </div>
+        <PeriodControls basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} />
       </div>
 
       {sp.synced && <p className="banner">Sync finished: {sp.synced.replace("of", " of ")} sources succeeded. Campaign status and figures are refreshed everywhere.</p>}
@@ -193,13 +150,55 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </section>
       </div>
 
-      <section className="tt-card" id="campaigns">
-        <div className="tt-panel-head">
-          <h3 className="tt-h3">Campaign insights</h3>
-          <span className="tt-sub">by campaign and creative</span>
-        </div>
-        <CampaignPerformance report={report} currency={currency} />
-      </section>
+      <div className="tt-panels tt-panels-2">
+        <section className="tt-card" id="campaigns">
+          <div className="tt-panel-head">
+            <h3 className="tt-h3">Top campaigns</h3>
+            <Link href={`/ads?${adsQuery}`} className="tt-link-quiet">
+              All paid ads →
+            </Link>
+          </div>
+          {top.length === 0 ? (
+            <p className="tt-empty">No campaigns yet. Connect a platform in Settings and run a sync.</p>
+          ) : (
+            <div className="tt-table-wrap">
+              <table className="tt-table tt-num-table">
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Spend</th>
+                    <th>Clicks</th>
+                    <th>Qualified</th>
+                    <th>Cost / qualified</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {top.map((c) => (
+                    <tr key={c.key} className={c.overBenchmark ? "tt-row-over" : undefined}>
+                      <td>
+                        <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} />
+                        <div className="tt-sub">{LABELS.platform[c.platform]}</div>
+                      </td>
+                      <td>{money(c.spend)}</td>
+                      <td>{formatInt(c.clicks)}</td>
+                      <td>{formatInt(c.qualifiedContacts)}</td>
+                      <td>{c.costPerQualified == null ? (c.overBenchmark ? "None yet" : "—") : money(c.costPerQualified)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="tt-card">
+          <div className="tt-panel-head">
+            <h3 className="tt-h3">Benchmark tracking</h3>
+            <span className="tt-pill">{money(report.benchmark)} / qualified</span>
+          </div>
+          <BenchmarkTracker counts={goalCounts} rows={goalRows} />
+        </section>
+      </div>
 
       <div className="tt-panels tt-panels-2">
         <LeadQualityList
@@ -214,19 +213,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           )}
         />
 
-        <section className="tt-card">
-          <div className="tt-panel-head">
-            <h3 className="tt-h3">Benchmark tracking</h3>
-            <span className="tt-pill">{money(report.benchmark)} / qualified</span>
-          </div>
-          <BenchmarkTracker counts={goalCounts} rows={goalRows} />
-        </section>
-      </div>
-
-      <div className="tt-panels" aria-label="Data sources">
-        {shownPlatforms.map((pl) => (
-          <PlatformCard key={pl} platform={pl} data={data} before={before} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} last14={last14} />
-        ))}
         <SourceCard
           title="Google Analytics 4"
           badge={<span className="tt-pill">{days}D</span>}
@@ -255,54 +241,4 @@ function sum(values: number[]) {
 
 function ratio(a: number, b: number) {
   return b ? a / b : null;
-}
-
-function PlatformCard({
-  platform,
-  data,
-  before,
-  series,
-  dates,
-  money,
-  last14,
-}: {
-  platform: Platform;
-  data: Awaited<ReturnType<typeof loadDashboard>>;
-  before: Awaited<ReturnType<typeof loadDashboard>>;
-  series: number[];
-  dates: string[];
-  money: (v: number) => string;
-  last14: <T>(arr: T[]) => T[];
-}) {
-  const m = data.report.platforms[platform];
-  const b = before.report.platforms[platform];
-  const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-  const enabled = env.platformEnabled(platform);
-  return (
-    <SourceCard
-      title={LABELS.platform[platform]}
-      badge={!enabled ? <span className="tt-badge">Off</span> : undefined}
-      empty={m ? undefined : enabled ? "No data synced for this period. Connect it in Settings." : "Switched off for this release."}
-      headline={{ label: "Spend", value: m ? money(m.spend) : "—", change: pctChange(m?.spend ?? null, b?.spend ?? null), lowerIsBetter: true }}
-      ring={m ? { value: ratio(m.qualifiedContacts, m.uniqueContacts), label: "qualified", caption: `${m.qualifiedContacts} of ${m.uniqueContacts} contacts` } : undefined}
-      stats={
-        m
-          ? [
-              { label: "Impressions", value: formatInt(m.impressions), change: pctChange(m.impressions, b?.impressions ?? null) },
-              { label: "Clicks", value: formatInt(m.clicks), change: pctChange(m.clicks, b?.clicks ?? null) },
-              { label: "CTR", value: formatPct(ratio(m.clicks, m.impressions)) },
-              { label: "Video views", value: formatInt(m.videoViews) },
-              { label: "Platform conversions", value: formatInt(Math.round(m.platformConversions)) },
-              {
-                label: "Cost / qualified",
-                value: m.costPerQualified == null ? "—" : money(m.costPerQualified),
-                change: pctChange(m.costPerQualified, b?.costPerQualified ?? null),
-                lowerIsBetter: true,
-              },
-            ]
-          : []
-      }
-      bars={m ? { title: "Daily spend, last 14 days", values: last14(series), labels: last14(dates).map(shortDate), format: money } : undefined}
-    />
-  );
 }

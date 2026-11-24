@@ -11,7 +11,7 @@ export function AppSidebar({ actions }: { actions?: ReactNode }) {
   const items: NavItem[] = [
     { href: "/", label: "Overview", active: path === "/" },
     { href: "/enquiries", label: "Enquiries", active: path.startsWith("/enquiries") },
-    { href: "/#campaigns", label: "Paid ads" },
+    { href: "/ads", label: "Paid ads", active: path.startsWith("/ads") },
     { href: "/settings#sources", label: "Data sources" },
     { href: "/settings", label: "Settings", active: path.startsWith("/settings") },
   ];
