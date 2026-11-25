@@ -17,13 +17,17 @@ import {
 } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { env } from "@/lib/env";
+import { getT } from "@/lib/i18n";
 import { listRecentLeads } from "@/server/enquiries";
 import { lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { goalsFor } from "@/server/benchmark";
 import { recentJobs } from "@/server/sync-service";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 
-export const metadata = { title: "Overview" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Overview") };
+}
 
 const isDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 const TABS = [
@@ -41,7 +45,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const custom = isDate(sp.from) && isDate(sp.to);
   const range = custom ? { from: sp.from!, to: sp.to! } : preset;
   const prev = previousRange(range);
-  const tab = TABS.find((t) => t.key === sp.leads)?.key ?? "review";
+  const tab = TABS.find((x) => x.key === sp.leads)?.key ?? "review";
+  const { locale, t } = await getT();
 
   const db = getDb();
   const [data, before, series, leads, jobs] = await Promise.all([
@@ -53,7 +58,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
   const { report } = data;
-  const t = report.totals;
+  const tot = report.totals;
   const p = before.report.totals;
   const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
   const money = (v: number) => formatMoney(v, currency);
@@ -69,129 +74,153 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const pu = before.report.unattributed;
   const sessionsAll = sum(data.traffic.map((r) => r.sessions));
   const sessionsAllBefore = sum(before.traffic.map((r) => r.sessions));
-  const qualifiedAll = t.qualifiedContacts + u.qualifiedContacts;
+  const qualifiedAll = tot.qualifiedContacts + u.qualifiedContacts;
   const qualifiedAllBefore = p.qualifiedContacts + pu.qualifiedContacts;
   const kpis: Kpi[] = [
-    { label: "Spend", value: money(t.spend), change: pctChange(t.spend, p.spend), lowerIsBetter: true, hint: "Paid ads" },
-    { label: "Impressions", value: formatInt(t.impressions), change: pctChange(t.impressions, p.impressions), hint: "Paid ads" },
-    { label: "Clicks", value: formatInt(t.clicks), change: pctChange(t.clicks, p.clicks), hint: `CTR ${formatPct(ctr(t.clicks, t.impressions))}` },
-    { label: "Video views", value: formatInt(t.videoViews), change: pctChange(t.videoViews, p.videoViews), hint: "Paid ads" },
-    { label: "Site sessions", value: formatInt(sessionsAll), change: pctChange(sessionsAll, sessionsAllBefore), hint: `${formatInt(t.sessions)} from matched campaigns` },
-    { label: "Enquiries", value: formatInt(data.allEnquiries), change: pctChange(data.allEnquiries, before.allEnquiries), hint: `${formatInt(t.enquiries)} from matched campaigns` },
-    { label: "Qualified", value: formatInt(qualifiedAll), change: pctChange(qualifiedAll, qualifiedAllBefore), hint: `${formatInt(t.qualifiedContacts)} from matched campaigns` },
+    { label: t("Spend"), value: money(tot.spend), change: pctChange(tot.spend, p.spend), lowerIsBetter: true, hint: t("Paid ads") },
+    { label: t("Impressions"), value: formatInt(tot.impressions), change: pctChange(tot.impressions, p.impressions), hint: t("Paid ads") },
+    { label: t("Clicks"), value: formatInt(tot.clicks), change: pctChange(tot.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
+    { label: t("Video views"), value: formatInt(tot.videoViews), change: pctChange(tot.videoViews, p.videoViews), hint: t("Paid ads") },
+    { label: t("Site sessions"), value: formatInt(sessionsAll), change: pctChange(sessionsAll, sessionsAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.sessions) }) },
+    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: pctChange(data.allEnquiries, before.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
+    { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: pctChange(qualifiedAll, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
     {
-      label: "Cost / qualified",
-      value: t.costPerQualified == null ? "—" : money(t.costPerQualified),
-      change: pctChange(t.costPerQualified, p.costPerQualified),
+      label: t("Cost / qualified"),
+      value: tot.costPerQualified == null ? "—" : money(tot.costPerQualified),
+      change: pctChange(tot.costPerQualified, p.costPerQualified),
       lowerIsBetter: true,
-      alert: t.overBenchmark,
-      hint: t.costPerQualified == null && t.spend > 0 ? `${money(t.spend)} spent, none qualified yet · target ${money(report.benchmark)}` : `Target ${money(report.benchmark)}`,
+      alert: tot.overBenchmark,
+      hint:
+        tot.costPerQualified == null && tot.spend > 0
+          ? t("{spent} spent, none qualified yet · target {target}", { spent: money(tot.spend), target: money(report.benchmark) })
+          : t("Target {target}", { target: money(report.benchmark) }),
     },
   ];
 
-  const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const last14 = <T,>(arr: T[]) => arr.slice(-14);
   const shownPlatforms = PLATFORMS.filter((pl) => env.platformEnabled(pl) || report.platforms[pl]);
 
   const funnel = [
-    { label: "Impressions", value: t.impressions },
-    { label: "Clicks", value: t.clicks },
-    ...(report.hasTraffic ? [{ label: "Sessions", value: t.sessions }] : []),
-    { label: "Enquiries", value: t.enquiries },
-    { label: "Qualified", value: t.qualifiedContacts },
+    { label: t("Impressions"), value: tot.impressions },
+    { label: t("Clicks"), value: tot.clicks },
+    ...(report.hasTraffic ? [{ label: t("Sessions"), value: tot.sessions }] : []),
+    { label: t("Enquiries"), value: tot.enquiries },
+    { label: t("Qualified|count"), value: tot.qualifiedContacts },
   ];
   const channelRows = shownPlatforms
-    .map((pl) => ({ label: LABELS.platform[pl], value: report.platforms[pl]?.spend ?? 0, display: money(report.platforms[pl]?.spend ?? 0) }))
+    .map((pl) => ({ label: t(LABELS.platform[pl]), value: report.platforms[pl]?.spend ?? 0, display: money(report.platforms[pl]?.spend ?? 0) }))
     .sort((a, b) => b.value - a.value);
 
-  const { counts: goalCounts, rows: goalRows } = goalsFor(report.campaigns, report.benchmark, money);
+  const { counts: goalCounts, rows: goalRows } = goalsFor(report.campaigns, report.benchmark, money, t);
   const top = [...report.campaigns].sort((x, y) => y.spend - x.spend).slice(0, 5);
+  const synced = sp.synced?.match(/^(\d+)of(\d+)$/);
+  const [sampleBefore, sampleAfter] = t("This period includes synthetic records from the seed script. Run {cmd} to remove them.").split("{cmd}");
   const adsQuery = new URLSearchParams(custom ? { from: range.from, to: range.to } : { days: String(days) }).toString();
 
   return (
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1>Campaign performance</h1>
+          <h1>{t("Campaign performance")}</h1>
           <p className="muted">
-            {shortDate(range.from)} – {shortDate(range.to)} · changes compare with {shortDate(prev.from)} – {shortDate(prev.to)} · UTC
+            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · UTC", {
+              from: shortDate(range.from),
+              to: shortDate(range.to),
+              prevFrom: shortDate(prev.from),
+              prevTo: shortDate(prev.to),
+            })}
           </p>
         </div>
-        <PeriodControls basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} />
+        <PeriodControls basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} />
       </div>
 
-      {sp.synced && <p className="banner">Sync finished: {sp.synced.replace("of", " of ")} sources succeeded. Campaign status and figures are refreshed everywhere.</p>}
-      {data.hasSampleData && (
+      {sp.synced && (
         <p className="banner">
-          <strong>Sample data.</strong> This period includes synthetic records from the seed script. Run <code>pnpm db:seed --clear</code> to remove
-          them.
+          {synced
+            ? t("Sync finished: {ok} of {total} sources succeeded. Campaign status and figures are refreshed everywhere.", { ok: synced[1]!, total: synced[2]! })
+            : t("Sync finished: {n} sources succeeded. Campaign status and figures are refreshed everywhere.", { n: sp.synced })}
         </p>
       )}
-      {data.currencies.length > 1 && <p className="banner banner-error">Spend comes in several currencies ({data.currencies.join(", ")}); totals add them as-is.</p>}
+      {data.hasSampleData && (
+        <p className="banner">
+          <strong>{t("Sample data.")}</strong> {sampleBefore}
+          <code>pnpm db:seed --clear</code>
+          {sampleAfter}
+        </p>
+      )}
+      {data.currencies.length > 1 && <p className="banner banner-error">{t("Spend comes in several currencies ({list}); totals add them as-is.", { list: data.currencies.join(", ") })}</p>}
 
-      <KpiStrip items={kpis} caption="Spend, impressions, clicks and views are paid ads. Sessions, enquiries and qualified count every source; the small text is the part matched to a paid campaign by utm_campaign. Qualified = unique contacts a reviewer marked qualified." />
+      <KpiStrip
+        items={kpis}
+        caption={t(
+          "Spend, impressions, clicks and views are paid ads. Sessions, enquiries and qualified count every source; the small text is the part matched to a paid campaign by utm_campaign. Qualified = unique contacts a reviewer marked qualified.",
+        )}
+        t={t}
+      />
 
       <div className="tt-panels">
         <section className="tt-card">
           <div className="tt-panel-head">
-            <h3 className="tt-h3">Funnel conversion</h3>
-            <span className="tt-pill">{days}D</span>
+            <h3 className="tt-h3">{t("Funnel conversion")}</h3>
+            <span className="tt-pill">{t("{n}D", { n: days })}</span>
           </div>
-          <FunnelChart steps={funnel} />
+          <FunnelChart steps={funnel} t={t} />
         </section>
 
         <TrendChart
-          title="Trends"
+          title={t("Trends")}
           dates={series.dates}
           series={[
-            { key: "spend", label: "Spend", values: series.spend, format: money },
-            ...(report.hasTraffic ? [{ key: "sessions", label: "Site sessions", values: series.sessions }] : []),
-            { key: "enquiries", label: "Enquiries", values: series.enquiries },
+            { key: "spend", label: t("Spend"), values: series.spend, format: money },
+            ...(report.hasTraffic ? [{ key: "sessions", label: t("Site sessions"), values: series.sessions }] : []),
+            { key: "enquiries", label: t("Enquiries"), values: series.enquiries },
           ]}
+          t={t}
         />
 
         <section className="tt-card">
           <div className="tt-panel-head">
-            <h3 className="tt-h3">Spend by channel</h3>
+            <h3 className="tt-h3">{t("Spend by channel")}</h3>
             <span className="tt-pill">{currency}</span>
           </div>
-          <ChannelBars rows={channelRows} />
+          <ChannelBars rows={channelRows} t={t} />
         </section>
       </div>
 
       <div className="tt-panels tt-panels-2">
         <section className="tt-card" id="campaigns">
           <div className="tt-panel-head">
-            <h3 className="tt-h3">Top campaigns</h3>
+            <h3 className="tt-h3">{t("Top campaigns")}</h3>
             <Link href={`/ads?${adsQuery}`} className="tt-link-quiet">
-              All paid ads →
+              {t("All paid ads →")}
             </Link>
           </div>
           {top.length === 0 ? (
-            <p className="tt-empty">No campaigns yet. Connect a platform in Settings and run a sync.</p>
+            <p className="tt-empty">{t("No campaigns yet. Connect a platform in Settings and run a sync.")}</p>
           ) : (
             <div className="tt-table-wrap">
               <table className="tt-table tt-num-table">
                 <thead>
                   <tr>
-                    <th>Campaign</th>
-                    <th>Spend</th>
-                    <th>Clicks</th>
-                    <th>Qualified</th>
-                    <th>Cost / qualified</th>
+                    <th>{t("Campaign")}</th>
+                    <th>{t("Spend")}</th>
+                    <th>{t("Clicks")}</th>
+                    <th>{t("Qualified|count")}</th>
+                    <th>{t("Cost / qualified")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {top.map((c) => (
                     <tr key={c.key} className={c.overBenchmark ? "tt-row-over" : undefined}>
                       <td>
-                        <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} />
-                        <div className="tt-sub">{LABELS.platform[c.platform]}</div>
+                        <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} t={t} />
+                        <div className="tt-sub">{t(LABELS.platform[c.platform])}</div>
                       </td>
                       <td>{money(c.spend)}</td>
                       <td>{formatInt(c.clicks)}</td>
                       <td>{formatInt(c.qualifiedContacts)}</td>
-                      <td>{c.costPerQualified == null ? (c.overBenchmark ? "None yet" : "—") : money(c.costPerQualified)}</td>
+                      <td>{c.costPerQualified == null ? (c.overBenchmark ? t("None yet") : "—") : money(c.costPerQualified)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -202,16 +231,16 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
         <section className="tt-card">
           <div className="tt-panel-head">
-            <h3 className="tt-h3">Benchmark tracking</h3>
-            <span className="tt-pill">{money(report.benchmark)} / qualified</span>
+            <h3 className="tt-h3">{t("Benchmark tracking")}</h3>
+            <span className="tt-pill">{t("{amount} / qualified", { amount: money(report.benchmark) })}</span>
           </div>
-          <BenchmarkTracker counts={goalCounts} rows={goalRows} />
+          <BenchmarkTracker counts={goalCounts} rows={goalRows} t={t} />
         </section>
       </div>
 
       <div className="tt-panels tt-panels-2">
         <LeadQualityList
-          tabs={TABS.map((x) => ({ key: x.key, label: x.label, href: keep({ leads: x.key }), count: leads.counts[x.key], active: x.key === tab }))}
+          tabs={TABS.map((x) => ({ key: x.key, label: t(x.label), href: keep({ leads: x.key }), count: leads.counts[x.key], active: x.key === tab }))}
           leads={leads.leads}
           reviewHref={(l) => `/enquiries/${l.id}`}
           allHref="/enquiries"
@@ -220,24 +249,26 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
               {children}
             </Link>
           )}
+          t={t}
         />
 
         <SourceCard
           title="Google Analytics 4"
-          badge={<span className="tt-pill">{days}D</span>}
-          empty={data.traffic.length ? undefined : "No GA4 traffic yet. Add the service account in Settings."}
-          headline={{ label: "Sessions", value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: pctChange(sum(data.traffic.map((r) => r.sessions)), sum(before.traffic.map((r) => r.sessions))) }}
+          badge={<span className="tt-pill">{t("{n}D", { n: days })}</span>}
+          empty={data.traffic.length ? undefined : t("No GA4 traffic yet. Add the service account in Settings.")}
+          headline={{ label: t("Sessions"), value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: pctChange(sum(data.traffic.map((r) => r.sessions)), sum(before.traffic.map((r) => r.sessions))) }}
           ring={{
             value: ratio(sum(data.traffic.map((r) => r.engagedSessions)), sum(data.traffic.map((r) => r.sessions))),
-            label: "engaged",
-            caption: "Engagement rate",
+            label: t("engaged"),
+            caption: t("Engagement rate"),
           }}
           stats={[
-            { label: "Engaged sessions", value: formatInt(sum(data.traffic.map((r) => r.engagedSessions))) },
-            { label: "From paid campaigns", value: formatInt(t.sessions) },
-            { label: "Key events", value: formatInt(sum(data.traffic.map((r) => r.keyEvents))) },
+            { label: t("Engaged sessions"), value: formatInt(sum(data.traffic.map((r) => r.engagedSessions))) },
+            { label: t("From paid campaigns"), value: formatInt(tot.sessions) },
+            { label: t("Key events"), value: formatInt(sum(data.traffic.map((r) => r.keyEvents))) },
           ]}
-          bars={{ title: "Daily sessions, last 14 days", values: last14(series.sessions), labels: last14(series.dates).map(shortDate) }}
+          bars={{ title: t("Daily sessions, last 14 days"), values: last14(series.sessions), labels: last14(series.dates).map(shortDate) }}
+          t={t}
         />
       </div>
     </div>

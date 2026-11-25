@@ -2,12 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuditLog, EnquiryTable, EnquiryReview } from "@tuego/ui";
 import { getDb } from "@/db/client";
+import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { getEnquiry } from "@/server/enquiries";
 import { listReviewers } from "@/server/reviewers";
 import { saveReviewAction } from "../actions";
 
-export const metadata = { title: "Enquiry" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Enquiry") };
+}
 
 const NOTICES: Record<string, string> = {
   saved: "Review saved.",
@@ -19,26 +23,27 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const user = await requireUser();
   const db = getDb();
-  const [data, reviewers] = await Promise.all([getEnquiry(db, id), listReviewers(db)]);
+  const [data, reviewers, { t }] = await Promise.all([getEnquiry(db, id), listReviewers(db), getT()]);
   if (!data) notFound();
   const { enquiry, siblings, audit, campaign } = data;
   return (
     <div className="stack">
       <p>
-        <Link href="/enquiries">← All enquiries</Link>
+        <Link href="/enquiries">← {t("All enquiries")}</Link>
       </p>
       <EnquiryReview
         enquiry={enquiry}
         reviewers={reviewers.filter((r) => r.active || r.email === enquiry.review.reviewer).map((r) => ({ email: r.email, name: r.name }))}
         defaultReviewer={user.email}
         action={saveReviewAction}
-        notice={notice ? (NOTICES[notice] ?? null) : null}
+        notice={notice && NOTICES[notice] ? t(NOTICES[notice]) : null}
         campaign={campaign}
+        t={t}
       />
       {siblings.length > 0 && (
         <section className="tt-card">
-          <h3 className="tt-h3">Other enquiries from this contact ({siblings.length})</h3>
-          <p className="muted">One contact counts once in the cost per qualified enquiry, however many times they submit.</p>
+          <h3 className="tt-h3">{t("Other enquiries from this contact ({n})", { n: siblings.length })}</h3>
+          <p className="muted">{t("One contact counts once in the cost per qualified enquiry, however many times they submit.")}</p>
           <EnquiryTable
             enquiries={siblings.map((s) => ({
               id: s.id,
@@ -59,10 +64,11 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
             }))}
             getHref={(e) => `/enquiries/${e.id}`}
             renderLink={(href, children) => <Link href={href}>{children}</Link>}
+            t={t}
           />
         </section>
       )}
-      <AuditLog entries={audit} />
+      <AuditLog entries={audit} t={t} />
     </div>
   );
 }

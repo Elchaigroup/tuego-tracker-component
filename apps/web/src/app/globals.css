@@ -32,6 +32,8 @@ h1 { font-size: 2rem; line-height: 1.25; font-weight: 600; margin: 0; letter-spa
 .chips { display: flex; gap: 2px; background: var(--tt-bg); border-radius: 999px; padding: 3px; }
 .chips a { padding: 5px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 500; color: var(--tt-muted); text-decoration: none; }
 .chips a[aria-current="true"] { background: var(--tt-surface); color: var(--tt-tint-text); }
+.lang-switch button { border: 0; background: transparent; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--tt-muted); padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: var(--tt-surface); color: var(--tt-tint-text); }
 .signin { max-width: 420px; margin: 12vh auto; }
 
 @media (max-width: 820px) {

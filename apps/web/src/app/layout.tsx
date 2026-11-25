@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import "@tuego/ui/styles.css";
 import "./globals.css";
+import { getLocale } from "@/lib/i18n";
 
 // Tuego type: one family, Archivo, in three weights.
 const archivo = Archivo({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans", display: "swap" });
@@ -12,9 +13,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang={locale} className={archivo.variable}>
       <body>{children}</body>
     </html>
   );

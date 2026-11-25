@@ -1,4 +1,5 @@
 import { formatDateTime } from "./format";
+import { englishT, type Translate } from "./i18n";
 
 export interface ReviewerRow {
   email: string;
@@ -18,25 +19,28 @@ export interface ReviewerListProps {
   addAction?: (formData: FormData) => void | Promise<void>;
   /** Form action to switch a reviewer on or off (fields: email, active). */
   toggleAction?: (formData: FormData) => void | Promise<void>;
+  t?: Translate;
 }
 
 /** Who can sign in and review enquiries. */
-export function ReviewerList({ reviewers, allowedDomain, addAction, toggleAction }: ReviewerListProps) {
+export function ReviewerList({ reviewers, allowedDomain, addAction, toggleAction, t = englishT }: ReviewerListProps) {
   return (
     <section className="tt-card">
-      <h3 className="tt-h3">Who can review</h3>
+      <h3 className="tt-h3">{t("Who can review")}</h3>
       <p className="tt-sub">
-        Sign-in needs a Google account{allowedDomain ? ` on @${allowedDomain}` : ""} that is on this list and active.
+        {allowedDomain
+          ? t("Sign-in needs a Google account on @{domain} that is on this list and active.", { domain: allowedDomain })
+          : t("Sign-in needs a Google account that is on this list and active.")}
       </p>
       <div className="tt-table-wrap">
         <table className="tt-table">
           <thead>
             <tr>
-              <th>Reviewer</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Added</th>
-              <th>Last sign-in</th>
+              <th>{t("Reviewer")}</th>
+              <th>{t("Role")}</th>
+              <th>{t("Status")}</th>
+              <th>{t("Added")}</th>
+              <th>{t("Last sign-in")}</th>
               {toggleAction && <th />}
             </tr>
           </thead>
@@ -47,11 +51,11 @@ export function ReviewerList({ reviewers, allowedDomain, addAction, toggleAction
                   {r.name && <strong>{r.name}</strong>}
                   <div className={r.name ? "tt-sub" : undefined}>{r.email}</div>
                 </td>
-                <td>{r.role === "admin" ? "Admin" : "Reviewer"}</td>
-                <td>{r.active ? "Active" : "Inactive"}</td>
+                <td>{r.role === "admin" ? t("Admin") : t("Reviewer")}</td>
+                <td>{r.active ? t("Active") : t("Inactive")}</td>
                 <td>
                   {formatDateTime(r.addedAt)}
-                  {r.addedBy && <div className="tt-sub">by {r.addedBy}</div>}
+                  {r.addedBy && <div className="tt-sub">{t("by {name}", { name: r.addedBy })}</div>}
                 </td>
                 <td>{formatDateTime(r.lastSignInAt)}</td>
                 {toggleAction && (
@@ -60,7 +64,7 @@ export function ReviewerList({ reviewers, allowedDomain, addAction, toggleAction
                       <input type="hidden" name="email" value={r.email} />
                       <input type="hidden" name="active" value={r.active ? "false" : "true"} />
                       <button className="tt-button tt-button-ghost" type="submit">
-                        {r.active ? "Deactivate" : "Reactivate"}
+                        {r.active ? t("Deactivate") : t("Reactivate")}
                       </button>
                     </form>
                   </td>
@@ -73,22 +77,22 @@ export function ReviewerList({ reviewers, allowedDomain, addAction, toggleAction
       {addAction && (
         <form action={addAction} className="tt-form tt-form-inline">
           <label>
-            Email
+            {t("Email")}
             <input type="email" name="email" required placeholder={allowedDomain ? `name@${allowedDomain}` : "name@example.com"} />
           </label>
           <label>
-            Name
+            {t("Name")}
             <input type="text" name="name" />
           </label>
           <label>
-            Role
+            {t("Role")}
             <select name="role" defaultValue="reviewer">
-              <option value="reviewer">Reviewer</option>
-              <option value="admin">Admin</option>
+              <option value="reviewer">{t("Reviewer")}</option>
+              <option value="admin">{t("Admin")}</option>
             </select>
           </label>
           <button className="tt-button" type="submit">
-            Add reviewer
+            {t("Add reviewer")}
           </button>
         </form>
       )}

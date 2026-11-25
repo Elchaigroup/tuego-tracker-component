@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { LABELS, ctr, type CampaignPerformance as CampaignRow, type PerformanceReport } from "@tuego/core";
 import { cx, formatInt, formatMoney, formatPct } from "./format";
+import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge } from "./StatusBadge";
 
 export interface CampaignPerformanceProps {
@@ -8,30 +9,31 @@ export interface CampaignPerformanceProps {
   currency?: string;
   /** Show creative rows under each campaign. */
   showCreatives?: boolean;
+  t?: Translate;
 }
 
 /** Spend, clicks, platform conversions, enquiries and cost per qualified enquiry by campaign and creative. */
-export function CampaignPerformance({ report, currency = "USD", showCreatives = true }: CampaignPerformanceProps) {
+export function CampaignPerformance({ report, currency = "USD", showCreatives = true, t = englishT }: CampaignPerformanceProps) {
   if (report.campaigns.length === 0) {
-    return <p className="tt-empty">No campaign data for this period. Connect a platform and run a sync.</p>;
+    return <p className="tt-empty">{t("No campaign data for this period. Connect a platform and run a sync.")}</p>;
   }
   return (
     <div className="tt-table-wrap">
       <table className="tt-table tt-num-table">
         <thead>
           <tr>
-            <th>Campaign / creative</th>
-            <th>Spend</th>
-            <th>Impr.</th>
-            <th>Clicks</th>
+            <th>{t("Campaign / creative")}</th>
+            <th>{t("Spend")}</th>
+            <th>{t("Impr.")}</th>
+            <th>{t("Clicks")}</th>
             <th>CTR</th>
-            <th>Video views</th>
-            <th>Platform conv.</th>
-            {report.hasTraffic && <th>Site sessions</th>}
-            <th>Enquiries</th>
-            <th>Unique contacts</th>
-            <th>Qualified contacts</th>
-            <th>Cost / qualified</th>
+            <th>{t("Video views")}</th>
+            <th>{t("Platform conv.")}</th>
+            {report.hasTraffic && <th>{t("Site sessions")}</th>}
+            <th>{t("Enquiries")}</th>
+            <th>{t("Unique contacts")}</th>
+            <th>{t("Qualified contacts")}</th>
+            <th>{t("Cost / qualified")}</th>
           </tr>
         </thead>
         <tbody>
@@ -40,9 +42,9 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
               <Row
                 name={
                   <>
-                    <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} />
+                    <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} t={t} />
                     <div className="tt-sub">
-                      {LABELS.platform[c.platform]}
+                      {t(LABELS.platform[c.platform])}
                       {c.utmCampaign ? ` · utm_campaign=${c.utmCampaign}` : ""}
                     </div>
                   </>
@@ -50,6 +52,7 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                 m={c}
                 currency={currency}
                 traffic={report.hasTraffic}
+                t={t}
               />
               {showCreatives &&
                 c.creatives.map((cr, i) => (
@@ -65,20 +68,27 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                     m={cr}
                     currency={currency}
                     traffic={report.hasTraffic}
+                    t={t}
                   />
                 ))}
             </Fragment>
           ))}
         </tbody>
         <tfoot>
-          <Row name={<strong>Total (paid, matched)</strong>} m={report.totals} currency={currency} traffic={report.hasTraffic} />
+          <Row name={<strong>{t("Total (paid, matched)")}</strong>} m={report.totals} currency={currency} traffic={report.hasTraffic} t={t} />
         </tfoot>
       </table>
       <p className="tt-sub">
-        Cost per qualified enquiry = spend ÷ unique qualified contacts. Rows above the {formatMoney(report.benchmark, currency)} benchmark are
-        highlighted. {report.unattributed.enquiries} enquir{report.unattributed.enquiries === 1 ? "y" : "ies"} (
-        {report.unattributed.qualifiedContacts} qualified) did not match a synced campaign and are not in these rows.
-        {report.hasTraffic && ` ${formatInt(report.unattributed.sessions)} GA4 sessions came from other sources.`}
+        {t("Cost per qualified enquiry = spend ÷ unique qualified contacts. Rows above the {benchmark} benchmark are highlighted.", {
+          benchmark: formatMoney(report.benchmark, currency),
+        })}{" "}
+        {t(
+          report.unattributed.enquiries === 1
+            ? "{n} enquiry ({q} qualified) did not match a synced campaign and is not in these rows."
+            : "{n} enquiries ({q} qualified) did not match a synced campaign and are not in these rows.",
+          { n: report.unattributed.enquiries, q: report.unattributed.qualifiedContacts },
+        )}
+        {report.hasTraffic && ` ${t("{n} GA4 sessions came from other sources.", { n: formatInt(report.unattributed.sessions) })}`}
       </p>
     </div>
   );
@@ -89,7 +99,7 @@ type Metrics = Pick<
   "spend" | "impressions" | "clicks" | "videoViews" | "platformConversions" | "sessions" | "enquiries" | "uniqueContacts" | "qualifiedContacts" | "costPerQualified" | "overBenchmark"
 >;
 
-function Row({ name, m, currency, nested, traffic }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean; traffic?: boolean }) {
+function Row({ name, m, currency, nested, traffic, t }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean; traffic?: boolean; t: Translate }) {
   return (
     <tr className={cx(nested && "tt-row-nested", m.overBenchmark && "tt-row-over")}>
       <td>{name}</td>
@@ -104,7 +114,7 @@ function Row({ name, m, currency, nested, traffic }: { name: ReactNode; m: Metri
       <td>{formatInt(m.uniqueContacts)}</td>
       <td>{formatInt(m.qualifiedContacts)}</td>
       <td className={cx(m.overBenchmark && "tt-text-over")}>
-        {m.costPerQualified === null ? (m.overBenchmark ? "No qualified yet" : "—") : formatMoney(m.costPerQualified, currency)}
+        {m.costPerQualified === null ? (m.overBenchmark ? t("No qualified yet") : "—") : formatMoney(m.costPerQualified, currency)}
       </td>
     </tr>
   );

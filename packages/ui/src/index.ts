@@ -39,3 +39,4 @@ export {
 export { CampaignStatusBadge, campaignState, type CampaignState } from "./StatusBadge";
 export { StatusBadge } from "./StatusBadge";
 export * from "./format";
+export { makeTranslate, englishT, translatorFor, DICTIONARIES, LOCALES, type Locale, type Translate, type Dictionary } from "./i18n";

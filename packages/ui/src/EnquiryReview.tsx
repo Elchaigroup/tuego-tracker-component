@@ -6,6 +6,7 @@ import {
   type Enquiry,
 } from "@tuego/core";
 import { formatDateTime } from "./format";
+import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
 export interface ReviewerOption {
@@ -29,10 +30,11 @@ export interface EnquiryReviewProps {
   notice?: string | null;
   /** The synced campaign this enquiry matched, with its platform status. */
   campaign?: { name: string; status: string | null; platform?: string } | null;
+  t?: Translate;
 }
 
 /** The detail view for one enquiry with the reviewer's qualification fields. */
-export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, readOnly, notice, campaign }: EnquiryReviewProps) {
+export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, readOnly, notice, campaign, t = englishT }: EnquiryReviewProps) {
   const r = e.review;
   const a = e.attribution;
   return (
@@ -45,72 +47,78 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
               {e.role} · {e.company}
             </div>
           </div>
-          <StatusBadge status={r.status} />
+          <StatusBadge status={r.status} t={t} />
         </header>
         <dl className="tt-dl">
-          <dt>Work email</dt>
+          <dt>{t("Work email")}</dt>
           <dd>{e.workEmail}</dd>
           {e.phone && (
             <>
-              <dt>Phone</dt>
+              <dt>{t("Phone")}</dt>
               <dd>{e.phone}</dd>
             </>
           )}
-          <dt>City</dt>
-          <dd>{LABELS.city[e.city]}</dd>
-          <dt>Company size</dt>
+          <dt>{t("City")}</dt>
+          <dd>{t(LABELS.city[e.city])}</dd>
+          <dt>{t("Company size")}</dt>
           <dd>{e.companySize}</dd>
-          <dt>Workflow</dt>
-          <dd>{LABELS.workflow[e.workflow]}</dd>
+          <dt>{t("Workflow")}</dt>
+          <dd>{t(LABELS.workflow[e.workflow])}</dd>
           {e.improve && (
             <>
-              <dt>What they want to improve</dt>
+              <dt>{t("What they want to improve")}</dt>
               <dd className="tt-prewrap">{e.improve}</dd>
             </>
           )}
-          <dt>Submitted</dt>
+          <dt>{t("Submitted")}</dt>
           <dd>{formatDateTime(e.submittedAt)}</dd>
-          <dt>Campaign</dt>
+          <dt>{t("Campaign")}</dt>
           <dd>
             {campaign && (
               <div>
-                <strong>{campaign.name}</strong> <CampaignStatusBadge status={campaign.status} />
+                <strong>{campaign.name}</strong> <CampaignStatusBadge status={campaign.status} t={t} />
               </div>
             )}
-            {a.utm_campaign ?? "(none)"}
+            {a.utm_campaign ?? t("(none)")}
             {a.utm_content ? ` / ${a.utm_content}` : ""}
             {a.utm_source ? ` · ${a.utm_source}` : ""}
             {a.utm_medium ? `/${a.utm_medium}` : ""}
           </dd>
-          <dt>Consent</dt>
+          <dt>{t("Consent")}</dt>
           <dd>
-            Analytics {e.consentAnalytics ? "granted" : "denied"} · Marketing {e.consentMarketing ? "granted" : "denied"}
+            {t(e.consentAnalytics ? "Analytics granted" : "Analytics denied")} · {t(e.consentMarketing ? "Marketing granted" : "Marketing denied")}
           </dd>
         </dl>
         <div className="tt-tags">
-          {e.repeatContact && <span className="tt-tag">Repeat contact</span>}
-          {e.isSpam && <span className="tt-tag tt-tag-warn">Flagged as spam (honeypot)</span>}
-          {e.sample && <span className="tt-tag">Sample data</span>}
-          {e.test && <span className="tt-tag tt-tag-warn">Test record from {e.origin ?? "a preview deployment"}: not counted in reporting</span>}
+          {e.repeatContact && <span className="tt-tag">{t("Repeat contact")}</span>}
+          {e.isSpam && <span className="tt-tag tt-tag-warn">{t("Flagged as spam (honeypot)")}</span>}
+          {e.sample && <span className="tt-tag">{t("Sample data")}</span>}
+          {e.test && (
+            <span className="tt-tag tt-tag-warn">
+              {e.origin
+                ? t("Test record from {origin}: not counted in reporting", { origin: e.origin })
+                : t("Test record from a preview deployment: not counted in reporting")}
+            </span>
+          )}
         </div>
       </section>
 
       <section className="tt-card">
-        <h3 className="tt-h3">Qualification</h3>
+        <h3 className="tt-h3">{t("Qualification")}</h3>
         <ul className="tt-checklist">
-          <li>Check the city: Dubai, Abu Dhabi or Other.</li>
-          <li>Check the company size.</li>
-          <li>Establish the contact&apos;s role in the decision.</li>
-          <li>Decide whether the workflow fits TUEGO.</li>
+          <li>{t("Check the city: Dubai, Abu Dhabi or Other.")}</li>
+          <li>{t("Check the company size.")}</li>
+          <li>{t("Establish the contact's role in the decision.")}</li>
+          <li>{t("Decide whether the workflow fits TUEGO.")}</li>
         </ul>
         {notice && <p className="tt-notice">{notice}</p>}
         <form action={action} className="tt-form">
           <input type="hidden" name="enquiryId" value={e.id} />
           <fieldset disabled={readOnly}>
             <label>
-              Reviewer
+              {t("Reviewer")}
               <select name="reviewer" defaultValue={r.reviewer ?? defaultReviewer ?? ""}>
-                <option value="">Unassigned</option>
+                <option value="">{t("Unassigned")}</option>
                 {reviewers.map((rv) => (
                   <option key={rv.email} value={rv.email}>
                     {rv.name ? `${rv.name} (${rv.email})` : rv.email}
@@ -119,50 +127,50 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
               </select>
             </label>
             <label>
-              Role in the decision
+              {t("Role in the decision")}
               <select name="decisionRole" defaultValue={r.decisionRole}>
                 {DECISION_ROLES.map((d) => (
                   <option key={d} value={d}>
-                    {LABELS.decisionRole[d]}
+                    {t(LABELS.decisionRole[d])}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Workflow fit
+              {t("Workflow fit")}
               <select name="workflowFit" defaultValue={r.workflowFit}>
                 {WORKFLOW_FITS.map((w) => (
                   <option key={w} value={w}>
-                    {LABELS.workflowFit[w]}
+                    {t(LABELS.workflowFit[w])}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Qualification status
+              {t("Qualification status")}
               <select name="status" defaultValue={r.status}>
                 {QUALIFICATION_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {LABELS.status[s]}
+                    {t(LABELS.status[s])}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Qualification reason
+              {t("Qualification reason")}
               <textarea name="reason" rows={3} defaultValue={r.reason ?? ""} maxLength={2000} />
             </label>
             <label className="tt-check">
               <input type="checkbox" name="salesConversationHeld" defaultChecked={r.salesConversationHeld} />
-              Sales conversation held
+              {t("Sales conversation held")}
             </label>
             <label>
-              Agreed next step
+              {t("Agreed next step")}
               <textarea name="agreedNextStep" rows={2} defaultValue={r.agreedNextStep ?? ""} maxLength={2000} />
             </label>
             {!readOnly && (
               <button type="submit" className="tt-button">
-                Save review
+                {t("Save review")}
               </button>
             )}
           </fieldset>

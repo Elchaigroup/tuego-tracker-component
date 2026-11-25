@@ -1,5 +1,6 @@
 import type { JobStatus } from "@tuego/core";
 import { cx, formatDateTime, formatInt, formatPct } from "./format";
+import { englishT, type Translate } from "./i18n";
 
 export interface SiteTrafficRow {
   utmCampaign: string | null;
@@ -12,29 +13,29 @@ export interface SiteTrafficRow {
 }
 
 /** Website sessions from GA4 by campaign, source and medium. */
-export function SiteTrafficTable({ rows, limit = 15 }: { rows: SiteTrafficRow[]; limit?: number }) {
-  if (rows.length === 0) return <p className="tt-empty">No GA4 traffic for this period yet. Connect GA4 in Settings and run a sync.</p>;
+export function SiteTrafficTable({ rows, limit = 15, t = englishT }: { rows: SiteTrafficRow[]; limit?: number; t?: Translate }) {
+  if (rows.length === 0) return <p className="tt-empty">{t("No GA4 traffic for this period yet. Connect GA4 in Settings and run a sync.")}</p>;
   const shown = rows.slice(0, limit);
   return (
     <div className="tt-table-wrap">
       <table className="tt-table tt-num-table">
         <thead>
           <tr>
-            <th>Campaign · source / medium</th>
-            <th>Sessions</th>
-            <th>Engaged</th>
-            <th>Engagement rate</th>
-            <th>Users</th>
-            <th>Key events</th>
+            <th>{t("Campaign · source / medium")}</th>
+            <th>{t("Sessions")}</th>
+            <th>{t("Engaged")}</th>
+            <th>{t("Engagement rate")}</th>
+            <th>{t("Users")}</th>
+            <th>{t("Key events")}</th>
           </tr>
         </thead>
         <tbody>
           {shown.map((r, i) => (
             <tr key={i}>
               <td>
-                {r.utmCampaign ?? <span className="tt-sub">(no campaign)</span>}
+                {r.utmCampaign ?? <span className="tt-sub">{t("(no campaign)")}</span>}
                 <div className="tt-sub">
-                  {r.utmSource ?? "(direct)"} / {r.utmMedium ?? "(none)"}
+                  {r.utmSource ?? t("(direct)")} / {r.utmMedium ?? t("(none)")}
                 </div>
               </td>
               <td>{formatInt(r.sessions)}</td>
@@ -46,7 +47,7 @@ export function SiteTrafficTable({ rows, limit = 15 }: { rows: SiteTrafficRow[];
           ))}
         </tbody>
       </table>
-      {rows.length > limit && <p className="tt-sub">Showing the top {limit} of {rows.length} rows by sessions.</p>}
+      {rows.length > limit && <p className="tt-sub">{t("Showing the top {limit} of {total} rows by sessions.", { limit, total: rows.length })}</p>}
     </div>
   );
 }
@@ -59,6 +60,7 @@ export interface AnalyticsStatusCardProps {
   keyError?: string | null;
   lastSync?: { status: JobStatus; finishedAt: string | null; error?: string | null; rows?: number | null } | null;
   syncAction?: (formData: FormData) => void | Promise<void>;
+  t?: Translate;
 }
 
 const LABEL: Record<AnalyticsStatusCardProps["state"], string> = {
@@ -69,41 +71,43 @@ const LABEL: Record<AnalyticsStatusCardProps["state"], string> = {
 };
 
 export function AnalyticsStatusCard(p: AnalyticsStatusCardProps) {
+  const t = p.t ?? englishT;
   const stateClass = p.state === "connected" ? "tt-state-connected" : p.state === "error" ? "tt-state-error" : "tt-state-not_connected";
   return (
     <section className="tt-card tt-connector">
       <header className="tt-card-head">
         <h3 className="tt-h3">Google Analytics 4</h3>
-        <span className={cx("tt-badge", stateClass)}>{LABEL[p.state]}</span>
+        <span className={cx("tt-badge", stateClass)}>{t(LABEL[p.state])}</span>
       </header>
       <dl className="tt-dl">
-        <dt>Property</dt>
+        <dt>{t("Property")}</dt>
         <dd>{p.propertyId || "—"}</dd>
-        <dt>Service account</dt>
+        <dt>{t("Service account")}</dt>
         <dd>{p.serviceAccountEmail ? <code>{p.serviceAccountEmail}</code> : "—"}</dd>
-        <dt>Last sync</dt>
+        <dt>{t("Last sync")}</dt>
         <dd>
           {p.lastSync ? (
             <>
-              <span className={cx(p.lastSync.status === "failed" && "tt-text-over")}>{p.lastSync.status}</span> {formatDateTime(p.lastSync.finishedAt)}
-              {p.lastSync.rows != null && <span className="tt-sub"> · {p.lastSync.rows} rows</span>}
+              <span className={cx(p.lastSync.status === "failed" && "tt-text-over")}>{t(p.lastSync.status)}</span> {formatDateTime(p.lastSync.finishedAt)}
+              {p.lastSync.rows != null && <span className="tt-sub"> · {t("{n} rows", { n: p.lastSync.rows })}</span>}
               {p.lastSync.error && <div className="tt-sub tt-text-over">{p.lastSync.error}</div>}
             </>
           ) : (
-            "Never"
+            t("Never")
           )}
         </dd>
       </dl>
       {p.keyError && <p className="tt-sub tt-text-over">{p.keyError}</p>}
       <p className="tt-sub">
-        Read-only (analytics.readonly). Grant access in GA4: Admin → Property access management → add the service account email above as a
-        Viewer.
+        {t(
+          "Read-only (analytics.readonly). Grant access in GA4: Admin → Property access management → add the service account email above as a Viewer.",
+        )}
       </p>
       {p.syncAction && p.state !== "disabled" && p.state !== "not_configured" && (
         <div className="tt-actions">
           <form action={p.syncAction}>
             <button className="tt-button tt-button-ghost" type="submit">
-              Sync now
+              {t("Sync now")}
             </button>
           </form>
         </div>

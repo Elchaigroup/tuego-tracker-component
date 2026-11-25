@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
 import { cx, formatDateTime, formatInt } from "./format";
+import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
 // Layout pieces for an analytics dashboard: sidebar, KPI strip, trend chart, lead list, source cards.
@@ -161,9 +162,9 @@ export interface Kpi {
   hint?: string;
 }
 
-export function KpiStrip({ items, caption }: { items: Kpi[]; caption?: string }) {
+export function KpiStrip({ items, caption, t = englishT }: { items: Kpi[]; caption?: string; t?: Translate }) {
   return (
-    <section className="tt-card tt-kpis" aria-label="Key figures" style={{ ["--n" as string]: items.length }}>
+    <section className="tt-card tt-kpis" aria-label={t("Key figures")} style={{ ["--n" as string]: items.length }}>
       {items.map((k) => (
         <div key={k.label} className={cx("tt-kpi-cell", k.alert && "tt-kpi-alert")} title={k.hint}>
           <div className="tt-kpi-cell-label">{k.label}</div>
@@ -200,7 +201,19 @@ const SERIES_COLORS = ["var(--tt-deep)", "var(--tt-series-2)", "var(--tt-series-
  * Lines for several daily series, each scaled to its own maximum so shapes compare on one chart
  * (spend in dollars next to sessions next to enquiries). Hover a point for exact values.
  */
-export function TrendChart({ title, dates, series, height = 220 }: { title: string; dates: string[]; series: TrendSeries[]; height?: number }) {
+export function TrendChart({
+  title,
+  dates,
+  series,
+  height = 220,
+  t = englishT,
+}: {
+  title: string;
+  dates: string[];
+  series: TrendSeries[];
+  height?: number;
+  t?: Translate;
+}) {
   const W = 800;
   const H = height;
   const padX = 8;
@@ -226,9 +239,9 @@ export function TrendChart({ title, dates, series, height = 220 }: { title: stri
         </ul>
       </header>
       {empty ? (
-        <p className="tt-empty">No activity in this period yet.</p>
+        <p className="tt-empty">{t("No activity in this period yet.")}</p>
       ) : (
-        <svg className="tt-trend-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${title}: ${series.map((s) => s.label).join(", ")} by day`}>
+        <svg className="tt-trend-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={t("{title}: {series} by day", { title, series: series.map((s) => s.label).join(", ") })}>
           {[0, 0.25, 0.5, 0.75, 1].map((f) => (
             <line key={f} x1={0} x2={W} y1={padTop + plotH * f} y2={padTop + plotH * f} className="tt-grid" />
           ))}
@@ -303,13 +316,13 @@ export interface FunnelStep {
 }
 
 /** Impressions → clicks → sessions → enquiries → qualified. Each column fills by the share that made it from the step before. */
-export function FunnelChart({ steps }: { steps: FunnelStep[] }) {
+export function FunnelChart({ steps, t = englishT }: { steps: FunnelStep[]; t?: Translate }) {
   const pct = (i: number) => {
     const prev = steps[i - 1]?.value ?? 0;
     return i === 0 || prev <= 0 ? null : Math.min(1, steps[i]!.value / prev);
   };
   return (
-    <div role="img" aria-label={`Funnel: ${steps.map((s) => `${s.label} ${formatInt(s.value)}`).join(", ")}`}>
+    <div role="img" aria-label={t("Funnel: {steps}", { steps: steps.map((s) => `${s.label} ${formatInt(s.value)}`).join(", ") })}>
       <div className="tt-funnel" style={{ ["--cols" as string]: steps.length }}>
         {steps.map((s, i) => {
           const p = pct(i);
@@ -339,9 +352,17 @@ export function FunnelChart({ steps }: { steps: FunnelStep[] }) {
 }
 
 /** Horizontal bars, the largest highlighted. */
-export function ChannelBars({ rows, empty = "No spend in this period." }: { rows: { label: string; value: number; display: string }[]; empty?: string }) {
+export function ChannelBars({
+  rows,
+  empty,
+  t = englishT,
+}: {
+  rows: { label: string; value: number; display: string }[];
+  empty?: string;
+  t?: Translate;
+}) {
   const max = Math.max(...rows.map((r) => r.value), 0);
-  if (rows.length === 0 || max <= 0) return <p className="tt-empty">{empty}</p>;
+  if (rows.length === 0 || max <= 0) return <p className="tt-empty">{empty ?? t("No spend in this period.")}</p>;
   return (
     <div className="tt-channels">
       {rows.map((r) => (
@@ -371,27 +392,37 @@ export interface GoalRow {
 }
 
 /** On track / at risk / off track tiles with a progress bar per row. */
-export function BenchmarkTracker({ counts, rows, empty = "No campaign has spent yet." }: { counts: Record<GoalState, number>; rows: GoalRow[]; empty?: string }) {
+export function BenchmarkTracker({
+  counts,
+  rows,
+  empty,
+  t = englishT,
+}: {
+  counts: Record<GoalState, number>;
+  rows: GoalRow[];
+  empty?: string;
+  t?: Translate;
+}) {
   const total = counts.ok + counts.risk + counts.off;
   const share = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : "—");
   return (
     <div>
       <div className="tt-tiles">
         <div className="tt-tile tt-tile-ok">
-          <span>On track</span>
+          <span>{t("On track")}</span>
           <strong>{share(counts.ok)}</strong>
         </div>
         <div className="tt-tile tt-tile-risk">
-          <span>At risk</span>
+          <span>{t("At risk")}</span>
           <strong>{share(counts.risk)}</strong>
         </div>
         <div className="tt-tile tt-tile-off">
-          <span>Off track</span>
+          <span>{t("Off track")}</span>
           <strong>{share(counts.off)}</strong>
         </div>
       </div>
       {rows.length === 0 ? (
-        <p className="tt-empty">{empty}</p>
+        <p className="tt-empty">{empty ?? t("No campaign has spent yet.")}</p>
       ) : (
         <div className="tt-goals">
           {rows.map((r) => (
@@ -424,6 +455,8 @@ export interface SourceCardProps {
   stats: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean }[];
   bars?: { title: string; values: number[]; labels?: string[]; format?: (v: number) => string };
   empty?: string;
+  /** All text arrives through props; accepted so every card shares one contract. */
+  t?: Translate;
 }
 
 export function SourceCard(p: SourceCardProps) {
@@ -515,43 +548,45 @@ export function LeadQualityList({
   reviewHref,
   allHref,
   renderLink = defaultLink,
+  t = englishT,
 }: {
   tabs: LeadTab[];
   leads: LeadItem[];
   reviewHref: (lead: LeadItem) => string;
   allHref?: string;
   renderLink?: LinkRenderer;
+  t?: Translate;
 }) {
   return (
     <section className="tt-card tt-leads">
       <header className="tt-leads-head">
-        <nav className="tt-tabs" aria-label="Lead filters">
-          {tabs.map((t) => (
-            <span key={t.key}>
+        <nav className="tt-tabs" aria-label={t("Lead filters")}>
+          {tabs.map((tab) => (
+            <span key={tab.key}>
               {renderLink(
-                t.href,
+                tab.href,
                 <>
-                  {t.label}
-                  {t.count != null && <span className="tt-tab-count">{t.count}</span>}
+                  {tab.label}
+                  {tab.count != null && <span className="tt-tab-count">{tab.count}</span>}
                 </>,
-                cx("tt-tab", t.active && "tt-tab-active"),
+                cx("tt-tab", tab.active && "tt-tab-active"),
               )}
             </span>
           ))}
         </nav>
-        {allHref && renderLink(allHref, <>All enquiries →</>, "tt-link-quiet")}
+        {allHref && renderLink(allHref, <>{t("All enquiries")} →</>, "tt-link-quiet")}
       </header>
       {leads.length === 0 ? (
-        <p className="tt-empty">Nothing here for this period.</p>
+        <p className="tt-empty">{t("Nothing here for this period.")}</p>
       ) : (
         <div className="tt-lead-rows">
           <div className="tt-lead-row tt-lead-colhead" aria-hidden="true">
-            <span>Date</span>
-            <span>Company</span>
-            <span>Email</span>
-            <span>Source</span>
-            <span>Status</span>
-            <span>City</span>
+            <span>{t("Date")}</span>
+            <span>{t("Company")}</span>
+            <span>{t("Email")}</span>
+            <span>{t("Source")}</span>
+            <span>{t("Status")}</span>
+            <span>{t("City")}</span>
           </div>
           {leads.map((l) => (
             <details key={l.id} className="tt-lead">
@@ -559,61 +594,61 @@ export function LeadQualityList({
                 <span className="tt-nowrap">{formatDateTime(l.submittedAt).replace(" UTC", "")}</span>
                 <span>
                   <strong>{l.company}</strong>
-                  {l.repeatContact && <span className="tt-tag">Repeat</span>}
-                  {l.sample && <span className="tt-tag">Sample</span>}
+                  {l.repeatContact && <span className="tt-tag">{t("Repeat")}</span>}
+                  {l.sample && <span className="tt-tag">{t("Sample")}</span>}
                 </span>
                 <span className="tt-ellipsis tt-sub">{l.workEmail}</span>
                 <span>
-                  <span className="tt-src">{sourceLabel(l.utmSource, l.utmCampaign)}</span>
-                  {l.campaign && <CampaignStatusBadge status={l.campaign.status} />}
+                  <span className="tt-src">{sourceLabel(l.utmSource, l.utmCampaign, t)}</span>
+                  {l.campaign && <CampaignStatusBadge status={l.campaign.status} t={t} />}
                 </span>
                 <span>
-                  <StatusBadge status={l.status} />
+                  <StatusBadge status={l.status} t={t} />
                 </span>
-                <span>{LABELS.city[l.city]}</span>
+                <span>{t(LABELS.city[l.city])}</span>
               </summary>
               <div className="tt-lead-body">
                 <dl className="tt-dl">
-                  <dt>Contact</dt>
+                  <dt>{t("Contact")}</dt>
                   <dd>
                     {l.fullName} · {l.role}
                   </dd>
-                  <dt>Company size</dt>
+                  <dt>{t("Company size")}</dt>
                   <dd>{l.companySize}</dd>
-                  <dt>Workflow</dt>
-                  <dd>{LABELS.workflow[l.workflow]}</dd>
-                  <dt>Campaign</dt>
+                  <dt>{t("Workflow")}</dt>
+                  <dd>{t(LABELS.workflow[l.workflow])}</dd>
+                  <dt>{t("Campaign")}</dt>
                   <dd>
                     {l.campaign && (
                       <>
-                        {l.campaign.name} <CampaignStatusBadge status={l.campaign.status} />{" "}
+                        {l.campaign.name} <CampaignStatusBadge status={l.campaign.status} t={t} />{" "}
                       </>
                     )}
-                    {l.utmCampaign ?? "(none)"}
+                    {l.utmCampaign ?? t("(none)")}
                     {l.utmContent ? ` / ${l.utmContent}` : ""}
                   </dd>
                   {l.improve && (
                     <>
-                      <dt>Wants to improve</dt>
+                      <dt>{t("Wants to improve")}</dt>
                       <dd className="tt-prewrap">{l.improve}</dd>
                     </>
                   )}
-                  <dt>Reviewer</dt>
-                  <dd>{l.reviewer ?? "Unassigned"}</dd>
+                  <dt>{t("Reviewer")}</dt>
+                  <dd>{l.reviewer ?? t("Unassigned")}</dd>
                   {l.reason && (
                     <>
-                      <dt>Reason</dt>
+                      <dt>{t("Reason")}</dt>
                       <dd>{l.reason}</dd>
                     </>
                   )}
                   {l.agreedNextStep && (
                     <>
-                      <dt>Next step</dt>
+                      <dt>{t("Next step")}</dt>
                       <dd>{l.agreedNextStep}</dd>
                     </>
                   )}
                 </dl>
-                <div className="tt-actions">{renderLink(reviewHref(l), <>{l.status === "new" ? "Review lead" : "Open review"} ↗</>, "tt-button")}</div>
+                <div className="tt-actions">{renderLink(reviewHref(l), <>{l.status === "new" ? t("Review lead") : t("Open review")} ↗</>, "tt-button")}</div>
               </div>
             </details>
           ))}
@@ -623,11 +658,11 @@ export function LeadQualityList({
   );
 }
 
-function sourceLabel(source: string | null, campaign: string | null): string {
-  if (!source && !campaign) return "Direct";
+function sourceLabel(source: string | null, campaign: string | null, t: Translate): string {
+  if (!source && !campaign) return t("Direct");
   const s = (source ?? "").toLowerCase();
   if (s.includes("linkedin")) return "LinkedIn";
   if (s.includes("google")) return "Google";
   if (s.includes("meta") || s.includes("facebook") || s.includes("instagram")) return "Meta";
-  return source ?? "Tagged";
+  return source ?? t("Tagged");
 }

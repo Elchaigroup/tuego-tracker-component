@@ -1,0 +1,235 @@
+import type { Dictionary } from "../../i18n";
+
+/** The shared components in packages/ui, plus every LABELS value from @tuego/core. */
+export const UI: Dictionary = {
+  // ---------- LABELS (packages/core/src/types.ts) ----------
+  // city
+  Dubai: "Dubai",
+  "Abu Dhabi": "Abu Dhabi",
+  Other: "Altro",
+  // workflow
+  "HR & hiring": "Risorse umane e selezione",
+  "Technology & AI": "Tecnologia e IA",
+  Operations: "Operazioni",
+  "Risk & governance": "Rischio e governance",
+  // status
+  New: "Nuovo",
+  Qualified: "Qualificato",
+  "Not qualified": "Non qualificato",
+  // platform: names stay as they are
+  LinkedIn: "LinkedIn",
+  "Google Ads": "Google Ads",
+  Meta: "Meta",
+  // decisionRole
+  "Decision maker": "Decisore",
+  Influencer: "Influenzatore",
+  "End user": "Utente finale",
+  "Not yet known": "Non ancora noto",
+  // workflowFit
+  "Fits TUEGO": "Adatto a TUEGO",
+  "Partial fit": "Adatto in parte",
+  "Does not fit": "Non adatto",
+  "Not yet assessed": "Non ancora valutato",
+
+  // ---------- Campaign status badge ----------
+  Active: "Attivo",
+  Paused: "In pausa",
+  Ended: "Terminata",
+  Unknown: "Sconosciuto",
+  "Platform status: {status}": "Stato sulla piattaforma: {status}",
+
+  // ---------- Sync job statuses ----------
+  queued: "in coda",
+  running: "in corso",
+  succeeded: "riuscita",
+  failed: "non riuscita",
+  skipped: "saltata",
+
+  // ---------- Shared bits ----------
+  "(none)": "(nessuno)",
+  "(no campaign)": "(nessuna campagna)",
+  "(direct)": "(diretto)",
+  All: "Tutti",
+  Campaign: "Campagna",
+  "Campaign / creative": "Campagna / creatività",
+  City: "Città",
+  Company: "Azienda",
+  "Company size": "Dimensione aziendale",
+  Contact: "Contatto",
+  Date: "Data",
+  Email: "Email",
+  Enquiries: "Richieste",
+  Name: "Nome",
+  Never: "Mai",
+  Reviewer: "Revisore",
+  Role: "Ruolo",
+  Status: "Stato",
+  Submitted: "Inviata",
+  Workflow: "Flusso di lavoro",
+  "Last sync": "Ultima sincronizzazione",
+  "Sync now": "Sincronizza ora",
+  "{n} rows": "{n} righe",
+  "Repeat contact": "Contatto ricorrente",
+  "Sample data": "Dati di esempio",
+  Spam: "Spam",
+  Unassigned: "Non assegnato",
+
+  // ---------- Dashboard ----------
+  "Key figures": "Dati principali",
+  "No activity in this period yet.": "Ancora nessuna attività in questo periodo.",
+  "{title}: {series} by day": "{title}: {series} per giorno",
+  "Funnel: {steps}": "Funnel: {steps}",
+  "No spend in this period.": "Nessuna spesa in questo periodo.",
+  "On track": "In linea",
+  "At risk": "A rischio",
+  "Off track": "Fuori obiettivo",
+  "No campaign has spent yet.": "Nessuna campagna ha ancora speso.",
+  "Lead filters": "Filtri lead",
+  "All enquiries": "Tutte le richieste",
+  "Nothing here for this period.": "Niente da mostrare per questo periodo.",
+  Repeat: "Ricorrente",
+  Sample: "Esempio",
+  Source: "Fonte",
+  "Wants to improve": "Vuole migliorare",
+  Reason: "Motivo",
+  "Next step": "Prossimo passo",
+  "Review lead": "Revisiona lead",
+  "Open review": "Apri revisione",
+  Direct: "Diretto",
+  Tagged: "Con tag",
+
+  // ---------- Campaign performance ----------
+  "No campaign data for this period. Connect a platform and run a sync.":
+    "Nessun dato sulle campagne per questo periodo. Collega una piattaforma ed esegui una sincronizzazione.",
+  Spend: "Spesa",
+  "Impr.": "Impr.",
+  Clicks: "Clic",
+  "Video views": "Visualizzazioni video",
+  "Platform conv.": "Conv. piattaforma",
+  "Site sessions": "Sessioni sul sito",
+  "Unique contacts": "Contatti unici",
+  "Qualified contacts": "Contatti qualificati",
+  "Cost / qualified": "Costo / qualificato",
+  "Total (paid, matched)": "Totale (a pagamento, abbinati)",
+  "No qualified yet": "Ancora nessun qualificato",
+  "Cost per qualified enquiry = spend ÷ unique qualified contacts. Rows above the {benchmark} benchmark are highlighted.":
+    "Costo per richiesta qualificata = spesa ÷ contatti qualificati unici. Le righe sopra il benchmark di {benchmark} sono evidenziate.",
+  "{n} enquiry ({q} qualified) did not match a synced campaign and is not in these rows.":
+    "{n} richiesta (qualificate: {q}) non corrisponde a una campagna sincronizzata e non è in queste righe.",
+  "{n} enquiries ({q} qualified) did not match a synced campaign and are not in these rows.":
+    "{n} richieste (qualificate: {q}) non corrispondono a una campagna sincronizzata e non sono in queste righe.",
+  "{n} GA4 sessions came from other sources.": "{n} sessioni GA4 provengono da altre fonti.",
+
+  // ---------- Cost per qualified enquiry card ----------
+  "Cost per qualified enquiry": "Costo per richiesta qualificata",
+  "No qualified contacts yet": "Ancora nessun contatto qualificato",
+  "{spend} spend ÷ {n} unique qualified contact": "{spend} di spesa ÷ {n} contatto qualificato unico",
+  "{spend} spend ÷ {n} unique qualified contacts": "{spend} di spesa ÷ {n} contatti qualificati unici",
+  "Above the {benchmark} benchmark": "Sopra il benchmark di {benchmark}",
+  "Within the {benchmark} benchmark": "Entro il benchmark di {benchmark}",
+
+  // ---------- Connector status ----------
+  Connected: "Collegato",
+  "Not connected": "Non collegato",
+  "Switched off": "Disattivato",
+  "Credentials missing": "Credenziali mancanti",
+  "Needs attention": "Richiede attenzione",
+  "Ad account": "Account pubblicitario",
+  "Connected by": "Collegato da",
+  "Token expires": "Scadenza token",
+  Reconnect: "Ricollega",
+  Connect: "Collega",
+  Disconnect: "Scollega",
+
+  // ---------- Site traffic / GA4 ----------
+  "No GA4 traffic for this period yet. Connect GA4 in Settings and run a sync.":
+    "Ancora nessun traffico GA4 per questo periodo. Collega GA4 in Impostazioni ed esegui una sincronizzazione.",
+  "Campaign · source / medium": "Campagna · sorgente / mezzo",
+  Sessions: "Sessioni",
+  Engaged: "Con interazione",
+  "Engagement rate": "Tasso di coinvolgimento",
+  Users: "Utenti",
+  "Key events": "Eventi chiave",
+  "Showing the top {limit} of {total} rows by sessions.": "Prime {limit} righe di {total} per sessioni.",
+  Configured: "Configurato",
+  Property: "Proprietà",
+  "Service account": "Account di servizio",
+  "Read-only (analytics.readonly). Grant access in GA4: Admin → Property access management → add the service account email above as a Viewer.":
+    "Sola lettura (analytics.readonly). Concedi l'accesso in GA4: Amministrazione → Gestione dell'accesso alla proprietà → aggiungi l'email dell'account di servizio qui sopra come Visualizzatore.",
+
+  // ---------- Enquiry filters ----------
+  Search: "Cerca",
+  "Name, company, email": "Nome, azienda, email",
+  From: "Dal",
+  To: "Al",
+  "Include spam": "Includi spam",
+  "Spam only": "Solo spam",
+  "Hide spam": "Nascondi spam",
+  "Test records": "Record di test",
+  "Include test": "Includi test",
+  "Test only": "Solo test",
+  "Hide test": "Nascondi test",
+  Apply: "Applica",
+  Reset: "Reimposta",
+
+  // ---------- Enquiry table ----------
+  "No enquiries match these filters.": "Nessuna richiesta corrisponde a questi filtri.",
+  Size: "Dimensione",
+  "Test (preview)": "Test (anteprima)",
+  "Not matched to a synced campaign": "Non abbinata a una campagna sincronizzata",
+
+  // ---------- Enquiry review ----------
+  "Work email": "Email di lavoro",
+  Phone: "Telefono",
+  "What they want to improve": "Cosa vuole migliorare",
+  Consent: "Consenso",
+  "Analytics granted": "Analisi concessa",
+  "Analytics denied": "Analisi negata",
+  "Marketing granted": "Marketing concesso",
+  "Marketing denied": "Marketing negato",
+  "Flagged as spam (honeypot)": "Segnalata come spam (honeypot)",
+  "Test record from {origin}: not counted in reporting": "Record di test da {origin}: escluso dai report",
+  "Test record from a preview deployment: not counted in reporting": "Record di test da un deployment di anteprima: escluso dai report",
+  Qualification: "Qualificazione",
+  "Check the city: Dubai, Abu Dhabi or Other.": "Verifica la città: Dubai, Abu Dhabi o Altro.",
+  "Check the company size.": "Verifica la dimensione aziendale.",
+  "Establish the contact's role in the decision.": "Stabilisci il ruolo del contatto nella decisione.",
+  "Decide whether the workflow fits TUEGO.": "Valuta se il flusso di lavoro è adatto a TUEGO.",
+  "Role in the decision": "Ruolo nella decisione",
+  "Workflow fit": "Adeguatezza del flusso di lavoro",
+  "Qualification status": "Stato di qualificazione",
+  "Qualification reason": "Motivo della qualificazione",
+  "Sales conversation held": "Colloquio commerciale svolto",
+  "Agreed next step": "Prossimo passo concordato",
+  "Save review": "Salva revisione",
+
+  // ---------- Audit log ----------
+  "Change history": "Cronologia modifiche",
+  "No changes yet.": "Ancora nessuna modifica.",
+  "{actor} changed {field} from {from} to {to}": "{actor} ha modificato {field} da {from} a {to}",
+
+  // ---------- Reviewer list ----------
+  "Who can review": "Chi può revisionare",
+  "Sign-in needs a Google account on @{domain} that is on this list and active.":
+    "Per accedere serve un account Google su @{domain} presente in questo elenco e attivo.",
+  "Sign-in needs a Google account that is on this list and active.":
+    "Per accedere serve un account Google presente in questo elenco e attivo.",
+  Added: "Aggiunto",
+  "Last sign-in": "Ultimo accesso",
+  Admin: "Amministratore",
+  Inactive: "Non attivo",
+  "by {name}": "da {name}",
+  Deactivate: "Disattiva",
+  Reactivate: "Riattiva",
+  "Add reviewer": "Aggiungi revisore",
+  "Active|campaign": "Attiva",
+  "Paused|campaign": "In pausa",
+  "Ended|campaign": "Terminata",
+  "Unknown|campaign": "Sconosciuto",
+  "Yes": "Sì",
+  "No": "No",
+  "Disconnected": "Scollegato",
+  "Platform credentials are not configured": "Credenziali della piattaforma non configurate",
+  "Platform is switched off": "Piattaforma disattivata",
+  "No ad account chosen": "Nessun account pubblicitario scelto",
+};

@@ -1,7 +1,8 @@
 import { LABELS, type QualificationStatus } from "@tuego/core";
+import { englishT, type Translate } from "./i18n";
 
-export function StatusBadge({ status }: { status: QualificationStatus }) {
-  return <span className={`tt-badge tt-badge-${status}`}>{LABELS.status[status]}</span>;
+export function StatusBadge({ status, t = englishT }: { status: QualificationStatus; t?: Translate }) {
+  return <span className={`tt-badge tt-badge-${status}`}>{t(LABELS.status[status])}</span>;
 }
 
 export type CampaignState = "active" | "paused" | "ended" | "unknown";
@@ -18,11 +19,11 @@ export function campaignState(status: string | null | undefined): CampaignState 
 const CAMPAIGN_LABEL: Record<CampaignState, string> = { active: "Active", paused: "Paused", ended: "Ended", unknown: "Unknown" };
 
 /** Active / Paused / Ended badge; the platform's own status shows on hover. */
-export function CampaignStatusBadge({ status }: { status: string | null | undefined }) {
+export function CampaignStatusBadge({ status, t = englishT }: { status: string | null | undefined; t?: Translate }) {
   const state = campaignState(status);
   return (
-    <span className={`tt-badge tt-campaign-${state}`} title={status ? `Platform status: ${status}` : undefined}>
-      {CAMPAIGN_LABEL[state]}
+    <span className={`tt-badge tt-campaign-${state}`} title={status ? t("Platform status: {status}", { status }) : undefined}>
+      {t(`${CAMPAIGN_LABEL[state]}|campaign`)}
     </span>
   );
 }

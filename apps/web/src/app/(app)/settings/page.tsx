@@ -1,8 +1,9 @@
 import { PLATFORMS, LABELS } from "@tuego/core";
-import { AnalyticsStatusCard, CampaignStatusBadge, ConnectorStatusCard, ReviewerList, campaignState, formatDateTime } from "@tuego/ui";
+import { AnalyticsStatusCard, CampaignStatusBadge, ConnectorStatusCard, ReviewerList, campaignState, formatDateTime, type Translate } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { schema } from "@/db/client";
 import { env, redirectUri } from "@/lib/env";
+import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { ga4Status } from "@/server/analytics";
 import { listConnections, platformState } from "@/server/connections";
@@ -19,7 +20,10 @@ import {
   toggleReviewerAction,
 } from "./actions";
 
-export const metadata = { title: "Settings" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Settings") };
+}
 
 // Active campaigns first, then paused, then ended.
 const STATE_ORDER = { active: 0, paused: 1, unknown: 2, ended: 3 } as const;
@@ -30,9 +34,17 @@ const NOTES: Record<string, string> = {
   meta: "Built but switched off for this release (META_ENABLED=false). Meta tagging is off.",
 };
 
+/** Translate a sentence, then show its {placeholders} as inline code (technical tokens stay untranslated). */
+function withCode(t: Translate, text: string, code: Record<string, string>) {
+  return t(text)
+    .split(/\{(\w+)\}/)
+    .map((part, i) => (i % 2 === 1 ? <code key={i}>{code[part] ?? part}</code> : part));
+}
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const user = await requireUser();
+  const { t } = await getT();
   const isAdmin = user.role === "admin";
   const db = getDb();
   const [reviewers, connections, jobs, campaigns, sites, ga4] = await Promise.all([
@@ -46,21 +58,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="stack">
-      <h1>Settings</h1>
-      {sp.error && <p className="banner banner-error">Something went wrong: {sp.error.replace(/_/g, " ")}.</p>}
-      {sp.connected && <p className="banner">{LABELS.platform[sp.connected as keyof typeof LABELS.platform] ?? sp.connected} connected.</p>}
-      {sp.synced === "ga4" && <p className="banner">GA4 sync finished: {sp.job}.</p>}
-      {sp.synced && sp.synced !== "ga4" && <p className="banner">Sync finished: {sp.job}.</p>}
+      <h1>{t("Settings")}</h1>
+      {sp.error && <p className="banner banner-error">{t("Something went wrong: {error}.", { error: sp.error.replace(/_/g, " ") })}</p>}
+      {sp.connected && (
+        <p className="banner">{t("{platform} connected.", { platform: LABELS.platform[sp.connected as keyof typeof LABELS.platform] ?? sp.connected })}</p>
+      )}
+      {sp.synced === "ga4" && <p className="banner">{t("GA4 sync finished: {status}.", { status: t(sp.job ?? "") })}</p>}
+      {sp.synced && sp.synced !== "ga4" && <p className="banner">{t("Sync finished: {status}.", { status: t(sp.job ?? "") })}</p>}
 
       <ReviewerList
         reviewers={reviewers}
         allowedDomain={env.allowedEmailDomain()}
         addAction={isAdmin ? addReviewerAction : undefined}
         toggleAction={isAdmin ? toggleReviewerAction : undefined}
+        t={t}
       />
 
       <section id="sources">
-        <h2 className="tt-h2" style={{ marginBottom: 10 }}>Data sources</h2>
+        <h2 className="tt-h2" style={{ marginBottom: 10 }}>{t("Data sources")}</h2>
         <div className="grid">
           {PLATFORMS.map((p) => {
             const c = connections.find((x) => x.platform === p) ?? null;
@@ -78,16 +93,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   connectHref={isAdmin ? `/api/connect/${p}` : undefined}
                   syncAction={isAdmin ? syncNowAction : undefined}
                   disconnectAction={isAdmin ? disconnectAction : undefined}
-                  note={`${NOTES[p]} Redirect URI: ${redirectUri(p)}`}
+                  note={`${t(NOTES[p]!)} ${t("Redirect URI: {uri}", { uri: redirectUri(p) })}`}
+                  t={t}
                 />
                 {isAdmin && c && (c.availableAccounts?.length ?? 0) > 1 && (
                   <form action={chooseAccountAction} className="tt-card tt-form tt-form-inline" style={{ marginTop: 8 }}>
                     <input type="hidden" name="platform" value={p} />
                     <label>
-                      Ad account to sync
+                      {t("Ad account to sync")}
                       <select name="accountId" defaultValue={c.accountId ?? ""}>
                         <option value="" disabled>
-                          Choose…
+                          {t("Choose…")}
                         </option>
                         {c.availableAccounts!.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -97,7 +113,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       </select>
                     </label>
                     <button className="tt-button" type="submit">
-                      Use this account
+                      {t("Use this account")}
                     </button>
                   </form>
                 )}
@@ -115,31 +131,35 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 : null
             }
             syncAction={isAdmin ? syncAnalyticsAction : undefined}
+            t={t}
           />
         </div>
       </section>
 
       <section className="tt-card">
-        <h3 className="tt-h3">Campaign matching</h3>
+        <h3 className="tt-h3">{t("Campaign matching")}</h3>
         <p className="tt-sub">
-          Status comes from each platform at the last sync (Active, Paused, or Ended for completed, archived or removed campaigns). Enquiries are matched to campaigns by <code>utm_campaign</code> and to creatives by <code>utm_content</code>. A campaign matches
-          automatically: the tags its ads use (read from their landing URLs at every sync), its platform ID, or its name, case-insensitive. Set a tag
-          below only to override. Creatives match the same way with <code>utm_content</code>. Tip: ID tags such as{" "}
-          <code>utm_campaign={"{{campaign.id}}"}</code> in Meta or LinkedIn URL tracking always match with no setup.
+          {t("Status comes from each platform at the last sync (Active, Paused, or Ended for completed, archived or removed campaigns).")}{" "}
+          {withCode(t, "Enquiries are matched to campaigns by {campaign} and to creatives by {content}.", { campaign: "utm_campaign", content: "utm_content" })}{" "}
+          {t(
+            "A campaign matches automatically: the tags its ads use (read from their landing URLs at every sync), its platform ID, or its name, case-insensitive. Set a tag below only to override.",
+          )}{" "}
+          {withCode(t, "Creatives match the same way with {content}.", { content: "utm_content" })}{" "}
+          {withCode(t, "Tip: ID tags such as {tag} in Meta or LinkedIn URL tracking always match with no setup.", { tag: "utm_campaign={{campaign.id}}" })}
         </p>
         {campaigns.length === 0 ? (
-          <p className="tt-empty">No campaigns synced yet.</p>
+          <p className="tt-empty">{t("No campaigns synced yet.")}</p>
         ) : (
           <div className="tt-table-wrap">
             <table className="tt-table">
               <thead>
                 <tr>
-                  <th>Platform</th>
-                  <th>Status</th>
-                  <th>Campaign</th>
+                  <th>{t("Platform")}</th>
+                  <th>{t("Status")}</th>
+                  <th>{t("Campaign")}</th>
                   <th>ID</th>
-                  <th>Detected from ads</th>
-                  <th>Override tag</th>
+                  <th>{t("Detected from ads")}</th>
+                  <th>{t("Override tag")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -149,11 +169,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <tr key={`${c.platform}:${c.id}`}>
                     <td>{LABELS.platform[c.platform]}</td>
                     <td>
-                      <CampaignStatusBadge status={c.status} />
+                      <CampaignStatusBadge status={c.status} t={t} />
                     </td>
                     <td>
                       {c.name}
-                      {c.isSample && <span className="tt-tag"> Sample data</span>}
+                      {c.isSample && <span className="tt-tag"> {t("Sample data")}</span>}
                     </td>
                     <td>
                       <code>{c.id}</code>
@@ -164,9 +184,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         <form action={setCampaignUtmAction} className="tt-form-inline" style={{ marginTop: 0 }}>
                           <input type="hidden" name="platform" value={c.platform} />
                           <input type="hidden" name="id" value={c.id} />
-                          <input name="utmCampaign" defaultValue={c.utmCampaign ?? ""} placeholder="(automatic)" />
+                          <input name="utmCampaign" defaultValue={c.utmCampaign ?? ""} placeholder={t("(automatic)")} />
                           <button className="tt-button tt-button-ghost" type="submit">
-                            Save
+                            {t("Save")}
                           </button>
                         </form>
                       ) : (
@@ -182,19 +202,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className="tt-card">
-        <h3 className="tt-h3">Sites that can post enquiries</h3>
+        <h3 className="tt-h3">{t("Sites that can post enquiries")}</h3>
         <p className="tt-sub">
-          The site key is public (it ships in the site&apos;s JavaScript). Browsers may only post from the listed origins. Add a site with{" "}
-          <code>pnpm site:create</code>.
+          {t("The site key is public (it ships in the site's JavaScript). Browsers may only post from the listed origins.")}{" "}
+          {withCode(t, "Add a site with {command}.", { command: "pnpm site:create" })}
         </p>
         <div className="tt-table-wrap">
           <table className="tt-table">
             <thead>
               <tr>
-                <th>Site</th>
-                <th>Site key</th>
-                <th>Allowed origins</th>
-                <th>Status</th>
+                <th>{t("Site")}</th>
+                <th>{t("Site key")}</th>
+                <th>{t("Allowed origins")}</th>
+                <th>{t("Status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -205,7 +225,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <code>{s.siteKey}</code>
                   </td>
                   <td>{s.allowedOrigins.join(", ")}</td>
-                  <td>{s.active ? "Active" : "Inactive"}</td>
+                  <td>{s.active ? t("Active") : t("Inactive")}</td>
                 </tr>
               ))}
             </tbody>
@@ -214,20 +234,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className="tt-card">
-        <h3 className="tt-h3">Recent sync jobs</h3>
+        <h3 className="tt-h3">{t("Recent sync jobs")}</h3>
         {jobs.length === 0 ? (
-          <p className="tt-empty">No jobs yet. The daily sync runs at 03:00 UTC.</p>
+          <p className="tt-empty">{t("No jobs yet. The daily sync runs at 03:00 UTC.")}</p>
         ) : (
           <div className="tt-table-wrap">
             <table className="tt-table">
               <thead>
                 <tr>
-                  <th>Started</th>
-                  <th>Kind</th>
-                  <th>Platform</th>
-                  <th>Trigger</th>
-                  <th>Status</th>
-                  <th>Detail</th>
+                  <th>{t("Started")}</th>
+                  <th>{t("Kind")}</th>
+                  <th>{t("Platform")}</th>
+                  <th>{t("Trigger")}</th>
+                  <th>{t("Status")}</th>
+                  <th>{t("Detail")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -240,8 +260,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       {j.trigger}
                       {j.createdBy && <div className="tt-sub">{j.createdBy}</div>}
                     </td>
-                    <td>{j.status}</td>
-                    <td className="tt-sub">{j.error ?? (j.result ? JSON.stringify(j.result) : "")}</td>
+                    <td>{t(j.status)}</td>
+                    <td className="tt-sub">{j.error ? t(j.error) : j.result ? JSON.stringify(j.result) : ""}</td>
                   </tr>
                 ))}
               </tbody>

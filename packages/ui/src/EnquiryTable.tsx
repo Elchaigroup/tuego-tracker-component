@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
 import { formatDateTime } from "./format";
+import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
 export interface EnquiryListItem {
@@ -33,28 +34,29 @@ export interface EnquiryTableProps {
   /** Override the link element, e.g. a router Link. Defaults to <a>. */
   renderLink?: (href: string, children: ReactNode) => ReactNode;
   emptyMessage?: string;
+  t?: Translate;
 }
 
-export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage = "No enquiries match these filters." }: EnquiryTableProps) {
+export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t = englishT }: EnquiryTableProps) {
   const link = (e: EnquiryListItem, children: ReactNode) => {
     if (!getHref) return children;
     const href = getHref(e);
     return renderLink ? renderLink(href, children) : <a href={href}>{children}</a>;
   };
-  if (enquiries.length === 0) return <p className="tt-empty">{emptyMessage}</p>;
+  if (enquiries.length === 0) return <p className="tt-empty">{emptyMessage ?? t("No enquiries match these filters.")}</p>;
   return (
     <div className="tt-table-wrap">
       <table className="tt-table">
         <thead>
           <tr>
-            <th>Submitted</th>
-            <th>Contact</th>
-            <th>City</th>
-            <th>Size</th>
-            <th>Workflow</th>
-            <th>Campaign / creative</th>
-            <th>Status</th>
-            <th>Reviewer</th>
+            <th>{t("Submitted")}</th>
+            <th>{t("Contact")}</th>
+            <th>{t("City")}</th>
+            <th>{t("Size")}</th>
+            <th>{t("Workflow")}</th>
+            <th>{t("Campaign / creative")}</th>
+            <th>{t("Status")}</th>
+            <th>{t("Reviewer")}</th>
           </tr>
         </thead>
         <tbody>
@@ -67,19 +69,19 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage = "N
                   {e.role} · {e.company}
                 </div>
                 <div className="tt-tags">
-                  {e.repeatContact && <span className="tt-tag">Repeat contact</span>}
-                  {e.isSpam && <span className="tt-tag tt-tag-warn">Spam</span>}
-                  {e.sample && <span className="tt-tag">Sample data</span>}
-                  {e.test && <span className="tt-tag tt-tag-warn">Test (preview)</span>}
+                  {e.repeatContact && <span className="tt-tag">{t("Repeat contact")}</span>}
+                  {e.isSpam && <span className="tt-tag tt-tag-warn">{t("Spam")}</span>}
+                  {e.sample && <span className="tt-tag">{t("Sample data")}</span>}
+                  {e.test && <span className="tt-tag tt-tag-warn">{t("Test (preview)")}</span>}
                 </div>
               </td>
-              <td>{LABELS.city[e.city]}</td>
+              <td>{t(LABELS.city[e.city])}</td>
               <td>{e.companySize}</td>
-              <td>{LABELS.workflow[e.workflow]}</td>
+              <td>{t(LABELS.workflow[e.workflow])}</td>
               <td>
                 {e.campaign ? (
                   <>
-                    {e.campaign.name} <CampaignStatusBadge status={e.campaign.status} />
+                    {e.campaign.name} <CampaignStatusBadge status={e.campaign.status} t={t} />
                     <div className="tt-sub">
                       {e.utmCampaign}
                       {e.utmContent ? ` / ${e.utmContent}` : ""}
@@ -87,14 +89,14 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage = "N
                   </>
                 ) : (
                   <>
-                    {e.utmCampaign ?? <span className="tt-sub">(none)</span>}
+                    {e.utmCampaign ?? <span className="tt-sub">{t("(none)")}</span>}
                     {e.utmContent && <div className="tt-sub">{e.utmContent}</div>}
-                    {e.utmCampaign && <div className="tt-sub">Not matched to a synced campaign</div>}
+                    {e.utmCampaign && <div className="tt-sub">{t("Not matched to a synced campaign")}</div>}
                   </>
                 )}
               </td>
               <td>
-                <StatusBadge status={e.status} />
+                <StatusBadge status={e.status} t={t} />
               </td>
               <td>{e.reviewer ?? <span className="tt-sub">—</span>}</td>
             </tr>

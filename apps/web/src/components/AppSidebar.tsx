@@ -6,14 +6,16 @@ import { usePathname } from "next/navigation";
 import { TopNav, type NavItem } from "@tuego/ui";
 
 /** The framed window's header: brand, pill navigation and the actions passed in (search, sign out, avatar). */
-export function AppSidebar({ actions }: { actions?: ReactNode }) {
+export type NavLabels = Record<"overview" | "enquiries" | "paidAds" | "dataSources" | "settings", string>;
+
+export function AppSidebar({ actions, labels }: { actions?: ReactNode; labels: NavLabels }) {
   const path = usePathname();
   const items: NavItem[] = [
-    { href: "/", label: "Overview", active: path === "/" },
-    { href: "/enquiries", label: "Enquiries", active: path.startsWith("/enquiries") },
-    { href: "/ads", label: "Paid ads", active: path.startsWith("/ads") },
-    { href: "/settings#sources", label: "Data sources" },
-    { href: "/settings", label: "Settings", active: path.startsWith("/settings") },
+    { href: "/", label: labels.overview, active: path === "/" },
+    { href: "/enquiries", label: labels.enquiries, active: path.startsWith("/enquiries") },
+    { href: "/ads", label: labels.paidAds, active: path.startsWith("/ads") },
+    { href: "/settings#sources", label: labels.dataSources },
+    { href: "/settings", label: labels.settings, active: path.startsWith("/settings") },
   ];
   return (
     <TopNav

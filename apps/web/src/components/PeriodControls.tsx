@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDateTime } from "@tuego/ui";
+import { formatDateTime, type Translate } from "@tuego/ui";
 import { syncAllAction } from "@/app/(app)/settings/actions";
 
 export const PRESETS = [7, 30, 90] as const;
@@ -12,6 +12,7 @@ export function PeriodControls({
   range,
   lastSync,
   keep = {},
+  t,
 }: {
   basePath: "/" | "/ads";
   days: number;
@@ -19,31 +20,32 @@ export function PeriodControls({
   range: { from: string; to: string };
   lastSync: string | null;
   keep?: Record<string, string>;
+  t: Translate;
 }) {
   return (
     <div className="page-tools">
       <form method="get" action={basePath} className="range">
-        <nav className="chips" aria-label="Period">
+        <nav className="chips" aria-label={t("Period")}>
           {PRESETS.map((d) => (
             <Link key={d} href={`${basePath}?${new URLSearchParams({ days: String(d), ...keep })}`} aria-current={!custom && d === days ? "true" : undefined}>
-              {d}D
+              {t("{n}D", { n: d })}
             </Link>
           ))}
         </nav>
-        <input type="date" name="from" defaultValue={range.from} aria-label="From" />
-        <input type="date" name="to" defaultValue={range.to} aria-label="To" />
+        <input type="date" name="from" defaultValue={range.from} aria-label={t("From")} />
+        <input type="date" name="to" defaultValue={range.to} aria-label={t("To")} />
         {Object.entries(keep).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
         <button className="tt-button" type="submit">
-          Apply
+          {t("Apply")}
         </button>
       </form>
-      <form action={syncAllAction} className="range" title={lastSync ? `Last sync ${lastSync}` : "Never synced"}>
+      <form action={syncAllAction} className="range" title={lastSync ? t("Last sync {when}", { when: lastSync }) : t("Never synced")}>
         <input type="hidden" name="back" value={basePath} />
-        <span className="muted">Last sync {lastSync ? formatDateTime(lastSync) : "never"}</span>
+        <span className="muted">{t("Last sync {when}", { when: lastSync ? formatDateTime(lastSync) : t("never") })}</span>
         <button className="tt-button tt-button-ghost" type="submit">
-          Sync all now
+          {t("Sync all now")}
         </button>
       </form>
     </div>

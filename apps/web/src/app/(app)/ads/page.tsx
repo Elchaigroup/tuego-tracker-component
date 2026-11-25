@@ -3,13 +3,17 @@ import { LABELS, PLATFORMS, type PerformanceMetrics } from "@tuego/core";
 import { BenchmarkTracker, CampaignPerformance, KpiStrip, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { env } from "@/lib/env";
+import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 import { PlatformCard } from "@/components/PlatformCard";
 import { goalsFor } from "@/server/benchmark";
 import { lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 
-export const metadata = { title: "Paid ads" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Paid ads") };
+}
 
 const isDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 const NO_DATA: PerformanceMetrics = {
@@ -31,6 +35,7 @@ type Search = { from?: string; to?: string; days?: string; platform?: string; sy
 /** The detail behind the Overview: every campaign and creative, by platform, with the period compared to the one before. */
 export default async function PaidAdsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
+  const { locale, t } = await getT();
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;
   const custom = Boolean(isDate(sp.from) && isDate(sp.to));
   const range = custom ? { from: sp.from!, to: sp.to! } : lastDays(days);
@@ -53,30 +58,36 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
   const money = (v: number) => formatMoney(v, currency);
   const campaigns = report.campaigns.filter((c) => !platform || c.platform === platform);
-  const { counts, rows } = goalsFor(campaigns, report.benchmark, money);
-  const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const { counts, rows } = goalsFor(campaigns, report.benchmark, money, t);
+  const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const rangeQuery: Record<string, string> = custom ? { from: range.from, to: range.to } : { days: String(days) };
   const tabHref = (pl: string | null) => `/ads?${new URLSearchParams({ ...rangeQuery, ...(pl ? { platform: pl } : {}) })}`;
 
   const ctr = m.impressions ? m.clicks / m.impressions : null;
   const kpis: Kpi[] = [
-    { label: "Spend", value: money(m.spend), change: pctChange(m.spend, b.spend), lowerIsBetter: true },
-    { label: "Impressions", value: formatInt(m.impressions), change: pctChange(m.impressions, b.impressions) },
-    { label: "Clicks", value: formatInt(m.clicks), change: pctChange(m.clicks, b.clicks), hint: `CTR ${formatPct(ctr)}` },
-    { label: "Video views", value: formatInt(m.videoViews), change: pctChange(m.videoViews, b.videoViews) },
-    { label: "Platform conversions", value: formatInt(Math.round(m.platformConversions)), change: pctChange(m.platformConversions, b.platformConversions), hint: "As reported by the platform" },
-    { label: "Enquiries", value: formatInt(m.enquiries), change: pctChange(m.enquiries, b.enquiries), hint: `${formatInt(m.uniqueContacts)} unique contacts` },
-    { label: "Qualified", value: formatInt(m.qualifiedContacts), change: pctChange(m.qualifiedContacts, b.qualifiedContacts), hint: "Unique contacts" },
+    { label: t("Spend"), value: money(m.spend), change: pctChange(m.spend, b.spend), lowerIsBetter: true },
+    { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(m.impressions, b.impressions) },
+    { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(m.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
+    { label: t("Video views"), value: formatInt(m.videoViews), change: pctChange(m.videoViews, b.videoViews) },
     {
-      label: "Cost / qualified",
+      label: t("Platform conversions"),
+      value: formatInt(Math.round(m.platformConversions)),
+      change: pctChange(m.platformConversions, b.platformConversions),
+      hint: t("As reported by the platform"),
+    },
+    { label: t("Enquiries"), value: formatInt(m.enquiries), change: pctChange(m.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
+    { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: pctChange(m.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
+    {
+      label: t("Cost / qualified"),
       value: m.costPerQualified == null ? "—" : money(m.costPerQualified),
       change: pctChange(m.costPerQualified, b.costPerQualified),
       lowerIsBetter: true,
       alert: m.overBenchmark,
-      hint: `Benchmark ${money(report.benchmark)}`,
+      hint: t("Benchmark {amount}", { amount: money(report.benchmark) }),
     },
   ];
 
+  const synced = sp.synced?.match(/^(\d+)of(\d+)$/);
   const spendSeries = platform ? (series.spendByPlatform[platform] ?? series.dates.map(() => 0)) : series.spend;
   const cardPlatforms = platform ? [platform] : shownPlatforms;
 
@@ -84,61 +95,86 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1>Paid ads</h1>
+          <h1>{t("Paid ads")}</h1>
           <p className="muted">
-            {shortDate(range.from)} – {shortDate(range.to)} · changes compare with {shortDate(prev.from)} – {shortDate(prev.to)} · UTC
+            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · UTC", {
+              from: shortDate(range.from),
+              to: shortDate(range.to),
+              prevFrom: shortDate(prev.from),
+              prevTo: shortDate(prev.to),
+            })}
           </p>
         </div>
-        <PeriodControls basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={platform ? { platform } : {}} />
+        <PeriodControls basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={platform ? { platform } : {}} t={t} />
       </div>
 
-      {sp.synced && <p className="banner">Sync finished: {sp.synced.replace("of", " of ")} sources succeeded. Campaign status and figures are refreshed everywhere.</p>}
-      {data.currencies.length > 1 && <p className="banner banner-error">Spend comes in several currencies ({data.currencies.join(", ")}); totals add them as-is.</p>}
+      {sp.synced && (
+        <p className="banner">
+          {synced
+            ? t("Sync finished: {ok} of {total} sources succeeded. Campaign status and figures are refreshed everywhere.", { ok: synced[1]!, total: synced[2]! })
+            : t("Sync finished: {n} sources succeeded. Campaign status and figures are refreshed everywhere.", { n: sp.synced })}
+        </p>
+      )}
+      {data.currencies.length > 1 && <p className="banner banner-error">{t("Spend comes in several currencies ({list}); totals add them as-is.", { list: data.currencies.join(", ") })}</p>}
 
-      <nav className="chips chips-wide" aria-label="Platform">
+      <nav className="chips chips-wide" aria-label={t("Platform")}>
         <Link href={tabHref(null)} aria-current={!platform ? "true" : undefined}>
-          All platforms
+          {t("All platforms")}
         </Link>
         {shownPlatforms.map((pl) => (
           <Link key={pl} href={tabHref(pl)} aria-current={platform === pl ? "true" : undefined}>
-            {LABELS.platform[pl]}
+            {t(LABELS.platform[pl])}
           </Link>
         ))}
       </nav>
 
-      <KpiStrip items={kpis} caption={platform ? `${LABELS.platform[platform]} only. Enquiries are matched to campaigns by utm_campaign.` : "All platforms. Enquiries are matched to campaigns by utm_campaign."} />
+      <KpiStrip
+        items={kpis}
+        caption={
+          platform
+            ? t("{platform} only. Enquiries are matched to campaigns by utm_campaign.", { platform: t(LABELS.platform[platform]) })
+            : t("All platforms. Enquiries are matched to campaigns by utm_campaign.")
+        }
+        t={t}
+      />
 
       <div className="tt-panels tt-panels-2">
         <TrendChart
-          title={platform ? `${LABELS.platform[platform]} trend` : "Trends"}
+          title={platform ? t("{platform} trend", { platform: t(LABELS.platform[platform]) }) : t("Trends")}
           dates={series.dates}
           series={[
-            { key: "spend", label: "Spend", values: spendSeries, format: money },
-            ...(platform ? [] : [{ key: "clicks", label: "Clicks", values: series.clicks }, { key: "enquiries", label: "Enquiries", values: series.enquiries }]),
+            { key: "spend", label: t("Spend"), values: spendSeries, format: money },
+            ...(platform
+              ? []
+              : [
+                  { key: "clicks", label: t("Clicks"), values: series.clicks },
+                  { key: "enquiries", label: t("Enquiries"), values: series.enquiries },
+                ]),
           ]}
+          t={t}
         />
         <section className="tt-card">
           <div className="tt-panel-head">
-            <h3 className="tt-h3">Benchmark tracking</h3>
-            <span className="tt-pill">{money(report.benchmark)} / qualified</span>
+            <h3 className="tt-h3">{t("Benchmark tracking")}</h3>
+            <span className="tt-pill">{t("{amount} / qualified", { amount: money(report.benchmark) })}</span>
           </div>
-          <BenchmarkTracker counts={counts} rows={rows} />
+          <BenchmarkTracker counts={counts} rows={rows} t={t} />
         </section>
       </div>
 
       <section className="tt-card" id="campaigns">
         <div className="tt-panel-head">
-          <h3 className="tt-h3">Campaigns and creatives</h3>
+          <h3 className="tt-h3">{t("Campaigns and creatives")}</h3>
           <Link href="/settings" className="tt-link-quiet">
-            Campaign matching in Settings →
+            {t("Campaign matching in Settings →")}
           </Link>
         </div>
-        <CampaignPerformance report={{ ...report, campaigns, totals: m }} currency={currency} />
+        <CampaignPerformance report={{ ...report, campaigns, totals: m }} currency={currency} t={t} />
       </section>
 
-      <div className="tt-panels" aria-label="Platforms">
+      <div className="tt-panels" aria-label={t("Platforms")}>
         {cardPlatforms.map((pl) => (
-          <PlatformCard key={pl} platform={pl} data={data} before={before} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} />
+          <PlatformCard key={pl} platform={pl} data={data} before={before} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} locale={locale} t={t} />
         ))}
       </div>
     </div>
