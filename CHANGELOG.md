@@ -20,3 +20,4 @@
 - 2026-11-23 13:32 UTC: Google Ads API default moved from v22 (now blocked by Google) to v26.
 - 2026-11-23 13:40 UTC: Campaign status (Active/Paused/Ended) shown everywhere a campaign appears: dashboard, Campaign matching, enquiry list and detail, lead list. Dashboard lists every synced campaign even with no spend. Sync all now button on Overview.
 - 2026-11-25 UTC: Syncs include today so far (the window used to end yesterday, so the current day's spend appeared only the next morning) and run every 30 minutes instead of daily.
+- 2026-11-25 UTC: Campaign matching is automatic: every sync reads the UTM tags each Google Ads and Meta ad uses (final URLs, URL suffixes, url_tags) and matches enquiries and GA4 sessions by them. Settings → Campaign matching shows the detected tags; a manual tag is now an override. Migration 0003 adds the detected-tag columns.

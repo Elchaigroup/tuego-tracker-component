@@ -170,8 +170,10 @@ export const adCampaigns = pgTable(
     id: text("id").notNull(),
     name: text("name").notNull(),
     status: text("status"),
-    /** Explicit utm_campaign tag. Matching also tries the campaign ID and name. */
+    /** Explicit utm_campaign tag set in Settings. Wins over everything else. */
     utmCampaign: text("utm_campaign"),
+    /** utm_campaign values read from the campaign's ads at each sync. Matching tries these after the explicit tag, then the ID and name. */
+    detectedUtmCampaign: text("detected_utm_campaign").array(),
     isSample: boolean("is_sample").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -187,6 +189,8 @@ export const adCreatives = pgTable(
     name: text("name"),
     /** Explicit utm_content tag. Matching also tries the creative ID and name. */
     utmContent: text("utm_content"),
+    /** utm_content values read from the ad's landing URL at each sync. */
+    detectedUtmContent: text("detected_utm_content").array(),
     isSample: boolean("is_sample").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },

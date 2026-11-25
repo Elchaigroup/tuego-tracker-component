@@ -122,7 +122,7 @@ Without `--yes` it only reports how many it would delete.
 
 - **Contacts.** One contact per normalised work email (trimmed, lower-cased, `+tag` removed; dots ignored for Gmail). Repeat submissions link to the existing contact.
 - **Qualified.** A contact is qualified for a campaign or creative row when any of its enquiries in that row is qualified. Spam is excluded everywhere.
-- **Campaign matching.** `utm_campaign` matches a synced campaign's explicit tag (Settings → Campaign matching), its platform ID, or its name, case-insensitively. `utm_content` matches a creative's tag, ID or name. Enquiries that match no campaign are counted as unattributed and shown under the table.
+- **Campaign matching (automatic).** At every sync the tracker reads the UTM tags each ad sends visitors with: Google Ads from the ad's final URL and URL suffixes, Meta from the creative's `url_tags` and links. `utm_campaign` then matches, case-insensitively, an override tag set in Settings → Campaign matching, the tags read from the campaign's ads, its platform ID, or its name; `utm_content` matches a creative the same way. LinkedIn does not let the tracker read ad posts without an extra permission, so tag LinkedIn ads with the campaign ID (dynamic UTM parameters), which always matches. Enquiries that match no campaign are counted as unattributed and shown under the table.
 - **Cost per qualified enquiry** = spend ÷ unique qualified contacts. Above US$200 is highlighted; a row with spend over US$200 and no qualified contacts is also highlighted. All dates are UTC.
 
 ## Personal data

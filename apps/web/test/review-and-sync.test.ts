@@ -112,6 +112,22 @@ describe("sync service and dashboard", () => {
     expect(c.overBenchmark).toBe(true);
   });
 
+  it("matches enquiries to a campaign by the tags read from its ads, with no manual tag", async () => {
+    const { setCampaignUtm } = await import("@/server/reporting");
+    await setCampaignUtm(db, "linkedin", "111", null);
+    const range = { from: "2026-11-20", to: "2026-11-21" };
+    const tagged: AdPlatformConnector = {
+      ...fake,
+      fetchCampaigns: async () => [{ id: "111", name: "TUEGO Launch", status: "ACTIVE", utmCampaigns: ["tuego_launch"], creatives: [{ id: "999", name: "Video A", utmContent: ["video_a"] }] }],
+    };
+    expect((await new DbSyncService(db, () => tagged).syncPlatform({ platform: "linkedin", range }, "cron")).status).toBe("succeeded");
+    const c = (await loadDashboard(db, range)).report.campaigns[0]!;
+    expect(c.utmCampaign).toBe("tuego_launch");
+    expect(c.qualifiedContacts).toBe(1);
+    const { loadCampaignIndex, resolveCampaign } = await import("@/server/campaigns");
+    expect(resolveCampaign(await loadCampaignIndex(db), "TUEGO_LAUNCH")?.id).toBe("111");
+  });
+
   it("records a failed job with the error when the platform API fails", async () => {
     const broken = { ...fake, fetchCampaigns: async () => Promise.reject(new Error("LinkedIn API 401")) };
     const job = await new DbSyncService(db, () => broken).syncPlatform({ platform: "linkedin", range: { from: "2026-11-20", to: "2026-11-21" } }, "manual");

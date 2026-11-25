@@ -1,6 +1,7 @@
 import type { DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
 import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
+import { mergeUtm, utmFrom } from "./utm";
 
 // Meta Marketing API insights. Built but switched off by default (META_ENABLED=false): Meta tagging is off for this release.
 
@@ -17,6 +18,16 @@ export interface MetaConfig {
 export const META_SCOPES = ["ads_read"] as const;
 
 type Paged<T> = { data: T[]; paging?: { next?: string } };
+type MetaAd = {
+  id: string;
+  name: string;
+  campaign_id: string;
+  creative?: {
+    url_tags?: string;
+    object_story_spec?: { link_data?: { link?: string }; video_data?: { call_to_action?: { value?: { link?: string } } } };
+    asset_feed_spec?: { link_urls?: { website_url?: string; url_tags?: string }[] };
+  };
+};
 
 export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
   const f = config.fetch ?? fetch;
@@ -41,14 +52,29 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const [campaigns, ads] = await Promise.all([
       getAll<{ id: string; name: string; status: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/campaigns?fields=id,name,status&limit=200`),
-      getAll<{ id: string; name: string; campaign_id: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id&limit=200`),
+      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,creative{url_tags,object_story_spec,asset_feed_spec}&limit=200`),
     ]);
-    return campaigns.map((c) => ({
-      id: c.id,
-      name: c.name,
-      status: c.status,
-      creatives: ads.filter((a) => a.campaign_id === c.id).map((a) => ({ id: a.id, name: a.name })),
-    }));
+    // UTM tags come from the creative's url_tags and its landing links.
+    const adTags = (a: MetaAd) => {
+      const cr = a.creative ?? {};
+      const spec = cr.object_story_spec;
+      return utmFrom(
+        cr.url_tags,
+        spec?.link_data?.link,
+        spec?.video_data?.call_to_action?.value?.link,
+        ...(cr.asset_feed_spec?.link_urls ?? []).flatMap((l) => [l.website_url, l.url_tags]),
+      );
+    };
+    return campaigns.map((c) => {
+      const own = ads.filter((a) => a.campaign_id === c.id);
+      return {
+        id: c.id,
+        name: c.name,
+        status: c.status,
+        utmCampaigns: mergeUtm(...own.map(adTags)).campaign,
+        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content })),
+      };
+    });
   }
 
   return {

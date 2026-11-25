@@ -81,6 +81,26 @@ describe("Google Ads connector", () => {
     expect(JSON.parse(String(calls[0]!.init?.body)).query).toContain("BETWEEN '2026-11-20' AND '2026-11-21'");
   });
 
+  it("reads each ad's UTM tags from its final URL and URL suffixes", async () => {
+    const body = (init?: RequestInit) => String(JSON.parse(String(init?.body)).query);
+    const { impl } = mockFetch([
+      [(u, i) => u.includes("searchStream") && body(i).includes("FROM campaign "), [{ results: [
+        { campaign: { id: "24532780974", name: "YouTube A | Financial AI Governance", status: "ENABLED" } },
+        { campaign: { id: "24543968080", name: "YouTube B | Alma HR Workflows", status: "ENABLED", finalUrlSuffix: "utm_campaign=hr_suffix" } },
+      ] }]],
+      [(u, i) => u.includes("searchStream") && body(i).includes("FROM ad_group_ad"), [{ results: [
+        { campaign: { id: "24532780974" }, adGroupAd: { ad: { id: "832385656752", finalUrls: ["https://www.tuego.ai/contact/?utm_source=youtube&utm_campaign=tuego_uae_finance&utm_content=design_preview"] } } },
+        { campaign: { id: "24543968080", finalUrlSuffix: "utm_campaign=hr_suffix" }, adGroupAd: { ad: { id: "832385684064", finalUrls: ["https://www.tuego.ai/contact/?utm_campaign=tuego_uae_hr&utm_content=alma_interview"] } } },
+      ] }]],
+      [(u, i) => u.includes("searchStream") && body(i).includes("FROM customer"), [{ results: [{ customer: {} }] }]],
+    ]);
+    const g = createGoogleAdsConnector({ clientId: "c", clientSecret: "s", fetch: impl });
+    const [fin, hr] = await g.fetchCampaigns({ accessToken: "t", accountId: "9827212174" });
+    expect(fin).toMatchObject({ id: "24532780974", utmCampaigns: ["tuego_uae_finance"], creatives: [{ id: "832385656752", utmContent: ["design_preview"] }] });
+    expect(hr!.utmCampaigns).toEqual(["hr_suffix", "tuego_uae_hr"]);
+    expect(hr!.creatives[0]!.utmContent).toEqual(["alma_interview"]);
+  });
+
   it("works without a developer token (retired 2026-09-09)", async () => {
     const { impl, calls } = mockFetch([[(u) => u.includes("searchStream"), [{ results: [] }]]]);
     const g = createGoogleAdsConnector({ clientId: "c", clientSecret: "s", fetch: impl });
@@ -112,6 +132,20 @@ describe("Meta connector", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ creativeId: "a1", spend: 10.5, conversions: 2, videoViews: 50 });
     expect(rows[1]).toMatchObject({ creativeId: "a2", conversions: 0 });
+  });
+
+  it("reads UTM tags from each ad's url_tags and links", async () => {
+    const { impl } = mockFetch([
+      [(u) => u.includes("/campaigns?"), { data: [{ id: "c1", name: "HR retargeting", status: "ACTIVE" }, { id: "c2", name: "Finance", status: "ACTIVE" }] }],
+      [(u) => u.includes("/ads?"), { data: [
+        { id: "a1", name: "Video", campaign_id: "c1", creative: { url_tags: "utm_source=meta&utm_campaign=hr_retarget&utm_content=video_a", object_story_spec: { link_data: { link: "https://www.tuego.ai/walkthrough/#book" } } } },
+        { id: "a2", name: "Flexible", campaign_id: "c2", creative: { asset_feed_spec: { link_urls: [{ website_url: "https://www.tuego.ai/walkthrough/?utm_campaign=fin_retarget#book" }] } } },
+      ] }],
+    ]);
+    const m = createMetaConnector({ appId: "a", appSecret: "s", fetch: impl });
+    const [hr, fin] = await m.fetchCampaigns({ accessToken: "t", accountId: "5" });
+    expect(hr).toMatchObject({ utmCampaigns: ["hr_retarget"], creatives: [{ id: "a1", utmContent: ["video_a"] }] });
+    expect(fin).toMatchObject({ utmCampaigns: ["fin_retarget"], creatives: [{ id: "a2", utmContent: [] }] });
   });
 });
 

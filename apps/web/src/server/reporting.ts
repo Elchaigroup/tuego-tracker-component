@@ -32,8 +32,10 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
       campaignName: adCampaigns.name,
       campaignStatus: adCampaigns.status,
       campaignUtm: adCampaigns.utmCampaign,
+      campaignDetected: adCampaigns.detectedUtmCampaign,
       creativeName: adCreatives.name,
       creativeUtm: adCreatives.utmContent,
+      creativeDetected: adCreatives.detectedUtmContent,
     })
     .from(adInsightsDaily)
     .leftJoin(adCampaigns, and(eq(adCampaigns.platform, adInsightsDaily.platform), eq(adCampaigns.id, adInsightsDaily.campaignId)))
@@ -45,11 +47,11 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
     campaignId: r.campaignId,
     campaignName: r.campaignName ?? r.campaignId,
     campaignStatus: r.campaignStatus,
-    // Match on the explicit tag first, then the platform ID, then the name.
-    utmCampaign: compact(r.campaignUtm, r.campaignId, r.campaignName),
+    // Match on the explicit tag first, then the tags read from the ads, then the platform ID, then the name.
+    utmCampaign: compact(r.campaignUtm, ...(r.campaignDetected ?? []), r.campaignId, r.campaignName),
     creativeId: r.creativeId || null,
     creativeName: r.creativeName ?? (r.creativeId || null),
-    utmContent: r.creativeId ? compact(r.creativeUtm, r.creativeId, r.creativeName) : null,
+    utmContent: r.creativeId ? compact(r.creativeUtm, ...(r.creativeDetected ?? []), r.creativeId, r.creativeName) : null,
     spend: Number(r.spend),
     impressions: r.impressions,
     clicks: r.clicks,
@@ -67,7 +69,7 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
       campaignId: c.id,
       campaignName: c.name,
       campaignStatus: c.status,
-      utmCampaign: compact(c.utmCampaign, c.id, c.name),
+      utmCampaign: compact(c.utmCampaign, ...(c.detectedUtmCampaign ?? []), c.id, c.name),
       creativeId: null,
       creativeName: null,
       utmContent: null,

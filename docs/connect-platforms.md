@@ -62,7 +62,7 @@ Who does it: someone who is an admin of the TUEGO (or Elchai Group) LinkedIn Pag
 
 Token lifetime: access tokens last 60 days and are refreshed automatically with the refresh token, which lasts a year. Reconnect once a year (Settings shows the expiry).
 
-**Tagging ads so enquiries match:** in Campaign Manager, give each ad's URL `utm_source=linkedin&utm_medium=paid_social`, a `utm_campaign` and a `utm_content`. The tracker matches `utm_campaign` to a campaign's **ID, name, or an explicit tag** you set in Settings → Campaign matching, and `utm_content` to the creative's **ID or name**. Using the creative ID for `utm_content` (LinkedIn's dynamic UTM parameters can insert it) gives exact per-creative matching.
+**Tagging ads so enquiries match:** in Campaign Manager, give each ad's URL `utm_source=linkedin&utm_medium=paid_social`, a `utm_campaign` and a `utm_content`. The tracker matches `utm_campaign` to a campaign's **ID, name, or an override tag** set in Settings → Campaign matching, and `utm_content` to the creative's **ID or name**. LinkedIn does not let the tracker read sponsored posts (that needs `r_organization_social`), so it cannot read LinkedIn tags automatically: use LinkedIn's **dynamic UTM parameters** to insert the campaign ID as `utm_campaign` and the creative ID as `utm_content`, and matching needs no setup.
 
 ---
 
@@ -93,7 +93,7 @@ Google retired developer tokens on **9 September 2026**. API access is now grant
 
 `GOOGLE_ADS_API_VERSION` (default `v26`) picks the API version. Google retires versions about a year after release and then rejects calls with "Version vNN is deprecated"; move it forward when that happens (v22 was blocked in November 2026).
 
-**Tagging ads so enquiries match:** set the account- or campaign-level **Final URL suffix** to
+**Tagging ads so enquiries match:** the tracker reads `utm_campaign` and `utm_content` from each ad's final URL and URL suffixes at every sync, so any tags work with no setup. For new campaigns the simplest is the account- or campaign-level **Final URL suffix**
 `utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={creative}`.
 `{campaignid}` and `{creative}` are Google's ValueTrack parameters for the campaign ID and ad ID, which the tracker matches exactly.
 
@@ -135,7 +135,7 @@ Meta tagging is off for this release, so `META_ENABLED=false` by default. When y
 
 Token lifetime: Meta issues a long-lived user token (about 60 days) and no refresh token. Reconnect before it expires, or later switch to a **System User** token from Business Manager, which does not expire.
 
-**Tagging:** add URL parameters `utm_source=meta&utm_medium=paid_social&utm_campaign={{campaign.id}}&utm_content={{ad.id}}`. Conversions count `lead` and `offsite_conversion.fb_pixel_lead` actions.
+**Tagging:** add URL parameters `utm_source=meta&utm_medium=paid_social&utm_campaign={{campaign.id}}&utm_content={{ad.id}}`. The tracker reads each creative's `url_tags` and links at every sync, so other tags match automatically too; ads with no tags cannot be matched. Conversions count `lead` and `offsite_conversion.fb_pixel_lead` actions.
 
 ---
 

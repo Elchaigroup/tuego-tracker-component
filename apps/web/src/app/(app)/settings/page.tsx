@@ -122,8 +122,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section className="tt-card">
         <h3 className="tt-h3">Campaign matching</h3>
         <p className="tt-sub">
-          Status comes from each platform at the last sync (Active, Paused, or Ended for completed, archived or removed campaigns). Enquiries are matched to campaigns by <code>utm_campaign</code> and to creatives by <code>utm_content</code>. A campaign matches its explicit
-          tag below, its platform ID, or its name (case-insensitive). Creatives match their ID or name.
+          Status comes from each platform at the last sync (Active, Paused, or Ended for completed, archived or removed campaigns). Enquiries are matched to campaigns by <code>utm_campaign</code> and to creatives by <code>utm_content</code>. A campaign matches
+          automatically: the tags its ads use (read from their landing URLs at every sync), its platform ID, or its name, case-insensitive. Set a tag
+          below only to override. Creatives match the same way with <code>utm_content</code>. Tip: ID tags such as{" "}
+          <code>utm_campaign={"{{campaign.id}}"}</code> in Meta or LinkedIn URL tracking always match with no setup.
         </p>
         {campaigns.length === 0 ? (
           <p className="tt-empty">No campaigns synced yet.</p>
@@ -136,7 +138,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <th>Status</th>
                   <th>Campaign</th>
                   <th>ID</th>
-                  <th>utm_campaign tag</th>
+                  <th>Detected from ads</th>
+                  <th>Override tag</th>
                 </tr>
               </thead>
               <tbody>
@@ -155,12 +158,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <td>
                       <code>{c.id}</code>
                     </td>
+                    <td>{c.detectedUtmCampaign?.length ? c.detectedUtmCampaign.map((t) => <code key={t}>{t} </code>) : <span className="muted">—</span>}</td>
                     <td>
                       {isAdmin ? (
                         <form action={setCampaignUtmAction} className="tt-form-inline" style={{ marginTop: 0 }}>
                           <input type="hidden" name="platform" value={c.platform} />
                           <input type="hidden" name="id" value={c.id} />
-                          <input name="utmCampaign" defaultValue={c.utmCampaign ?? ""} placeholder="(match by ID or name)" />
+                          <input name="utmCampaign" defaultValue={c.utmCampaign ?? ""} placeholder="(automatic)" />
                           <button className="tt-button tt-button-ghost" type="submit">
                             Save
                           </button>

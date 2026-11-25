@@ -1,6 +1,7 @@
 import type { DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
 import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
+import { mergeUtm, utmFrom } from "./utm";
 
 // Google Ads API over REST with GAQL. Access is granted per Google Cloud project (developer tokens were
 // retired on 2026-09-09; the header is now optional and ignored). Needs an OAuth client from a project
@@ -43,20 +44,37 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
   }
 
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
-    type Row = { campaign: { id: string; name: string; status: string } };
-    type AdRow = { campaign: { id: string }; adGroupAd: { ad: { id: string; name?: string } } };
-    const [campaigns, ads] = await Promise.all([
-      gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status FROM campaign WHERE campaign.status != 'REMOVED'"),
-      gaql<AdRow>(ctx, "SELECT campaign.id, ad_group_ad.ad.id, ad_group_ad.ad.name FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'"),
+    type Row = { campaign: { id: string; name: string; status: string; finalUrlSuffix?: string } };
+    type AdRow = {
+      campaign: { id: string; finalUrlSuffix?: string };
+      adGroup?: { finalUrlSuffix?: string };
+      adGroupAd: { ad: { id: string; name?: string; finalUrls?: string[]; finalUrlSuffix?: string } };
+    };
+    type CustomerRow = { customer: { finalUrlSuffix?: string } };
+    // UTM tags come from each ad's final URLs plus any URL suffix set on the ad, ad group, campaign or account.
+    const [campaigns, ads, customer] = await Promise.all([
+      gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status, campaign.final_url_suffix FROM campaign WHERE campaign.status != 'REMOVED'"),
+      gaql<AdRow>(
+        ctx,
+        "SELECT campaign.id, campaign.final_url_suffix, ad_group.final_url_suffix, ad_group_ad.ad.id, ad_group_ad.ad.name, " +
+          "ad_group_ad.ad.final_urls, ad_group_ad.ad.final_url_suffix FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'",
+      ),
+      gaql<CustomerRow>(ctx, "SELECT customer.final_url_suffix FROM customer"),
     ]);
-    return campaigns.map((r) => ({
-      id: String(r.campaign.id),
-      name: r.campaign.name,
-      status: r.campaign.status,
-      creatives: ads
-        .filter((a) => String(a.campaign.id) === String(r.campaign.id))
-        .map((a) => ({ id: String(a.adGroupAd.ad.id), name: a.adGroupAd.ad.name || null })),
-    }));
+    const accountSuffix = customer[0]?.customer.finalUrlSuffix;
+    const adTags = (a: AdRow) =>
+      utmFrom(...(a.adGroupAd.ad.finalUrls ?? []), a.adGroupAd.ad.finalUrlSuffix, a.adGroup?.finalUrlSuffix, a.campaign.finalUrlSuffix, accountSuffix);
+    return campaigns.map((r) => {
+      const own = ads.filter((a) => String(a.campaign.id) === String(r.campaign.id));
+      const tags = mergeUtm(utmFrom(r.campaign.finalUrlSuffix, accountSuffix), ...own.map(adTags));
+      return {
+        id: String(r.campaign.id),
+        name: r.campaign.name,
+        status: r.campaign.status,
+        utmCampaigns: tags.campaign,
+        creatives: own.map((a) => ({ id: String(a.adGroupAd.ad.id), name: a.adGroupAd.ad.name || null, utmContent: adTags(a).content })),
+      };
+    });
   }
 
   return {

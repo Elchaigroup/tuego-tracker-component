@@ -1,4 +1,5 @@
 export * from "./types";
+export { utmFrom, mergeUtm, type UtmTags } from "./utm";
 export { createLinkedInConnector, LINKEDIN_SCOPES, type LinkedInConfig } from "./linkedin";
 export { createGoogleAdsConnector, GOOGLE_ADS_SCOPES, type GoogleAdsConfig } from "./google-ads";
 export {

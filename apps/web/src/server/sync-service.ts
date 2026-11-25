@@ -81,13 +81,19 @@ export class DbSyncService implements SyncService {
         for (const c of campaigns) {
           await tx
             .insert(adCampaigns)
-            .values({ platform, id: c.id, name: c.name, status: c.status, updatedAt: now })
-            .onConflictDoUpdate({ target: [adCampaigns.platform, adCampaigns.id], set: { name: c.name, status: c.status, updatedAt: now, isSample: false } });
+            .values({ platform, id: c.id, name: c.name, status: c.status, detectedUtmCampaign: c.utmCampaigns ?? null, updatedAt: now })
+            .onConflictDoUpdate({
+              target: [adCampaigns.platform, adCampaigns.id],
+              set: { name: c.name, status: c.status, detectedUtmCampaign: c.utmCampaigns ?? null, updatedAt: now, isSample: false },
+            });
           for (const cr of c.creatives) {
             await tx
               .insert(adCreatives)
-              .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, updatedAt: now })
-              .onConflictDoUpdate({ target: [adCreatives.platform, adCreatives.id], set: { name: cr.name, campaignId: c.id, updatedAt: now, isSample: false } });
+              .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, detectedUtmContent: cr.utmContent ?? null, updatedAt: now })
+              .onConflictDoUpdate({
+                target: [adCreatives.platform, adCreatives.id],
+                set: { name: cr.name, campaignId: c.id, detectedUtmContent: cr.utmContent ?? null, updatedAt: now, isSample: false },
+              });
           }
         }
         // Platforms restate recent days, so replace the whole window.

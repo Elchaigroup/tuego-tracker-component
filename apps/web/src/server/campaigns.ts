@@ -12,16 +12,21 @@ export interface CampaignRef {
 export type CampaignIndex = Map<string, CampaignRef>;
 
 /**
- * utm_campaign → synced campaign, using the same keys as reporting: the explicit tag, the platform ID, then the name.
+ * utm_campaign → synced campaign, using the same keys as reporting: the explicit tag, the tags read from the ads,
+ * the platform ID, then the name.
  * Status is whatever the platform reported at the last sync.
  */
 export async function loadCampaignIndex(db: Db): Promise<CampaignIndex> {
   const rows = await db.select().from(adCampaigns);
   const index: CampaignIndex = new Map();
-  for (const keyOf of [(r: (typeof rows)[number]) => r.utmCampaign, (r: (typeof rows)[number]) => r.id, (r: (typeof rows)[number]) => r.name]) {
+  type Row = (typeof rows)[number];
+  const keySets: ((r: Row) => (string | null)[])[] = [(r) => [r.utmCampaign], (r) => r.detectedUtmCampaign ?? [], (r) => [r.id], (r) => [r.name]];
+  for (const keysOf of keySets) {
     for (const r of rows) {
-      const k = matchKey(keyOf(r));
-      if (k && !index.has(k)) index.set(k, { platform: r.platform, id: r.id, name: r.name, status: r.status });
+      for (const value of keysOf(r)) {
+        const k = matchKey(value);
+        if (k && !index.has(k)) index.set(k, { platform: r.platform, id: r.id, name: r.name, status: r.status });
+      }
     }
   }
   return index;

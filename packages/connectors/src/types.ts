@@ -21,7 +21,9 @@ export interface CampaignInfo {
   id: string;
   name: string;
   status: string;
-  creatives: { id: string; name: string | null }[];
+  /** utm_campaign values read from the campaign's ads (landing URLs, URL suffixes). Undefined when the platform does not expose them. */
+  utmCampaigns?: string[];
+  creatives: { id: string; name: string | null; /** utm_content values read from the ad's landing URL. */ utmContent?: string[] }[];
 }
 
 /** What a connector needs to read one ad account. */
