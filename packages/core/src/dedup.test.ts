@@ -62,7 +62,7 @@ describe("enquiryPayloadSchema", () => {
 });
 
 describe("trailingRange", () => {
-  it("ends yesterday", () => {
-    expect(trailingRange(3, new Date("2026-11-23T12:00:00Z"))).toEqual({ from: "2026-11-20", to: "2026-11-22" });
+  it("covers the last full days and today so far", () => {
+    expect(trailingRange(3, new Date("2026-11-23T12:00:00Z"))).toEqual({ from: "2026-11-20", to: "2026-11-23" });
   });
 });

@@ -49,11 +49,14 @@ export interface SyncService {
   syncAll(range: DateRange, trigger: JobTrigger, actor?: string): Promise<JobRecord[]>;
 }
 
-/** The default daily window: the last `days` full days (platforms restate recent days, so re-pull a few). */
+/**
+ * The sync window: the last `days` full days plus today so far (UTC). Platforms restate recent days, and
+ * each sync replaces the whole window, so today's partial figures are corrected by the next run.
+ */
 export function trailingRange(days: number, today = new Date()): DateRange {
-  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 1));
+  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
   const start = new Date(end);
-  start.setUTCDate(end.getUTCDate() - (days - 1));
+  start.setUTCDate(end.getUTCDate() - days);
   return { from: isoDate(start), to: isoDate(end) };
 }
 

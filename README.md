@@ -4,7 +4,7 @@ Enquiry review and ad reporting for the TUEGO campaigns run by Elchai Group. It 
 
 - **Ingest:** the marketing site posts each "Book a walkthrough" form to `POST /api/ingest/enquiries` ([contract](docs/ingest-contract.md)).
 - **Review:** reviewers (@elchaigroup.com Google accounts on an allowlist) qualify each enquiry; every change is audited.
-- **Ad data:** daily syncs from the LinkedIn Marketing API and Google Ads API (Meta built, switched off): campaign status, spend, impressions, clicks, video views and reported conversions ([how to connect](docs/connect-platforms.md)).
+- **Ad data:** syncs every 30 minutes from the LinkedIn Marketing API and Google Ads API (Meta built, switched off): campaign status, spend, impressions, clicks, video views and reported conversions ([how to connect](docs/connect-platforms.md)).
 - **Site traffic:** daily GA4 sessions through a read-only service account, matched to campaigns and creatives.
 - **Reporting:** spend, clicks, platform conversions, enquiries, unique contacts, qualified contacts and cost per qualified enquiry, matched through `utm_campaign` and `utm_content`.
 
@@ -74,7 +74,7 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 | `CRON_SECRET` | yes | Vercel Cron bearer secret for `/api/cron/sync`. |
 | `IP_HASH_SALT` | no | Salt for hashing client IPs (raw IPs are never stored). Defaults to `AUTH_SECRET`. |
 | `INGEST_RATE_LIMIT_PER_MINUTE`, `INGEST_RATE_LIMIT_PER_HOUR` | no (10, 60) | Ingest limits per IP and site. |
-| `SYNC_LOOKBACK_DAYS` | no (7) | Days re-pulled on each sync. |
+| `SYNC_LOOKBACK_DAYS` | no (7) | Full days re-pulled on each sync, plus today so far. |
 | `DATABASE_POOL_MAX` | no (5) | Connections per server instance. |
 | `LINKEDIN_ENABLED`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_API_VERSION`, `LINKEDIN_AD_ACCOUNT_ID` | for LinkedIn | See [connect-platforms](docs/connect-platforms.md#1-linkedin-marketing-developer-platform-access). |
 | `GOOGLE_ADS_ENABLED`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GOOGLE_ADS_API_VERSION`, `GOOGLE_ADS_AD_ACCOUNT_ID` | for Google Ads | See [connect-platforms](docs/connect-platforms.md#2-google-ads-cloud-project-access-and-oauth-client). |
@@ -88,7 +88,7 @@ The tracker runs at **https://tuego-tracker.200-141-4-102.sslip.io** (also https
 - `deploy/docker-compose.yml`: Postgres 17 (data in the `pgdata` volume), the tracker, and Caddy (automatic Let's Encrypt HTTPS).
 - `deploy/Caddyfile`: dashboard pages need a shared login (user `elchai`; password in Charles's macOS Keychain under "TUEGO tracker (srv1855459.hstgr.cloud)"). The ingest endpoint, OAuth callbacks, cron and health check stay public.
 - `deploy/.env.production`: secrets, generated locally and copied once to the server with mode 600, never committed. The server copy is now the source of truth: add or change a secret with `deploy/set-secret.sh NAME` (hidden input), never by copying the local file over it.
-- `/etc/cron.d/tuego-tracker`: runs `deploy/cron-sync.sh` daily at 03:00 UTC (log: `/var/log/tuego-tracker-sync.log`).
+- `/etc/cron.d/tuego-tracker`: runs `deploy/cron-sync.sh` every 30 minutes (log: `/var/log/tuego-tracker-sync.log`).
 
 Deploy a new version from the repo root on the Mac:
 
@@ -114,7 +114,7 @@ Without `--yes` it only reports how many it would delete.
 4. **Vercel project.** Import the repository, set **Root Directory** to `apps/web` (Vercel detects the pnpm workspace and installs from the root), Node.js 24. Because the repo pins pnpm 12 through `packageManager`, add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` so Vercel uses that exact pnpm.
 5. **Environment variables** from the table above, with `APP_URL` set to the production domain.
 6. **Google sign-in client** and **platform credentials** (Google Ads access is now granted per Cloud project; there is no developer token to apply for): [docs/connect-platforms.md](docs/connect-platforms.md).
-7. **Cron.** `apps/web/vercel.json` schedules `/api/cron/sync` daily at 03:00 UTC; Vercel sends `CRON_SECRET` automatically.
+7. **Cron.** `apps/web/vercel.json` schedules `/api/cron/sync` every 30 minutes; Vercel sends `CRON_SECRET` automatically.
 8. **Marketing site.** Give it `NEXT_PUBLIC_TRACKER_URL=<APP_URL>` and `NEXT_PUBLIC_TRACKER_SITE_KEY=<key from step 3>`.
 9. Sign in with an `ADMIN_EMAILS` account, add reviewers in Settings, connect LinkedIn and Google Ads, press **Sync now**.
 

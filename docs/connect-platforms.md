@@ -37,7 +37,7 @@ In the steps below, `TRACKER_URL` is where the tracker runs, for example `https:
 | GA4 | none: service account | `https://www.googleapis.com/auth/analytics.readonly` | `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_KEY` |
 | Sign-in (not an ad platform) | `TRACKER_URL/api/auth/callback/google` | `openid email profile` | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` |
 
-After the credentials are in the environment, an **admin** opens **Settings → Ad platforms → Connect**, approves access, and (if they can see several ad accounts) picks the account to sync. The daily sync then runs at 03:00 UTC; **Sync now** runs it on demand.
+After the credentials are in the environment, an **admin** opens **Settings → Ad platforms → Connect**, approves access, and (if they can see several ad accounts) picks the account to sync. The sync then runs every 30 minutes, covering the last 7 days plus today so far; **Sync now** runs it on demand.
 
 ---
 
@@ -76,7 +76,7 @@ Google retired developer tokens on **9 September 2026**. API access is now grant
 
 1. In Google Cloud Console, create (or pick) the project for the tracker, e.g. "tuego-tracker".
 2. **APIs & Services → Library → Google Ads API → Enable.** This gives the project **Test** access, which cannot read real accounts.
-3. On the **Google Ads API → Overview** page of the project, apply for **Explorer** access. Review is automated in most cases. Explorer allows about 2,880 operations a day against production accounts, far more than a daily sync uses. Basic or Standard are only needed for much heavier use.
+3. On the **Google Ads API → Overview** page of the project, apply for **Explorer** access. Review is automated in most cases. Explorer allows about 2,880 operations a day against production accounts, far more than a sync every 30 minutes uses (about 3 operations each, roughly 150 a day). Basic or Standard are only needed for much heavier use.
 4. Confirm the access level shown on that Overview page before connecting. A manager account is no longer required to get access.
 5. `GOOGLE_ADS_DEVELOPER_TOKEN` is optional and ignored by Google; leave it empty for a new project. If the ad account is reached through a manager account, still set `GOOGLE_ADS_LOGIN_CUSTOMER_ID` to that manager's ID (digits only).
 
