@@ -63,20 +63,29 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     return `/?${q}`;
   };
 
+  // Ad metrics are paid campaigns only. Sessions, enquiries and qualified count every source; the hint shows
+  // the part matched to a paid campaign by utm_campaign, so an unmatched tag never hides real activity.
+  const u = report.unattributed;
+  const pu = before.report.unattributed;
+  const sessionsAll = sum(data.traffic.map((r) => r.sessions));
+  const sessionsAllBefore = sum(before.traffic.map((r) => r.sessions));
+  const qualifiedAll = t.qualifiedContacts + u.qualifiedContacts;
+  const qualifiedAllBefore = p.qualifiedContacts + pu.qualifiedContacts;
   const kpis: Kpi[] = [
-    { label: "Spend", value: money(t.spend), change: pctChange(t.spend, p.spend), lowerIsBetter: true },
+    { label: "Spend", value: money(t.spend), change: pctChange(t.spend, p.spend), lowerIsBetter: true, hint: "Paid ads" },
+    { label: "Impressions", value: formatInt(t.impressions), change: pctChange(t.impressions, p.impressions), hint: "Paid ads" },
     { label: "Clicks", value: formatInt(t.clicks), change: pctChange(t.clicks, p.clicks), hint: `CTR ${formatPct(ctr(t.clicks, t.impressions))}` },
-    { label: "Video views", value: formatInt(t.videoViews), change: pctChange(t.videoViews, p.videoViews) },
-    ...(report.hasTraffic ? [{ label: "Site sessions", value: formatInt(t.sessions), change: pctChange(t.sessions, p.sessions), hint: "GA4, matched campaigns" } as Kpi] : []),
-    { label: "Enquiries", value: formatInt(t.enquiries), change: pctChange(t.enquiries, p.enquiries), hint: `${formatInt(t.uniqueContacts)} unique contacts` },
-    { label: "Qualified", value: formatInt(t.qualifiedContacts), change: pctChange(t.qualifiedContacts, p.qualifiedContacts), hint: "Unique contacts" },
+    { label: "Video views", value: formatInt(t.videoViews), change: pctChange(t.videoViews, p.videoViews), hint: "Paid ads" },
+    { label: "Site sessions", value: formatInt(sessionsAll), change: pctChange(sessionsAll, sessionsAllBefore), hint: `${formatInt(t.sessions)} from matched campaigns` },
+    { label: "Enquiries", value: formatInt(data.allEnquiries), change: pctChange(data.allEnquiries, before.allEnquiries), hint: `${formatInt(t.enquiries)} from matched campaigns` },
+    { label: "Qualified", value: formatInt(qualifiedAll), change: pctChange(qualifiedAll, qualifiedAllBefore), hint: `${formatInt(t.qualifiedContacts)} from matched campaigns` },
     {
       label: "Cost / qualified",
       value: t.costPerQualified == null ? "—" : money(t.costPerQualified),
       change: pctChange(t.costPerQualified, p.costPerQualified),
       lowerIsBetter: true,
       alert: t.overBenchmark,
-      hint: `Benchmark ${money(report.benchmark)}`,
+      hint: t.costPerQualified == null && t.spend > 0 ? `${money(t.spend)} spent, none qualified yet · target ${money(report.benchmark)}` : `Target ${money(report.benchmark)}`,
     },
   ];
 
@@ -120,7 +129,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       )}
       {data.currencies.length > 1 && <p className="banner banner-error">Spend comes in several currencies ({data.currencies.join(", ")}); totals add them as-is.</p>}
 
-      <KpiStrip items={kpis} caption="Paid campaigns matched by utm_campaign. Qualified = unique contacts a reviewer marked qualified." />
+      <KpiStrip items={kpis} caption="Spend, impressions, clicks and views are paid ads. Sessions, enquiries and qualified count every source; the small text is the part matched to a paid campaign by utm_campaign. Qualified = unique contacts a reviewer marked qualified." />
 
       <div className="tt-panels">
         <section className="tt-card">

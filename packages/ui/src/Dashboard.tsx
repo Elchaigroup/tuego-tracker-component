@@ -163,12 +163,15 @@ export interface Kpi {
 
 export function KpiStrip({ items, caption }: { items: Kpi[]; caption?: string }) {
   return (
-    <section className="tt-card tt-kpis" aria-label="Key figures">
+    <section className="tt-card tt-kpis" aria-label="Key figures" style={{ ["--n" as string]: items.length }}>
       {items.map((k) => (
         <div key={k.label} className={cx("tt-kpi-cell", k.alert && "tt-kpi-alert")} title={k.hint}>
           <div className="tt-kpi-cell-label">{k.label}</div>
           <div className="tt-kpi-cell-row">
-            <span className="tt-kpi-cell-value">{k.value}</span>
+            {/* --chars lets the figure shrink to fit its card, so "AED 12,345.67" never overflows. */}
+            <span className="tt-kpi-cell-value" style={{ ["--chars" as string]: Math.max(6, k.value.length) }}>
+              {k.value}
+            </span>
             {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} />}
           </div>
           {k.hint && <div className="tt-kpi-cell-hint">{k.hint}</div>}

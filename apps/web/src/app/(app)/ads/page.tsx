@@ -61,7 +61,8 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const ctr = m.impressions ? m.clicks / m.impressions : null;
   const kpis: Kpi[] = [
     { label: "Spend", value: money(m.spend), change: pctChange(m.spend, b.spend), lowerIsBetter: true },
-    { label: "Clicks", value: formatInt(m.clicks), change: pctChange(m.clicks, b.clicks), hint: `${formatInt(m.impressions)} impressions · CTR ${formatPct(ctr)}` },
+    { label: "Impressions", value: formatInt(m.impressions), change: pctChange(m.impressions, b.impressions) },
+    { label: "Clicks", value: formatInt(m.clicks), change: pctChange(m.clicks, b.clicks), hint: `CTR ${formatPct(ctr)}` },
     { label: "Video views", value: formatInt(m.videoViews), change: pctChange(m.videoViews, b.videoViews) },
     { label: "Platform conversions", value: formatInt(Math.round(m.platformConversions)), change: pctChange(m.platformConversions, b.platformConversions), hint: "As reported by the platform" },
     { label: "Enquiries", value: formatInt(m.enquiries), change: pctChange(m.enquiries, b.enquiries), hint: `${formatInt(m.uniqueContacts)} unique contacts` },
