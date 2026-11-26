@@ -18,6 +18,7 @@
     "sync": "tsx --env-file-if-exists=.env.local scripts/sync.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@tuego/connectors": "workspace:*",
     "@tuego/core": "workspace:*",
     "@tuego/ui": "workspace:*",

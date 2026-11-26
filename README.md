@@ -128,6 +128,16 @@ Without `--yes` it only reports how many it would delete.
 
 Both contain aggregates only: no names, emails, phone numbers or free text from enquiries, so they can be shared.
 
+## Campaign analyst and Ask (Claude)
+
+Needs `ANTHROPIC_API_KEY` (Claude API, billed per use in the Anthropic Console; a Claude.ai subscription does not cover it). Without it both pages say so and do nothing.
+
+- **Insights** (`/insights`): an Analyst agent (Claude Opus 5.5) reads every figure through read-only tools and submits findings, prioritised recommendations, experiments, new ad copy and tracking issues; a Critic agent then re-checks each recommendation against the data and keeps, revises or drops it. Runs every morning at 05:00 UTC (`deploy/cron-agent.sh` → `GET /api/cron/agent`, `Authorization: Bearer $CRON_SECRET`, `?lang=it` for Italian) and on demand ("Run analysis now"). History is kept in `agent_runs`.
+- **Ask** (`/ask`): anyone with a doubt about a number asks in plain words; the agent looks the figures up, shows the calculation and explains differences with the ad platforms (time zones, sync timing, paid vs all sources, test/spam exclusions, attribution). Kept in `agent_questions`.
+- The agents read the same aggregates as the exports (`server/agent/tools.ts`): no names, emails, phone numbers or free text from enquiries. They cannot change anything, in the tracker or in the ad platforms.
+- Spending guards: `AGENT_RUNS_PER_DAY` (default 6) and `AGENT_QUESTIONS_PER_DAY` (default 100). `AGENT_MODEL` (default `claude-opus-5-5`), `AGENT_ANALYSIS_DAYS` (default 30). Each page shows the upper-bound API cost of a run.
+- Provider code is confined to `server/agent/engine.ts`, so another model provider can be added behind `runAgent`.
+
 ## Matching and metrics
 
 - **Contacts.** One contact per normalised work email (trimmed, lower-cased, `+tag` removed; dots ignored for Gmail). Repeat submissions link to the existing contact.

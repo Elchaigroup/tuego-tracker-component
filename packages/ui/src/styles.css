@@ -235,7 +235,7 @@
 .tt-topnav-item.tt-nav-active { background: var(--tt-frame); color: var(--tt-tint-text); }
 .tt-topbar-actions { display: flex; align-items: center; gap: 12px; justify-self: end; }
 /* Below this width the nav (longer in Italian) gets its own row instead of being cut off. */
-@media (max-width: 1360px) {
+@media (max-width: 1560px) {
   .tt-topbar { grid-template-columns: 1fr auto; row-gap: 10px; }
   .tt-topbar .tt-topnav { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
 }

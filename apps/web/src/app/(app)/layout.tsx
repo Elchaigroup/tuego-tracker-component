@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="canvas">
       <div className="frame">
         <AppSidebar
-          labels={{ overview: t("Overview"), enquiries: t("Enquiries"), paidAds: t("Paid ads"), dataSources: t("Data sources"), settings: t("Settings") }}
+          labels={{ overview: t("Overview"), enquiries: t("Enquiries"), paidAds: t("Paid ads"), insights: t("Insights"), ask: t("Ask"), dataSources: t("Data sources"), settings: t("Settings") }}
           actions={
             <>
               <LanguageSwitch locale={locale} label={t("Language")} />

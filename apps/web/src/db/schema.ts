@@ -275,3 +275,56 @@ export const rateLimits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 );
+
+/**
+ * One run of the campaign analyst: the Analyst agent's report on a period and the Critic's review of it.
+ * Holds aggregates and model output only, never personal data.
+ */
+export const agentRuns = pgTable(
+  "agent_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    status: text("status").notNull().default("running").$type<"running" | "succeeded" | "failed">(),
+    trigger: text("trigger").notNull().$type<"manual" | "cron">(),
+    rangeFrom: date("range_from", { mode: "string" }).notNull(),
+    rangeTo: date("range_to", { mode: "string" }).notNull(),
+    lang: text("lang").notNull().default("en"),
+    model: text("model").notNull(),
+    /** AnalystReport (see server/agent/analyst.ts). */
+    report: jsonb("report"),
+    /** CriticReview. */
+    review: jsonb("review"),
+    /** Tool calls the agents made, for the audit trail. */
+    steps: jsonb("steps"),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    error: text("error"),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("agent_runs_started_idx").on(t.createdAt)],
+);
+
+/** A question someone asked about the numbers, and the answer the agent worked out from the data. */
+export const agentQuestions = pgTable(
+  "agent_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    status: text("status").notNull().default("running").$type<"running" | "succeeded" | "failed">(),
+    lang: text("lang").notNull().default("en"),
+    rangeFrom: date("range_from", { mode: "string" }),
+    rangeTo: date("range_to", { mode: "string" }),
+    model: text("model").notNull(),
+    steps: jsonb("steps"),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    error: text("error"),
+    askedBy: text("asked_by"),
+    createdAt: createdAt(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("agent_questions_created_idx").on(t.createdAt)],
+);

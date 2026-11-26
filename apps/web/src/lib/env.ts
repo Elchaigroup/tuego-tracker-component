@@ -28,6 +28,16 @@ export const env = {
   ga4ServiceAccountKey: () => process.env.GA4_SERVICE_ACCOUNT_KEY ?? "",
   ga4Enabled: () => bool(process.env.GA4_ENABLED, true),
 
+  /** Claude API key for the campaign analyst and the Ask page. Without it both are off. */
+  anthropicApiKey: () => (process.env.ANTHROPIC_API_KEY ?? "").trim(),
+  /** Model the Analyst, Critic and Ask agents use. */
+  agentModel: () => (process.env.AGENT_MODEL ?? "claude-opus-5-5").trim(),
+  /** Days the scheduled analysis covers, ending today. */
+  agentAnalysisDays: () => Number(process.env.AGENT_ANALYSIS_DAYS ?? 30),
+  /** Spending guard: most analyses and questions per UTC day. */
+  agentRunsPerDay: () => Number(process.env.AGENT_RUNS_PER_DAY ?? 6),
+  agentQuestionsPerDay: () => Number(process.env.AGENT_QUESTIONS_PER_DAY ?? 100),
+
   platformEnabled: (p: Platform): boolean =>
     ({
       linkedin: bool(process.env.LINKEDIN_ENABLED, true),

@@ -6,5 +6,6 @@ import { ADMIN } from "./admin";
 import { SHELL } from "./shell";
 import { REPORT } from "./report";
 import { EXPORT } from "./export";
+import { AGENT } from "./agent";
 
-export const IT: Dictionary = { ...SHELL, ...UI, ...APP, ...ADMIN, ...REPORT, ...EXPORT };
+export const IT: Dictionary = { ...SHELL, ...UI, ...APP, ...ADMIN, ...REPORT, ...EXPORT, ...AGENT };
