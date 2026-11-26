@@ -24,7 +24,7 @@ afterAll(() => close());
 
 describe("review with audit log", () => {
   it("saves review fields and records who changed what", async () => {
-    const res = await handleIngestPost(db, post(payload({}, { work_email: "audit@example.com" })));
+    const res = await handleIngestPost(db, post(payload({}, { work_email: "audit@acme.ae" })));
     const { submission_id } = await res.json();
     const [e] = await db.select().from(enquiries).where(eq(enquiries.submissionId, submission_id));
 

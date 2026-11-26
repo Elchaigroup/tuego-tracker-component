@@ -36,14 +36,14 @@ describe("POST /api/ingest/enquiries: idempotency", () => {
   });
 
   it("stores one enquiry when the same submission arrives concurrently", async () => {
-    const body = payload({}, { work_email: "race@example.com" });
+    const body = payload({}, { work_email: "race@acme.ae" });
     const results = await Promise.all([handleIngestPost(db, post(body)), handleIngestPost(db, post(body)), handleIngestPost(db, post(body))]);
     const statuses = results.map((r) => r.status).sort();
     expect(statuses.filter((s) => s === 201)).toHaveLength(1);
     expect(statuses.every((s) => s === 200 || s === 201)).toBe(true);
     const rows = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
     expect(rows).toHaveLength(1);
-    const [contact] = await db.select().from(contacts).where(eq(contacts.emailNormalized, "race@example.com"));
+    const [contact] = await db.select().from(contacts).where(eq(contacts.emailNormalized, "race@acme.ae"));
     expect(contact!.enquiryCount).toBe(1);
   });
 });
@@ -65,7 +65,7 @@ describe("dedup: one contact per normalised work email", () => {
 
 describe("honeypot", () => {
   it("accepts a filled honeypot silently and flags the enquiry as spam", async () => {
-    const body = payload({ honeypot: "http://spam.example" }, { work_email: "bot@example.com" });
+    const body = payload({ honeypot: "http://spam.example" }, { work_email: "bot@acme.ae" });
     const res = await handleIngestPost(db, post(body));
     expect(res.status).toBe(201);
     const json = await res.json();
@@ -77,9 +77,9 @@ describe("honeypot", () => {
   });
 
   it("does not overwrite a real contact's details from a spam submission", async () => {
-    await handleIngestPost(db, post(payload({}, { work_email: "real@example.com", company: "Real Co" })));
-    await handleIngestPost(db, post(payload({ honeypot: "x" }, { work_email: "real@example.com", company: "Spam Co" })));
-    const [contact] = await db.select().from(contacts).where(eq(contacts.emailNormalized, "real@example.com"));
+    await handleIngestPost(db, post(payload({}, { work_email: "real@acme.ae", company: "Real Co" })));
+    await handleIngestPost(db, post(payload({ honeypot: "x" }, { work_email: "real@acme.ae", company: "Spam Co" })));
+    const [contact] = await db.select().from(contacts).where(eq(contacts.emailNormalized, "real@acme.ae"));
     expect(contact!.company).toBe("Real Co");
   });
 });
@@ -119,7 +119,7 @@ describe("the marketing site's payload shape", () => {
         consent: { analytics: false, marketing: false },
         honeypot: null,
       },
-      { work_email: " Mixed.Case@Example.COM ", improve: null, phone: null },
+      { work_email: "  Mixed.Case@Acme.AE ", improve: null, phone: null },
     );
     const res = await handleIngestPost(db, post(body, { Origin: "https://www.tuego.ai", Accept: "application/json" }));
     expect(res.status).toBe(201);
@@ -127,10 +127,10 @@ describe("the marketing site's payload shape", () => {
     expect(Object.keys(json).sort()).toEqual(["contact_id", "duplicate", "submission_id"]);
     expect(res.headers.get("access-control-allow-origin")).toBe("https://www.tuego.ai");
     const [row] = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
-    expect(row!.workEmail).toBe("Mixed.Case@Example.COM");
+    expect(row!.workEmail).toBe("Mixed.Case@Acme.AE");
     expect(row!.improve).toBeNull();
     const [contact] = await db.select().from(contacts).where(eq(contacts.id, json.contact_id));
-    expect(contact!.emailNormalized).toBe("mixed.case@example.com");
+    expect(contact!.emailNormalized).toBe("mixed.case@acme.ae");
   });
 });
 
@@ -206,7 +206,7 @@ describe("preview origins (wildcard pattern)", () => {
   });
 
   it("stores a preview submission as a test record with its origin, same reply shape, and keeps it out of reporting", async () => {
-    const body = payload({}, { work_email: "preview.tester@example.com" });
+    const body = payload({}, { work_email: "preview.tester@acme.ae" });
     const res = await handleIngestPost(db, post(body, { Origin: preview, "X-Forwarded-For": "192.0.2.50" }));
     expect(res.status).toBe(201);
     expect(res.headers.get("access-control-allow-origin")).toBe(preview);
@@ -222,10 +222,16 @@ describe("preview origins (wildcard pattern)", () => {
     expect(replay.status).toBe(200);
     expect(await replay.json()).toEqual(json);
     // Production-origin submissions are not test records.
-    const prod = payload({}, { work_email: "real.person@example.com" });
+    const prod = payload({}, { work_email: "real.person@acme.ae" });
     await handleIngestPost(db, post(prod, { "X-Forwarded-For": "192.0.2.51" }));
     const [prodRow] = await db.select().from(enquiries).where(eq(enquiries.submissionId, prod.submission_id));
     expect(prodRow!.isTest).toBe(false);
+    // A QA submission from the production site (reserved test domain, "QA Test" name) is a test record too.
+    const qa = payload({}, { work_email: "tuego-qa-accepted@example.com", full_name: "TUEGO QA Test" });
+    const qaRes = await handleIngestPost(db, post(qa, { "X-Forwarded-For": "192.0.2.52" }));
+    expect(qaRes.status).toBe(201);
+    const [qaRow] = await db.select().from(enquiries).where(eq(enquiries.submissionId, qa.submission_id));
+    expect(qaRow!.isTest).toBe(true);
     const dash = await loadDashboard(db, { from: "2026-11-20", to: "2026-11-20" });
     expect(dash.allEnquiries).toBe((await db.select().from(enquiries).where(sql`${enquiries.isSpam} = false and ${enquiries.isTest} = false and ${enquiries.submittedAt}::date = '2026-11-20'`)).length);
   });

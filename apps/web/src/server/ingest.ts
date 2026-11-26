@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import {
   enquiryPayloadSchema,
   isHoneypotFilled,
+  looksLikeTestSubmission,
   normaliseEmail,
   type EnquiryPayload,
   type IngestResponse,
@@ -164,7 +165,8 @@ export async function ingestEnquiry(
   if (existing) return { result: existing, created: false };
 
   const isSpam = isHoneypotFilled(p);
-  const isTest = meta.isTest === true;
+  // Preview-site traffic, or a QA submission (test email domain, "QA test" as the name).
+  const isTest = meta.isTest === true || looksLikeTestSubmission(p.fields);
   // Spam and test records never change a real contact's details or its enquiry count.
   const isNoise = isSpam || isTest;
   const f = p.fields;

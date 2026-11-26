@@ -60,3 +60,17 @@ export interface IngestResponse {
 export function isHoneypotFilled(payload: Pick<EnquiryPayload, "honeypot">): boolean {
   return typeof payload.honeypot === "string" && payload.honeypot.trim().length > 0;
 }
+
+/** Domains reserved for testing (RFC 2606 / 6761): no real person has a mailbox there. */
+const TEST_EMAIL_DOMAIN = /@(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
+/** Names and companies QA runs use, e.g. "TUEGO QA Test". */
+const TEST_LABEL = /\bqa[\s_-]*test\b|^\s*test\s*$/i;
+
+/**
+ * A submission made by a person testing the form, not a prospect: a reserved test email domain,
+ * or "QA test" (or just "test") as the name or company. Stored but kept out of reports, like preview-site traffic.
+ */
+export function looksLikeTestSubmission(fields: { work_email: string; full_name?: string | null; company?: string | null }): boolean {
+  if (TEST_EMAIL_DOMAIN.test(fields.work_email.trim())) return true;
+  return [fields.full_name, fields.company].some((v) => typeof v === "string" && TEST_LABEL.test(v));
+}
