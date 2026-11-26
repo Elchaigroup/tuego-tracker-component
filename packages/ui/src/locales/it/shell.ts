@@ -11,4 +11,10 @@ export const SHELL: Dictionary = {
   "Search enquiries": "Cerca richieste",
   "Sign-in off": "Accesso disattivato",
   "Sign out": "Esci",
+  Export: "Esporta",
+  "Report language": "Lingua del report",
+  "PDF report": "Report PDF",
+  "Excel workbook (every number)": "Cartella Excel (tutti i numeri)",
+  "Open report in browser": "Apri il report nel browser",
+  "For {from} to {to}. Aggregates only: no names, emails or phone numbers.": "Dal {from} al {to}. Solo dati aggregati: nessun nome, email o numero di telefono.",
 };

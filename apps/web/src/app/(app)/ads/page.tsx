@@ -105,7 +105,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
             })}
           </p>
         </div>
-        <PeriodControls basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={platform ? { platform } : {}} t={t} />
+        <PeriodControls basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={platform ? { platform } : {}} t={t} locale={locale} />
       </div>
 
       {sp.synced && (

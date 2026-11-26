@@ -132,7 +132,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             })}
           </p>
         </div>
-        <PeriodControls basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} />
+        <PeriodControls basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />
       </div>
 
       {sp.synced && (

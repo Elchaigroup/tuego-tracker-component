@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { formatDateTime, type Translate } from "@tuego/ui";
+import { formatDateTime, type Locale, type Translate } from "@tuego/ui";
 import { syncAllAction } from "@/app/(app)/settings/actions";
+import { ExportMenu } from "./ExportMenu";
 
 export const PRESETS = [7, 30, 90] as const;
 
@@ -13,6 +14,7 @@ export function PeriodControls({
   lastSync,
   keep = {},
   t,
+  locale,
 }: {
   basePath: "/" | "/ads";
   days: number;
@@ -21,6 +23,7 @@ export function PeriodControls({
   lastSync: string | null;
   keep?: Record<string, string>;
   t: Translate;
+  locale: Locale;
 }) {
   return (
     <div className="page-tools">
@@ -48,6 +51,7 @@ export function PeriodControls({
           {t("Sync all now")}
         </button>
       </form>
+      <ExportMenu range={range} locale={locale} t={t} />
     </div>
   );
 }

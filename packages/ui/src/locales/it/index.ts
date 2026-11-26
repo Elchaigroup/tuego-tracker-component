@@ -4,5 +4,7 @@ import { UI } from "./ui";
 import { APP } from "./app";
 import { ADMIN } from "./admin";
 import { SHELL } from "./shell";
+import { REPORT } from "./report";
+import { EXPORT } from "./export";
 
-export const IT: Dictionary = { ...SHELL, ...UI, ...APP, ...ADMIN };
+export const IT: Dictionary = { ...SHELL, ...UI, ...APP, ...ADMIN, ...REPORT, ...EXPORT };

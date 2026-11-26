@@ -1,0 +1,216 @@
+/* Campaign performance report: A4 portrait, for print (headless Chromium → PDF) and for screen.
+   Everything is scoped under .report so the rest of the app is untouched. Tuego look: white, ink text,
+   brand blue accents, flat with 1px lines. Green / red only for status, always next to a word or an arrow. */
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm 16mm;
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font-family: Archivo, ui-sans-serif, system-ui, sans-serif;
+    font-size: 7pt;
+    color: #5f6570;
+  }
+  @bottom-left {
+    content: "TUEGO";
+    font-family: Archivo, ui-sans-serif, system-ui, sans-serif;
+    font-size: 7pt;
+    letter-spacing: 0.08em;
+    color: #5f6570;
+  }
+}
+
+.report {
+  --rp-ink: #25272c;
+  --rp-muted: #5f6570;
+  --rp-line: #e4e7ec;
+  --rp-soft: #f7f8fa;
+  --rp-brand: #3f6dc0;
+  --rp-brand-soft: #e8eef8;
+  --rp-brand-light: #9db9ea;
+  --rp-ok: #17703f;
+  --rp-bad: #b3261e;
+  color: var(--rp-ink);
+  font-family: var(--tt-font, Archivo, ui-sans-serif, system-ui, sans-serif);
+  font-size: 9pt;
+  line-height: 1.45;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  padding: 24px 16px 64px;
+}
+
+/* ---------- Screen: a white A4 sheet on the grey canvas ---------- */
+.rp-toolbar {
+  max-width: 210mm;
+  margin: 0 auto 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+.rp-print-button {
+  font: inherit;
+  font-size: 9pt;
+  font-weight: 500;
+  color: #fff;
+  background: var(--rp-brand);
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 16px;
+  cursor: pointer;
+}
+.rp-print-button:hover { background: #254a91; }
+.rp-print-button:focus-visible { outline: 2px solid var(--rp-brand); outline-offset: 2px; }
+
+.rp-sheet {
+  max-width: 210mm;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid var(--rp-line);
+  padding: 14mm 12mm;
+  box-sizing: border-box;
+}
+
+/* ---------- Type ---------- */
+.report h1, .report h2, .report h3 { color: var(--rp-ink); font-weight: 600; margin: 0; line-height: 1.2; break-after: avoid; page-break-after: avoid; }
+.report h1 { font-size: 24pt; letter-spacing: -0.01em; }
+.report h2 { font-size: 15pt; }
+.report h3 { font-size: 10.5pt; margin: 14pt 0 5pt; }
+.report p { margin: 0; }
+.rp-muted { color: var(--rp-muted); }
+.rp-small { font-size: 7.5pt; }
+.rp-good-text { color: var(--rp-ok); font-weight: 600; }
+.rp-bad-text { color: var(--rp-bad); font-weight: 600; }
+.rp-nowrap { white-space: nowrap; }
+
+/* ---------- Cover ---------- */
+.rp-cover { display: flex; flex-direction: column; gap: 10pt; }
+.rp-brand { display: flex; align-items: center; gap: 8px; color: var(--rp-ink); margin-bottom: 28pt; }
+.rp-brand-name { font-weight: 600; font-size: 13pt; letter-spacing: 0.06em; }
+.rp-brand-sub { color: var(--rp-muted); font-size: 11pt; }
+.rp-period { font-size: 13pt; color: var(--rp-brand); font-weight: 500; margin-bottom: 18pt !important; }
+.rp-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 0; border-top: 1px solid var(--rp-line); }
+.rp-facts > div { padding: 7pt 8pt 7pt 0; border-bottom: 1px solid var(--rp-line); }
+.rp-facts dt { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: var(--rp-muted); }
+.rp-facts dd { margin: 2pt 0 0; font-weight: 500; }
+.rp-freshness { margin-top: 14pt; max-width: 110mm; }
+.rp-freshness h3 { margin: 0 0 2pt; }
+.rp-freshness .rp-table { margin-top: 6pt; }
+.rp-freshness .rp-table th { font-size: 8.5pt; text-transform: none; letter-spacing: 0; color: var(--rp-ink); font-weight: 500; width: 45%; }
+.rp-freshness .rp-table td { font-size: 8.5pt; }
+.rp-contents { margin-top: 14pt; }
+.rp-contents h3 { margin: 0 0 4pt; }
+.rp-contents ol { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 10mm; }
+.rp-contents li { padding: 2.5pt 0; border-bottom: 1px solid var(--rp-line); break-inside: avoid; }
+.rp-notice { border: 1px solid var(--rp-line); border-left: 3px solid var(--rp-brand); background: var(--rp-brand-soft); padding: 7pt 10pt; break-inside: avoid; }
+
+/* ---------- Sections ---------- */
+.rp-section { margin-top: 22pt; }
+.rp-break { break-before: page; page-break-before: always; }
+.rp-section-head { break-after: avoid; page-break-after: avoid; border-bottom: 2px solid var(--rp-ink); padding-bottom: 5pt; margin-bottom: 10pt; display: grid; grid-template-columns: auto 1fr; column-gap: 8pt; align-items: baseline; }
+.rp-section-n { color: var(--rp-brand); font-weight: 600; font-size: 10pt; font-variant-numeric: tabular-nums; }
+.rp-intro { grid-column: 1 / -1; color: var(--rp-muted); font-size: 8pt; margin-top: 4pt !important; }
+.rp-caption { color: var(--rp-muted); font-size: 7.5pt; margin-top: 5pt !important; break-before: avoid; }
+.rp-empty { color: var(--rp-muted); font-style: italic; padding: 10pt 0; }
+.rp-keep { break-inside: avoid; page-break-inside: avoid; }
+/* A sub-heading stays with the start of what follows it. */
+.report h3 + .rp-table, .report h3 + .rp-empty { break-before: avoid; }
+
+/* ---------- KPI grid ---------- */
+.rp-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--rp-line); border-left: 1px solid var(--rp-line); }
+.rp-kpi { border-right: 1px solid var(--rp-line); border-bottom: 1px solid var(--rp-line); padding: 6pt 7pt 7pt; break-inside: avoid; page-break-inside: avoid; min-width: 0; }
+.rp-kpi-label { font-weight: 600; font-size: 8pt; }
+.rp-kpi-scope { font-size: 6.5pt; color: var(--rp-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.rp-kpi-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; column-gap: 4pt; margin: 3pt 0 1pt; }
+.rp-kpi-row .rp-change { font-size: 7.5pt; }
+.rp-kpi-value { font-size: 13pt; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rp-kpi-prev { font-size: 7pt; color: var(--rp-muted); font-variant-numeric: tabular-nums; }
+.rp-kpi-note { font-size: 7pt; margin-top: 2pt; }
+.rp-kpis-4 { margin-bottom: 10pt; }
+
+.rp-change { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-good { color: var(--rp-ok); }
+.rp-bad { color: var(--rp-bad); }
+.rp-flat { color: var(--rp-muted); }
+
+.rp-findings { margin-top: 14pt; break-inside: avoid; }
+.rp-findings ol { margin: 0; padding-left: 16pt; }
+.rp-findings li { margin: 3pt 0; padding-left: 2pt; }
+.rp-findings li::marker { color: var(--rp-brand); font-weight: 600; }
+
+/* ---------- Benchmark tiles ---------- */
+.rp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--rp-line); margin-bottom: 8pt; }
+.rp-tile { display: flex; justify-content: space-between; align-items: baseline; padding: 7pt 9pt; border-right: 1px solid var(--rp-line); }
+.rp-tile:last-child { border-right: 0; }
+.rp-tile strong { font-size: 15pt; font-variant-numeric: tabular-nums; }
+.rp-rules { font-size: 7.5pt; color: var(--rp-muted); margin-bottom: 8pt !important; }
+
+/* ---------- Tables ---------- */
+.rp-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.rp-table thead { display: table-header-group; }
+.rp-table tfoot { display: table-row-group; }
+.rp-table tr { break-inside: avoid; page-break-inside: avoid; }
+.rp-table th, .rp-table td { padding: 3.5pt 4pt; border-bottom: 1px solid var(--rp-line); text-align: right; vertical-align: top; }
+.rp-table td { white-space: nowrap; }
+.rp-table thead th { font-size: 6.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--rp-muted); border-bottom: 1px solid var(--rp-ink); vertical-align: bottom; overflow-wrap: normal; hyphens: manual; }
+.rp-table tbody th { font-weight: 600; }
+.rp-table tfoot th, .rp-table tfoot td { font-weight: 600; border-top: 1px solid var(--rp-ink); border-bottom: 0; }
+.rp-table .rp-left { text-align: left; }
+.rp-table th:first-child, .rp-table td:first-child { padding-left: 0; }
+.rp-table th:last-child, .rp-table td:last-child { padding-right: 0; }
+/* Names wrap; numbers never do. */
+.rp-table .rp-name { text-align: left; white-space: normal; overflow-wrap: anywhere; word-break: break-word; min-width: 26mm; }
+.rp-table td.rp-left { white-space: normal; }
+.rp-table td.rp-left.rp-nowrap { white-space: nowrap; }
+.rp-sub { color: var(--rp-muted); font-weight: 400; font-size: 6.8pt; overflow-wrap: anywhere; }
+.rp-row-over { background: var(--rp-soft); }
+.rp-rest td { color: var(--rp-muted); font-style: italic; }
+.rp-wide { table-layout: auto; }
+.rp-traffic .rp-name, .rp-traffic thead th:first-child { width: 40%; }
+.rp-daily td, .rp-daily th { padding-top: 2.2pt; padding-bottom: 2.2pt; }
+
+/* Funnel */
+.rp-funnel .rp-bar-col { width: 45%; }
+.rp-bar { display: block; height: 8pt; background: var(--rp-brand); min-width: 1px; }
+
+/* Grouped tables (creatives per campaign) */
+.rp-group { margin-top: 10pt; }
+.rp-group-title { font-size: 9.5pt !important; margin: 0 0 4pt !important; overflow-wrap: anywhere; }
+
+/* Enquiry quality: one small table per dimension; the first column takes the room, numbers share the rest. */
+.rp-dim .rp-table .rp-name, .rp-dim .rp-table thead th:first-child { width: 40%; }
+.rp-dim .rp-table th:not(:first-child), .rp-dim .rp-table td:not(:first-child) { width: 12%; }
+
+/* Chart */
+.rp-chart { margin: 0 0 10pt; }
+.rp-legend { display: flex; gap: 14pt; font-size: 7.5pt; color: var(--rp-muted); margin-bottom: 4pt; }
+.rp-key { display: inline-block; width: 10pt; height: 6pt; vertical-align: middle; }
+.rp-key-bar { background: var(--rp-brand-light); }
+.rp-key-line { height: 2px; background: var(--rp-ink); }
+.rp-chart svg { display: block; width: 100%; height: auto; }
+.rp-grid { stroke: var(--rp-line); stroke-width: 1; }
+.rp-svg-bar { fill: var(--rp-brand-light); }
+.rp-svg-line { fill: none; stroke: var(--rp-ink); stroke-width: 1.5; stroke-linejoin: round; }
+.rp-svg-dot { fill: var(--rp-ink); }
+.rp-svg-text { font-size: 10px; fill: var(--rp-muted); font-family: inherit; }
+
+/* Definitions */
+.rp-defs { margin: 0; }
+.rp-def { display: grid; grid-template-columns: 38mm 1fr; gap: 6mm; padding: 5pt 0; border-bottom: 1px solid var(--rp-line); break-inside: avoid; page-break-inside: avoid; }
+.rp-def dt { font-weight: 600; }
+.rp-def dd { margin: 0; color: var(--rp-ink); }
+
+/* ---------- Print ---------- */
+@media print {
+  html, body:has(.report) { background: #fff !important; }
+  .report { padding: 0; font-size: 8.5pt; }
+  .rp-toolbar { display: none !important; }
+  .rp-sheet { max-width: none; border: 0; padding: 0; }
+  .rp-section:not(.rp-break) { margin-top: 18pt; }
+  .rp-break { margin-top: 0; }
+  .report a { color: inherit; text-decoration: none; }
+}
+
+/* On narrow screens the sheet scrolls sideways rather than squeezing the tables. */
+@media screen and (max-width: 820px) {
+  .rp-sheet { overflow-x: auto; padding: 8mm 6mm; }
+  .rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,0 +1,267 @@
+import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { PLATFORMS, type DateRange, type PerformanceMetrics, type PerformanceReport, type Platform } from "@tuego/core";
+import type { Db } from "@/db/client";
+import { adCampaigns, adCreatives, adInsightsDaily, enquiries, jobs, siteTrafficDaily } from "@/db/schema";
+import { env } from "@/lib/env";
+import { loadCampaignIndex, resolveCampaign } from "./campaigns";
+import { loadDailySeries, loadDashboard, previousRange, type DashboardData, type DailySeries } from "./reporting";
+
+// Everything the exports (PDF report and Excel workbook) show, for one period and the period before it.
+// Aggregates only: no names, emails, phone numbers or free text from enquiries, so an export can be shared.
+
+/** Ratios derived from a row's totals. Null when the denominator is zero. */
+export interface DerivedMetrics {
+  ctr: number | null;
+  cpc: number | null;
+  cpm: number | null;
+  costPerView: number | null;
+  costPerEnquiry: number | null;
+  costPerQualified: number | null;
+  /** Enquiries ÷ clicks. */
+  enquiryRate: number | null;
+  /** Qualified contacts ÷ unique contacts. */
+  qualificationRate: number | null;
+}
+
+const div = (a: number, b: number) => (b > 0 ? a / b : null);
+
+export function derive(m: Pick<PerformanceMetrics, "spend" | "impressions" | "clicks" | "videoViews" | "enquiries" | "uniqueContacts" | "qualifiedContacts">): DerivedMetrics {
+  return {
+    ctr: div(m.clicks, m.impressions),
+    cpc: div(m.spend, m.clicks),
+    cpm: m.impressions > 0 ? (m.spend / m.impressions) * 1000 : null,
+    costPerView: div(m.spend, m.videoViews),
+    costPerEnquiry: div(m.spend, m.enquiries),
+    costPerQualified: div(m.spend, m.qualifiedContacts),
+    enquiryRate: div(m.enquiries, m.clicks),
+    qualificationRate: div(m.qualifiedContacts, m.uniqueContacts),
+  };
+}
+
+/** One value of a breakdown dimension. `key` is the stored code (e.g. "hr_hiring"); renderers label it. */
+export interface BreakdownRow {
+  key: string;
+  enquiries: number;
+  uniqueContacts: number;
+  qualifiedContacts: number;
+}
+
+export type BreakdownDimension = "status" | "workflow" | "companySize" | "city" | "decisionRole" | "workflowFit" | "source" | "campaign";
+
+export interface ReportTotalsAllSources {
+  /** All GA4 sessions in the period, any source. */
+  sessions: number;
+  engagedSessions: number;
+  keyEvents: number;
+  /** Non-spam, non-test enquiries from any source. */
+  enquiries: number;
+  uniqueContacts: number;
+  qualifiedContacts: number;
+  repeatContacts: number;
+}
+
+export interface ReportData {
+  range: DateRange;
+  previousRange: DateRange;
+  generatedAt: string;
+  /** Ad spend currency (when the platforms report one currency), else "USD" with `currencies` listing them. */
+  currency: string;
+  currencies: string[];
+  hasSampleData: boolean;
+  benchmark: number;
+
+  /** Paid campaigns, matched enquiries and sessions, per campaign and creative. */
+  report: PerformanceReport;
+  previousReport: PerformanceReport;
+  /** Every source, not only paid. */
+  all: ReportTotalsAllSources;
+  previousAll: ReportTotalsAllSources;
+
+  /** Platforms shown in the report: enabled ones and any with data. */
+  platforms: Platform[];
+  /** Last successful sync per source ("linkedin", "google_ads", "meta", "ga4"). */
+  lastSync: Record<string, string | null>;
+
+  /** Day by day totals, plus spend per platform. */
+  daily: DailySeries;
+  /** GA4 sessions by campaign, source and medium. */
+  traffic: DashboardData["traffic"];
+
+  /** Enquiry quality by dimension, every source. */
+  breakdowns: Record<BreakdownDimension, BreakdownRow[]>;
+
+  /** Raw rows, for the Excel workbook. */
+  rawAds: {
+    date: string;
+    platform: Platform;
+    campaignId: string;
+    campaignName: string;
+    campaignStatus: string | null;
+    creativeId: string;
+    creativeName: string | null;
+    spend: number;
+    currency: string;
+    impressions: number;
+    clicks: number;
+    videoViews: number;
+    conversions: number;
+  }[];
+  rawTraffic: {
+    date: string;
+    utmCampaign: string;
+    utmSource: string;
+    utmMedium: string;
+    utmContent: string;
+    sessions: number;
+    engagedSessions: number;
+    totalUsers: number;
+    keyEvents: number;
+  }[];
+}
+
+export async function loadReportData(db: Db, range: DateRange): Promise<ReportData> {
+  const prev = previousRange(range);
+  const [data, before, daily, lastSyncRows, rawAds, rawTraffic, enquiryRows, prevEnquiryRows, index] = await Promise.all([
+    loadDashboard(db, range),
+    loadDashboard(db, prev),
+    loadDailySeries(db, range),
+    db
+      .select({ src: sql<string>`coalesce(${jobs.params}->>'platform', ${jobs.params}->>'source')`, at: sql<string | null>`max(${jobs.finishedAt})` })
+      .from(jobs)
+      .where(eq(jobs.status, "succeeded"))
+      .groupBy(sql`1`),
+    db
+      .select({
+        date: adInsightsDaily.date,
+        platform: adInsightsDaily.platform,
+        campaignId: adInsightsDaily.campaignId,
+        campaignName: adCampaigns.name,
+        campaignStatus: adCampaigns.status,
+        creativeId: adInsightsDaily.creativeId,
+        creativeName: adCreatives.name,
+        spend: adInsightsDaily.spend,
+        currency: adInsightsDaily.currency,
+        impressions: adInsightsDaily.impressions,
+        clicks: adInsightsDaily.clicks,
+        videoViews: adInsightsDaily.videoViews,
+        conversions: adInsightsDaily.conversions,
+      })
+      .from(adInsightsDaily)
+      .leftJoin(adCampaigns, and(eq(adCampaigns.platform, adInsightsDaily.platform), eq(adCampaigns.id, adInsightsDaily.campaignId)))
+      .leftJoin(adCreatives, and(eq(adCreatives.platform, adInsightsDaily.platform), eq(adCreatives.id, adInsightsDaily.creativeId)))
+      .where(and(gte(adInsightsDaily.date, range.from), lte(adInsightsDaily.date, range.to)))
+      .orderBy(asc(adInsightsDaily.date), asc(adInsightsDaily.platform), asc(adInsightsDaily.campaignId)),
+    db
+      .select()
+      .from(siteTrafficDaily)
+      .where(and(gte(siteTrafficDaily.date, range.from), lte(siteTrafficDaily.date, range.to)))
+      .orderBy(asc(siteTrafficDaily.date)),
+    enquiryFacts(db, range),
+    enquiryFacts(db, prev),
+    loadCampaignIndex(db),
+  ]);
+
+  const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
+  const platforms = PLATFORMS.filter((p) => env.platformEnabled(p) || data.report.platforms[p]);
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+  const totalsAll = (d: DashboardData, rows: EnquiryFact[]): ReportTotalsAllSources => {
+    const real = rows.filter((r) => !r.isSpam);
+    return {
+      sessions: sum(d.traffic.map((t) => t.sessions)),
+      engagedSessions: sum(d.traffic.map((t) => t.engagedSessions)),
+      keyEvents: sum(d.traffic.map((t) => t.keyEvents)),
+      enquiries: real.length,
+      uniqueContacts: new Set(real.map((r) => r.contactId)).size,
+      qualifiedContacts: new Set(real.filter((r) => r.status === "qualified").map((r) => r.contactId)).size,
+      repeatContacts: new Set(real.filter((r) => r.repeatContact).map((r) => r.contactId)).size,
+    };
+  };
+
+  const real = enquiryRows.filter((r) => !r.isSpam);
+  const breakdown = (keyOf: (r: EnquiryFact) => string): BreakdownRow[] => {
+    const groups = new Map<string, EnquiryFact[]>();
+    for (const r of real) {
+      const k = keyOf(r);
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+    return [...groups]
+      .map(([key, rows]) => ({
+        key,
+        enquiries: rows.length,
+        uniqueContacts: new Set(rows.map((r) => r.contactId)).size,
+        qualifiedContacts: new Set(rows.filter((r) => r.status === "qualified").map((r) => r.contactId)).size,
+      }))
+      .sort((a, b) => b.enquiries - a.enquiries || a.key.localeCompare(b.key));
+  };
+
+  const lastSync: Record<string, string | null> = {};
+  for (const r of lastSyncRows) if (r.src) lastSync[r.src] = r.at;
+
+  return {
+    range,
+    previousRange: prev,
+    generatedAt: new Date().toISOString(),
+    currency,
+    currencies: data.currencies,
+    hasSampleData: data.hasSampleData,
+    benchmark: data.report.benchmark,
+    report: data.report,
+    previousReport: before.report,
+    all: totalsAll(data, enquiryRows),
+    previousAll: totalsAll(before, prevEnquiryRows),
+    platforms,
+    lastSync,
+    daily,
+    traffic: data.traffic,
+    breakdowns: {
+      status: breakdown((r) => r.status),
+      workflow: breakdown((r) => r.workflow),
+      companySize: breakdown((r) => r.companySize),
+      city: breakdown((r) => r.city),
+      decisionRole: breakdown((r) => r.decisionRole),
+      workflowFit: breakdown((r) => r.workflowFit),
+      source: breakdown((r) => (r.utmSource?.trim() || "(direct)").toLowerCase()),
+      campaign: breakdown((r) => resolveCampaign(index, r.utmCampaign)?.name ?? (r.utmCampaign ? `(unmatched) ${r.utmCampaign}` : "(no campaign tag)")),
+    },
+    rawAds: rawAds.map((r) => ({
+      ...r,
+      campaignName: r.campaignName ?? r.campaignId,
+      spend: Number(r.spend),
+      conversions: Number(r.conversions),
+    })),
+    rawTraffic: rawTraffic.map((r) => ({
+      date: r.date,
+      utmCampaign: r.utmCampaign,
+      utmSource: r.utmSource,
+      utmMedium: r.utmMedium,
+      utmContent: r.utmContent,
+      sessions: r.sessions,
+      engagedSessions: r.engagedSessions,
+      totalUsers: r.totalUsers,
+      keyEvents: Number(r.keyEvents),
+    })),
+  };
+}
+
+type EnquiryFact = Awaited<ReturnType<typeof enquiryFacts>>[number];
+
+/** Enquiry attributes for counting. Deliberately no name, email, phone, company or free text. Test records are excluded. */
+function enquiryFacts(db: Db, range: DateRange) {
+  return db
+    .select({
+      contactId: enquiries.contactId,
+      status: enquiries.status,
+      workflow: enquiries.workflow,
+      companySize: enquiries.companySize,
+      city: enquiries.city,
+      decisionRole: enquiries.decisionRole,
+      workflowFit: enquiries.workflowFit,
+      utmSource: enquiries.utmSource,
+      utmCampaign: enquiries.utmCampaign,
+      repeatContact: enquiries.repeatContact,
+      isSpam: enquiries.isSpam,
+    })
+    .from(enquiries)
+    .where(and(eq(enquiries.isTest, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`));
+}

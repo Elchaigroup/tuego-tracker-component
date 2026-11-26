@@ -118,6 +118,16 @@ Without `--yes` it only reports how many it would delete.
 8. **Marketing site.** Give it `NEXT_PUBLIC_TRACKER_URL=<APP_URL>` and `NEXT_PUBLIC_TRACKER_SITE_KEY=<key from step 3>`.
 9. Sign in with an `ADMIN_EMAILS` account, add reviewers in Settings, connect LinkedIn and Google Ads, press **Sync now**.
 
+## Exports
+
+**Export** (on Overview and Paid ads, for the period on screen) offers, in English or Italian:
+
+- **PDF report**: an in-depth A4 report: summary with computed key findings, benchmark status, funnel, platforms, campaigns, creatives, daily trend, GA4 traffic, enquiry quality by every dimension, and definitions. `GET /api/export/pdf?from=YYYY-MM-DD&to=YYYY-MM-DD&lang=en|it`. The server prints `/report` with headless Chromium (installed in the Docker image; `CHROMIUM_PATH` overrides the binary) through a signed link valid for two minutes; at most two PDFs render at once.
+- **Excel workbook**: every number in 10 sheets (summary, platforms, campaigns, creatives, daily, raw ad rows, raw GA4 rows, enquiry quality, definitions) with real number cells, frozen headers and filters. `GET /api/export/xlsx?…` with the same parameters.
+- **Open report in browser**: `/report?…`, with a print button.
+
+Both contain aggregates only: no names, emails, phone numbers or free text from enquiries, so they can be shared.
+
 ## Matching and metrics
 
 - **Contacts.** One contact per normalised work email (trimmed, lower-cased, `+tag` removed; dots ignored for Gmail). Repeat submissions link to the existing contact.

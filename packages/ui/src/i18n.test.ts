@@ -36,7 +36,7 @@ describe("translate", () => {
 
 describe("Italian dictionaries", () => {
   it("never translate the same English text two different ways", async () => {
-    const parts = await Promise.all([import("./locales/it/shell"), import("./locales/it/ui"), import("./locales/it/app"), import("./locales/it/admin")]);
+    const parts = await Promise.all([import("./locales/it/shell"), import("./locales/it/ui"), import("./locales/it/app"), import("./locales/it/admin"), import("./locales/it/report"), import("./locales/it/export")]);
     const seen = new Map<string, string>();
     for (const part of parts)
       for (const dict of Object.values(part) as Record<string, string>[])
