@@ -19,6 +19,8 @@ export interface Brand {
   about: string;
   /** Where its enquiries come from, for the analyst's notes on how numbers are produced. */
   website: string;
+  /** Logo image under public/ for the header and report cover; null uses the built-in TUEGO mark. */
+  logo: string | null;
 }
 
 export const BRANDS = [
@@ -30,6 +32,7 @@ export const BRANDS = [
     envPrefix: "",
     about: "TUEGO, a B2B AI product sold in the UAE (HR and finance workflows), advertised on LinkedIn, Google Ads (YouTube) and Meta",
     website: "the tuego.ai form",
+    logo: null,
   },
   {
     id: "cav",
@@ -39,6 +42,7 @@ export const BRANDS = [
     envPrefix: "CAV_",
     about: "Center AI Vision (CAV), AI infrastructure and GPU compute in the Middle East sold B2B (enterprises, government and AI teams), advertised on Google Ads, LinkedIn and Meta",
     website: "the Center AI Vision website form",
+    logo: "/brands/cav.png",
   },
 ] as const satisfies readonly Brand[];
 

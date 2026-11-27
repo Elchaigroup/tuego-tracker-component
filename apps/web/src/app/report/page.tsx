@@ -195,7 +195,7 @@ function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
   return (
     <section className="rp-cover" aria-labelledby="rp-title">
       <div className="rp-brand">
-        {brand.id === "tuego" && <BrandLogo size={36} />}
+        {brand.logo ? <img src={brand.logo} alt="" width={34} height={36} /> : <BrandLogo size={36} />}
         <span className="rp-brand-name">{brand.id === "tuego" ? "TUEGO" : brand.name}</span>
         <span className="rp-brand-sub">Tracker</span>
       </div>
