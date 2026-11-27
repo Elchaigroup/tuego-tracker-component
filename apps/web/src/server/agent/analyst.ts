@@ -57,7 +57,7 @@ const strList = { type: "array", items: str };
 const sev = { type: "string", enum: ["high", "medium", "low"] };
 const obj = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: "object", properties, required, additionalProperties: false });
 
-const REPORT_INPUT = obj({
+export const REPORT_INPUT = obj({
   headline: { type: "string", description: "One sentence: the most important thing about this period." },
   health: { type: "string", enum: ["good", "watch", "poor", "insufficient_data"] },
   summary: { type: "string", description: "Three to five sentences for a busy manager, with the key numbers." },
@@ -79,7 +79,7 @@ const REPORT_INPUT = obj({
   dataIssues: { type: "array", description: "Tracking or data gaps that make the numbers less trustworthy, with the fix.", items: obj({ issue: str, fix: str }) },
 });
 
-const REVIEW_INPUT = obj({
+export const REVIEW_INPUT = obj({
   summary: { type: "string", description: "Two or three sentences: how far the report can be trusted." },
   confidence: sev,
   items: {

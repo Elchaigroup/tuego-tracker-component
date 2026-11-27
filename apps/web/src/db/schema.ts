@@ -294,6 +294,8 @@ export const agentRuns = pgTable(
     report: jsonb("report"),
     /** CriticReview. */
     review: jsonb("review"),
+    /** The report and review in the other languages, keyed by locale: { it: { report, review } }. `lang` is the original. */
+    translations: jsonb("translations").$type<Record<string, { report: unknown; review: unknown }>>(),
     /** Tool calls the agents made, for the audit trail. */
     steps: jsonb("steps"),
     inputTokens: integer("input_tokens").notNull().default(0),
@@ -313,6 +315,8 @@ export const agentQuestions = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     question: text("question").notNull(),
     answer: text("answer"),
+    /** The question and answer in the other languages, keyed by locale: { it: { question, answer } }. `lang` is the original. */
+    translations: jsonb("translations").$type<Record<string, { question: string; answer: string }>>(),
     status: text("status").notNull().default("running").$type<"running" | "succeeded" | "failed">(),
     lang: text("lang").notNull().default("en"),
     rangeFrom: date("range_from", { mode: "string" }),

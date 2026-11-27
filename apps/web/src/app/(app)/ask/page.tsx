@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { formatDateTime } from "@tuego/ui";
+import { after } from "next/server";
+import type { Locale } from "@tuego/ui";
 import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { lastDays } from "@/server/reporting";
 import { agentConfigured, type AgentStep } from "@/server/agent/engine";
 import { listQuestions } from "@/server/agent/ask";
+import { isTranslating, questionIn, translateQuestion } from "@/server/agent/translate";
 import { AutoRefresh } from "@/components/agent/AutoRefresh";
 import { RichText } from "@/components/agent/RichText";
 import { SubmitButton } from "@/components/agent/SubmitButton";
@@ -16,6 +18,12 @@ export async function generateMetadata() {
   const { t } = await getT();
   return { title: t("Ask") };
 }
+
+const LANGUAGE_NAME: Record<string, string> = { en: "English", it: "Italian" };
+const timeFmt = (locale: Locale) => (v: string) =>
+  `${new Date(v).toLocaleString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" })} UTC`;
+const dayFmt = (locale: Locale) => (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 const isDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
@@ -53,10 +61,15 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const { db } = await brandDb();
   const questions = await listQuestions(db, 30);
   const running = questions.some((q) => q.status === "running");
+  // Answers in the reader's language; any not yet translated are translated in the background meanwhile.
+  const missing = questions.filter((q) => q.status === "succeeded" && !questionIn(q, locale));
+  for (const q of missing.slice(0, 10)) if (!isTranslating("question", q.id, locale)) after(() => translateQuestion(db, q.id, locale));
+  const time = timeFmt(locale);
+  const day = dayFmt(locale);
 
   return (
     <div className="stack">
-      <AutoRefresh active={running} seconds={3} />
+      <AutoRefresh active={running || missing.length > 0} seconds={3} />
       <div>
         <h1>{t("Ask about the numbers")}</h1>
         <p className="tt-sub">
@@ -73,7 +86,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
           <input type="hidden" name="to" value={range.to} />
           <input type="hidden" name="lang" value={locale} />
           <label htmlFor="question" className="tt-sub">
-            {t("Your question (period on screen: {from} – {to})", { from: range.from, to: range.to })}
+            {t("Your question (period on screen: {from} – {to})", { from: day(range.from), to: day(range.to) })}
           </label>
           <textarea id="question" name="question" rows={3} maxLength={2000} required defaultValue={sp.q ?? ""} placeholder={t("e.g. Why is the cost per click AED 55 when Google shows less?")} />
           <div className="agent-ask-foot">
@@ -92,53 +105,67 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
       {questions.length === 0 ? (
         <p className="tt-empty">{t("No questions yet.")}</p>
       ) : (
-        <div className="stack" id="latest">
-          {questions.map((q) => {
-            const steps = (Array.isArray(q.steps) ? q.steps : []) as AgentStep[];
-            return (
-              <article key={q.id} className="tt-card agent-qa">
-                <div className="agent-q">
-                  <strong>{q.question}</strong>
-                  <span className="tt-sub">
-                    {formatDateTime(q.createdAt)}
-                    {q.rangeFrom && ` · ${q.rangeFrom} – ${q.rangeTo}`}
-                  </span>
-                </div>
-                {q.status === "running" ? (
-                  <p className="agent-working">
-                    <span className="agent-spinner" aria-hidden /> {t("Looking up the figures…")}
-                  </p>
-                ) : q.status === "failed" ? (
-                  <p className="banner banner-error">{agentErrorText(t, q.error)}</p>
-                ) : (
-                  <RichText text={q.answer ?? ""} />
-                )}
-                {steps.length > 0 && q.status !== "running" && (
-                  <details className="tt-sub">
-                    <summary>{t("How this was worked out ({n} data lookups)", { n: steps.length })}</summary>
-                    <ul>
-                      {steps.map((s, i) => {
-                        const input = (s.input ?? {}) as Record<string, string>;
-                        const extra = Object.entries(input)
-                          .filter(([k]) => k !== "from" && k !== "to")
-                          .map(([k, v]) => `${k}: ${v}`)
-                          .join(", ");
-                        return (
-                          <li key={i}>
-                            {t(TOOL_LABELS[s.tool] ?? s.tool)}
-                            {input.from && ` · ${input.from} – ${input.to}`}
-                            {extra && ` · ${extra}`}
-                            {!s.ok && ` · ${t("failed")}`}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </details>
-                )}
-              </article>
-            );
-          })}
-        </div>
+        <section className="tt-card ask-thread" id="latest" aria-label={t("Questions and answers")}>
+          <h2 className="ins-h">{t("Questions and answers")}</h2>
+          <ol className="ask-list">
+            {questions.map((q) => {
+              const steps = (Array.isArray(q.steps) ? q.steps : []) as AgentStep[];
+              const shown = questionIn(q, locale);
+              return (
+                <li key={q.id} className="ask-item">
+                  <div className="ask-q">
+                    <h3>{shown?.question ?? q.question}</h3>
+                    <span className="tt-sub ask-meta">
+                      {time(q.createdAt)}
+                      {q.rangeFrom && q.rangeTo && ` · ${t("period {from} – {to}", { from: day(q.rangeFrom), to: day(q.rangeTo) })}`}
+                      {shown?.translated && ` · ${t("translated from {language}", { language: t(LANGUAGE_NAME[q.lang] ?? q.lang) })}`}
+                    </span>
+                  </div>
+                  {q.status === "running" ? (
+                    <p className="agent-working">
+                      <span className="agent-spinner" aria-hidden /> {t("Looking up the figures…")}
+                    </p>
+                  ) : q.status === "failed" ? (
+                    <p className="banner banner-error">{agentErrorText(t, q.error)}</p>
+                  ) : (
+                    <>
+                      {!shown && (
+                        <p className="tt-sub ask-translating">
+                          <span className="agent-spinner" aria-hidden /> {t("Translating into your language…")}
+                        </p>
+                      )}
+                      <div className="ask-a">
+                        <RichText text={shown?.answer ?? q.answer ?? ""} />
+                      </div>
+                    </>
+                  )}
+                  {steps.length > 0 && q.status !== "running" && (
+                    <details className="tt-sub ask-how">
+                      <summary>{t("How this was worked out ({n} data lookups)", { n: steps.length })}</summary>
+                      <ul>
+                        {steps.map((st, i) => {
+                          const input = (st.input ?? {}) as Record<string, string>;
+                          const extra = Object.entries(input)
+                            .filter(([k]) => k !== "from" && k !== "to")
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(", ");
+                          return (
+                            <li key={i}>
+                              {t(TOOL_LABELS[st.tool] ?? st.tool)}
+                              {input.from && ` · ${input.from} – ${input.to}`}
+                              {extra && ` · ${extra}`}
+                              {!st.ok && ` · ${t("failed")}`}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       )}
     </div>
   );

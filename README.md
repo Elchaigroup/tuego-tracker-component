@@ -136,6 +136,7 @@ Needs `ANTHROPIC_API_KEY` (Claude API, billed per use in the Anthropic Console; 
 - **Ask** (`/ask`): anyone with a doubt about a number asks in plain words; the agent looks the figures up, shows the calculation and explains differences with the ad platforms (time zones, sync timing, paid vs all sources, test/spam exclusions, attribution). Kept in `agent_questions`.
 - The agents read the same aggregates as the exports (`server/agent/tools.ts`): no names, emails, phone numbers or free text from enquiries. They cannot change anything, in the tracker or in the ad platforms.
 - Spending guards: `AGENT_RUNS_PER_DAY` (default 6) and `AGENT_QUESTIONS_PER_DAY` (default 100). `AGENT_MODEL` (default `claude-opus-5-5`), `AGENT_ANALYSIS_DAYS` (default 30). Each page shows the upper-bound API cost of a run.
+- Language: each analysis and answer is written in the language of whoever started it and translated into the other (`AGENT_TRANSLATE_MODEL`, default `claude-sonnet-5-5`, about $0.10 a report), so the EN / IT switch covers everything. Ids, ratings, numbers and names are copied from the original (`server/agent/translate.ts`).
 - Provider code is confined to `server/agent/engine.ts`, so another model provider can be added behind `runAgent`.
 
 ## Brands (TUEGO, Center AI Vision)

@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { BRANDS, isBrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { executeAnalysis, startAnalysis } from "@/server/agent/analyst";
+import { translateRunEverywhere } from "@/server/agent/translate";
 
 // The morning analysis: deploy/cron-agent.sh calls this once a day, after the sync, with "Authorization: Bearer $CRON_SECRET".
 export const dynamic = "force-dynamic";
@@ -26,7 +27,10 @@ export async function GET(req: Request) {
     if (res.ok) started.push({ brand, id: res.id });
   }
   after(async () => {
-    for (const s of started) await executeAnalysis(getDb(s.brand), s.id, s.brand);
+    for (const s of started) {
+      await executeAnalysis(getDb(s.brand), s.id, s.brand);
+      await translateRunEverywhere(getDb(s.brand), s.id, lang);
+    }
   });
   return Response.json({ results });
 }
