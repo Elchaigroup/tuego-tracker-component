@@ -47,7 +47,7 @@ export const EXPORT: Dictionary = {
   "How it is computed": "Come viene calcolata",
 
   // About sheet
-  "TUEGO Tracker data export": "Esportazione dati TUEGO Tracker",
+  "{brand} Tracker data export": "Esportazione dati {brand} Tracker",
   "Comparison period": "Periodo di confronto",
   "Generated at (UTC)": "Generato il (UTC)",
   Currencies: "Valute",

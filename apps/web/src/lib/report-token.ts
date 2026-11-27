@@ -16,14 +16,17 @@ function secret(): string {
 
 const sign = (payload: string) => createHmac("sha256", secret()).update(`report:${payload}`).digest("base64url");
 
-export function reportToken(range: DateRange, lang: Locale, now = Date.now()): { exp: string; token: string } {
+// The brand is part of the signature, so a link for one brand's report cannot open another's.
+const payload = (range: DateRange, lang: Locale, exp: string, brand: string) => `${range.from}|${range.to}|${lang}|${exp}${brand === "tuego" ? "" : `|${brand}`}`;
+
+export function reportToken(range: DateRange, lang: Locale, now = Date.now(), brand = "tuego"): { exp: string; token: string } {
   const exp = String(now + TTL_MS);
-  return { exp, token: sign(`${range.from}|${range.to}|${lang}|${exp}`) };
+  return { exp, token: sign(payload(range, lang, exp, brand)) };
 }
 
-export function validReportToken(range: DateRange, lang: Locale, exp: string | undefined, token: string | undefined, now = Date.now()): boolean {
+export function validReportToken(range: DateRange, lang: Locale, exp: string | undefined, token: string | undefined, now = Date.now(), brand = "tuego"): boolean {
   if (!exp || !token || !/^\d+$/.test(exp) || Number(exp) < now) return false;
-  const expected = Buffer.from(sign(`${range.from}|${range.to}|${lang}|${exp}`));
+  const expected = Buffer.from(sign(payload(range, lang, exp, brand)));
   const given = Buffer.from(token);
   return expected.length === given.length && timingSafeEqual(expected, given);
 }

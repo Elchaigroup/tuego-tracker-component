@@ -47,6 +47,17 @@ h1 { font-size: 2rem; line-height: 1.25; font-weight: 600; margin: 0; letter-spa
 .export-panel .tt-button { width: 100%; text-align: center; }
 .export-note { margin: 2px 0 0; font-size: 0.75rem; color: var(--tt-muted); }
 
+/* Brand switcher: the brand name in the header opens a menu of brands. */
+.brand-switch { position: relative; }
+.brand-switch > summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.brand-switch > summary::-webkit-details-marker { display: none; }
+.brand-switch > summary::after { content: " ▾"; font-size: 0.7em; color: var(--tt-muted); }
+.brand-panel { left: 0; right: auto; width: 240px; gap: 6px; font-size: 0.95rem; font-weight: 500; }
+.brand-option { font: inherit; text-align: left; padding: 9px 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--tt-text); cursor: pointer; }
+.brand-option:hover { background: var(--tt-surface-2); }
+.brand-option-active { border-color: var(--tt-border); background: var(--tt-surface-2); font-weight: 600; }
+.brand-mono { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--tt-ink, var(--tt-text)); color: var(--tt-surface); font-size: 0.95rem; font-weight: 700; }
+
 @media (max-width: 820px) {
   .canvas { padding: 14px 16px; }
   .search { width: 150px; }

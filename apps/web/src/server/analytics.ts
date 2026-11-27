@@ -3,12 +3,16 @@ import { createGa4Connector, parseServiceAccountKey, type AnalyticsConnector } f
 import { type DateRange, type JobRecord, type JobTrigger } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { jobs, siteTrafficDaily } from "@/db/schema";
+import { brandEnv, DEFAULT_BRAND, type BrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
 
-export type AnalyticsFactory = () => AnalyticsConnector | null;
+export type AnalyticsFactory = (brand: BrandId) => AnalyticsConnector | null;
 
-export const ga4FromEnv: AnalyticsFactory = () => {
-  const property = env.ga4PropertyId();
+/** The brand's GA4 property: GA4_PROPERTY_ID for TUEGO, CAV_GA4_PROPERTY_ID for Center AI Vision. One service account serves all. */
+export const ga4PropertyFor = (brand: BrandId) => brandEnv(brand, "GA4_PROPERTY_ID");
+
+export const ga4FromEnv: AnalyticsFactory = (brand) => {
+  const property = ga4PropertyFor(brand);
   const raw = env.ga4ServiceAccountKey();
   if (!property || !raw) return null;
   return createGa4Connector({ propertyId: property, serviceAccount: parseServiceAccountKey(raw) });
@@ -24,7 +28,7 @@ export interface Ga4Status {
   lastJob: JobRecord | null;
 }
 
-export async function ga4Status(db: Db): Promise<Ga4Status> {
+export async function ga4Status(db: Db, brand: BrandId = DEFAULT_BRAND): Promise<Ga4Status> {
   let email: string | null = null;
   let keyError: string | null = null;
   const raw = env.ga4ServiceAccountKey();
@@ -39,17 +43,24 @@ export async function ga4Status(db: Db): Promise<Ga4Status> {
   const lastJob = (last as JobRecord | undefined) ?? null;
   const state: Ga4State = !env.ga4Enabled()
     ? "disabled"
-    : !env.ga4PropertyId() || !email
+    : !ga4PropertyFor(brand) || !email
       ? "not_configured"
       : lastJob?.status === "failed"
         ? "error"
         : "connected";
-  return { state, propertyId: env.ga4PropertyId(), serviceAccountEmail: email, keyError, lastJob };
+  return { state, propertyId: ga4PropertyFor(brand), serviceAccountEmail: email, keyError, lastJob };
 }
 
 /** Pulls GA4 traffic for the range, replacing that window, and records an analytics_sync job. */
-export async function syncAnalytics(db: Db, range: DateRange, trigger: JobTrigger, actor?: string, factory: AnalyticsFactory = ga4FromEnv): Promise<JobRecord> {
-  const property = env.ga4PropertyId();
+export async function syncAnalytics(
+  db: Db,
+  range: DateRange,
+  trigger: JobTrigger,
+  actor?: string,
+  factory: AnalyticsFactory = ga4FromEnv,
+  brand: BrandId = DEFAULT_BRAND,
+): Promise<JobRecord> {
+  const property = ga4PropertyFor(brand);
   const [job] = await db
     .insert(jobs)
     .values({ kind: "analytics_sync", status: "running", trigger, params: { source: "ga4", propertyId: property, range }, startedAt: new Date().toISOString(), createdBy: actor ?? null })
@@ -61,11 +72,11 @@ export async function syncAnalytics(db: Db, range: DateRange, trigger: JobTrigge
   if (!env.ga4Enabled()) return finish("skipped", null, "GA4 is switched off");
   let connector: AnalyticsConnector | null;
   try {
-    connector = factory();
+    connector = factory(brand);
   } catch (err) {
     return finish("failed", null, `GA4_SERVICE_ACCOUNT_KEY is not valid: ${err instanceof Error ? err.message : String(err)}`);
   }
-  if (!connector) return finish("skipped", null, "GA4_PROPERTY_ID or GA4_SERVICE_ACCOUNT_KEY is not set");
+  if (!connector) return finish("skipped", null, `${brand === DEFAULT_BRAND ? "" : `${brand.toUpperCase()}_`}GA4_PROPERTY_ID or GA4_SERVICE_ACCOUNT_KEY is not set`);
   try {
     const rows = await connector.fetchDailyTraffic(range);
     const now = new Date().toISOString();

@@ -1,5 +1,6 @@
 import { trailingRange } from "@tuego/core";
 import { getDb } from "@/db/client";
+import { BRANDS } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { syncAnalytics } from "@/server/analytics";
 import { pruneRateLimits } from "@/server/rate-limit";
@@ -14,10 +15,15 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
-  const db = getDb();
   const range = trailingRange(env.syncLookbackDays());
-  const jobs = await new DbSyncService(db).syncAll(range, "cron", "vercel-cron");
-  jobs.push(await syncAnalytics(db, range, "cron", "vercel-cron"));
-  await pruneRateLimits(db);
-  return Response.json({ jobs: jobs.map((j) => ({ id: j.id, status: j.status, error: j.error, result: j.result })) });
+  // Every brand, one after another: each has its own connections and its own data.
+  const out = [];
+  for (const brand of BRANDS) {
+    const db = getDb(brand.id);
+    const jobs = await new DbSyncService(db).syncAll(range, "cron", "vercel-cron");
+    jobs.push(await syncAnalytics(db, range, "cron", "vercel-cron", undefined, brand.id));
+    await pruneRateLimits(db);
+    out.push(...jobs.map((j) => ({ brand: brand.id, id: j.id, status: j.status, error: j.error, result: j.result })));
+  }
+  return Response.json({ jobs: out });
 }

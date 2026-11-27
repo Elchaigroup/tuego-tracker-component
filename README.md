@@ -138,6 +138,17 @@ Needs `ANTHROPIC_API_KEY` (Claude API, billed per use in the Anthropic Console; 
 - Spending guards: `AGENT_RUNS_PER_DAY` (default 6) and `AGENT_QUESTIONS_PER_DAY` (default 100). `AGENT_MODEL` (default `claude-opus-5-5`), `AGENT_ANALYSIS_DAYS` (default 30). Each page shows the upper-bound API cost of a run.
 - Provider code is confined to `server/agent/engine.ts`, so another model provider can be added behind `runAgent`.
 
+## Brands (TUEGO, Center AI Vision)
+
+The brand name in the header is a switcher. Every page, export, analysis and Ask question is for the brand selected there (a cookie), and brands never mix:
+
+- Each brand's data is in its own Postgres schema: TUEGO in `public`, Center AI Vision in `cav` (`src/lib/brands.ts`). `scripts/migrate.ts` creates the schema and applies the same migrations to it (history in `drizzle_cav`). Reviewers and sign-in are shared and live in `public`.
+- Ad accounts are connected per brand: select the brand, then Settings → Connect. A login that already sees the other brand's account can be reused without signing in again: `pnpm --filter @tuego/web exec tsx scripts/share-connection.ts --from tuego --to cav --platform google_ads --account 144-472-3405`.
+- Per-brand settings use the brand's prefix: `CAV_GA4_PROPERTY_ID`, `CAV_GOOGLE_ADS_AD_ACCOUNT_ID`, `CAV_META_AD_ACCOUNT_ID`, `CAV_LINKEDIN_AD_ACCOUNT_ID`. The GA4 service account must be a Viewer on each brand's property.
+- A brand's website posts enquiries with its own site key: `pnpm site:create --brand cav --slug <domain> --name "Center AI Vision site" --origin https://<domain>`. The ingest endpoint finds the brand from the key.
+- The cron sync and the morning analysis cover every brand (`/api/cron/agent?brand=cav` for one).
+- To add a brand: add it to `src/lib/brands.ts`, deploy (migrations create its schema), then connect its accounts.
+
 ## Matching and metrics
 
 - **Contacts.** One contact per normalised work email (trimmed, lower-cased, `+tag` removed; dots ignored for Gmail). Repeat submissions link to the existing contact.

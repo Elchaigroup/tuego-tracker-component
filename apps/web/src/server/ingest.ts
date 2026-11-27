@@ -66,13 +66,12 @@ function json(body: unknown, status: number, headers: Record<string, string> = {
  * Preflight. Browsers do not send X-Site-Key on OPTIONS, so allow any origin that some active site lists;
  * the POST then checks the origin against the site its key belongs to.
  */
-export async function handleIngestOptions(db: Db, req: Request): Promise<Response> {
+export async function handleIngestOptions(dbs: Db | Db[], req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   if (!origin) return new Response(null, { status: 204, headers: { Allow: "POST, OPTIONS" } });
-  const rows = await db
-    .select({ allowedOrigins: sites.allowedOrigins })
-    .from(sites)
-    .where(eq(sites.active, true));
+  const rows = (
+    await Promise.all((Array.isArray(dbs) ? dbs : [dbs]).map((db) => db.select({ allowedOrigins: sites.allowedOrigins }).from(sites).where(eq(sites.active, true))))
+  ).flat();
   if (!rows.some((s) => originAllowed(s, origin))) {
     return new Response(null, { status: 403, headers: { Vary: "Origin" } });
   }
@@ -97,12 +96,22 @@ export function clientIp(req: Request): string | null {
   return req.headers.get("x-real-ip");
 }
 
-export async function handleIngestPost(db: Db, req: Request): Promise<Response> {
+/** `dbs`: one database per brand. The site key says which brand's site (and so which database) the enquiry is for. */
+export async function handleIngestPost(dbs: Db | Db[], req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   const siteKey = req.headers.get("x-site-key")?.trim();
   if (!siteKey) return json({ error: "missing_site_key" }, 401, { Vary: "Origin" });
 
-  const [site] = await db.select().from(sites).where(eq(sites.siteKey, siteKey)).limit(1);
+  let db: Db | undefined;
+  let site: Site | undefined;
+  for (const d of Array.isArray(dbs) ? dbs : [dbs]) {
+    [site] = await d.select().from(sites).where(eq(sites.siteKey, siteKey)).limit(1);
+    if (site) {
+      db = d;
+      break;
+    }
+  }
+  if (!db) return json({ error: "unknown_site_key" }, 401, { Vary: "Origin" });
   if (!site || !site.active) return json({ error: "unknown_site_key" }, 401, { Vary: "Origin" });
   // Requests without an Origin header come from servers or tools (curl), not browsers; CORS does not apply.
   const originMatch = origin ? matchOrigin(site.allowedOrigins, origin) : null;

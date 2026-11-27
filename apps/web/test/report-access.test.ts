@@ -22,6 +22,11 @@ describe("signed report links for the PDF renderer", () => {
     expect(validReportToken(range, "it", String(Number(exp) + 60_000), token, now)).toBe(false);
     expect(validReportToken(range, "it", undefined, undefined, now)).toBe(false);
     expect(validReportToken(range, "it", exp, `${token}x`, now)).toBe(false);
+    // A link signed for one brand does not open another brand's report.
+    const cav = reportToken(range, "it", now, "cav");
+    expect(validReportToken(range, "it", cav.exp, cav.token, now, "cav")).toBe(true);
+    expect(validReportToken(range, "it", cav.exp, cav.token, now)).toBe(false);
+    expect(validReportToken(range, "it", exp, token, now, "cav")).toBe(false);
   });
 
   it("reads the period and language from the query, with safe defaults", () => {

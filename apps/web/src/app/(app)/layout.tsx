@@ -1,6 +1,9 @@
 import { Icon } from "@tuego/ui";
 import { signOut } from "@/auth";
 import { AppSidebar } from "@/components/AppSidebar";
+import { BrandSwitch } from "@/components/BrandSwitch";
+import { getBrandId } from "@/lib/brand";
+import { BRANDS, brandById } from "@/lib/brands";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
@@ -11,11 +14,15 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const { locale, t } = await getT();
+  const brandId = await getBrandId();
+  const brand = brandById(brandId);
   const initials = (user.name ?? user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
   return (
     <div className="canvas">
       <div className="frame">
         <AppSidebar
+          brand={<BrandSwitch current={brandId} brands={BRANDS.map((b) => ({ id: b.id, name: b.name }))} label={t("Switch brand")} />}
+          logo={brandId === "tuego" ? undefined : <span className="brand-mono" aria-hidden>{brand.name.charAt(0)}</span>}
           labels={{ overview: t("Overview"), enquiries: t("Enquiries"), paidAds: t("Paid ads"), insights: t("Insights"), ask: t("Ask"), dataSources: t("Data sources"), settings: t("Settings") }}
           actions={
             <>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatDateTime, LOCALES, type Translate } from "@tuego/ui";
-import { getDb } from "@/db/client";
+import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { agentConfigured } from "@/server/agent/engine";
@@ -30,7 +30,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   await requireUser();
   const { locale, t } = await getT();
-  const db = getDb();
+  const { db } = await brandDb();
   const runs = await listAnalyses(db, 12);
   const picked = sp.run ? await getAnalysis(db, sp.run) : null;
   const run = picked ?? runs.find((r) => r.status === "succeeded") ?? runs[0] ?? null;
@@ -48,23 +48,33 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             {t("An Analyst agent studies every campaign figure and recommends changes; a Critic agent checks each recommendation against the data before you see it. It reads aggregates only (no names, emails or phone numbers) and never changes your ads. Runs every morning at 05:00 UTC.")}
           </p>
         </div>
-        <form action={runAnalysisAction} className="range">
-          <select name="days" defaultValue="30" aria-label={t("Period")}>
-            {[7, 14, 30, 90].map((d) => (
-              <option key={d} value={d}>
-                {t("Last {n} days", { n: d })}
-              </option>
-            ))}
-          </select>
-          <select name="lang" defaultValue={locale} aria-label={t("Language")}>
-            {LOCALES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-          <SubmitButton label={t("Run analysis now")} pending={t("Starting…")} />
-        </form>
+        <details className="export-menu">
+          <summary className="tt-button">{t("Run analysis")}</summary>
+          <form action={runAnalysisAction} className="export-panel">
+            <label>
+              {t("Analysis period")}
+              <select name="days" defaultValue="30">
+                {[7, 14, 30, 90].map((d) => (
+                  <option key={d} value={d}>
+                    {t("Last {n} days", { n: d })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("Report language")}
+              <select name="lang" defaultValue={locale}>
+                {LOCALES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <SubmitButton label={t("Run analysis now")} pending={t("Starting…")} />
+            <p className="export-note">{t("Takes two to five minutes. Aggregates only; it never changes your ads.")}</p>
+          </form>
+        </details>
       </div>
 
       {!agentConfigured() && <p className="banner banner-error">{t("The Claude API key is not set on the server.")}</p>}

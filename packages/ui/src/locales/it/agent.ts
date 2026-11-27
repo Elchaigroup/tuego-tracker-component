@@ -6,6 +6,9 @@ export const AGENT: Record<string, string> = {
   "An Analyst agent studies every campaign figure and recommends changes; a Critic agent checks each recommendation against the data before you see it. It reads aggregates only (no names, emails or phone numbers) and never changes your ads. Runs every morning at 05:00 UTC.":
     "Un agente Analista esamina ogni dato delle campagne e consiglia modifiche; un agente Critico verifica ogni raccomandazione sui dati prima che tu la veda. Legge solo dati aggregati (niente nomi, email o numeri di telefono) e non modifica mai i tuoi annunci. Si avvia ogni mattina alle 05:00 UTC.",
   "Last {n} days": "Ultimi {n} giorni",
+  "Run analysis": "Avvia analisi",
+  "Analysis period": "Periodo da analizzare",
+  "Takes two to five minutes. Aggregates only; it never changes your ads.": "Richiede da due a cinque minuti. Solo dati aggregati; non modifica mai i tuoi annunci.",
   "Run analysis now": "Avvia analisi ora",
   "Starting…": "Avvio…",
   "The Claude API key is not set on the server.": "La chiave API di Claude non è impostata sul server.",

@@ -5,10 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TopNav, type NavItem } from "@tuego/ui";
 
-/** The framed window's header: brand, pill navigation and the actions passed in (search, sign out, avatar). */
+/** The framed window's header: brand switcher, pill navigation and the actions passed in (search, sign out, avatar). */
 export type NavLabels = Record<"overview" | "enquiries" | "paidAds" | "insights" | "ask" | "dataSources" | "settings", string>;
 
-export function AppSidebar({ actions, labels }: { actions?: ReactNode; labels: NavLabels }) {
+export function AppSidebar({ actions, labels, brand, logo }: { actions?: ReactNode; labels: NavLabels; brand: ReactNode; logo?: ReactNode }) {
   const path = usePathname();
   const items: NavItem[] = [
     { href: "/", label: labels.overview, active: path === "/" },
@@ -21,7 +21,8 @@ export function AppSidebar({ actions, labels }: { actions?: ReactNode; labels: N
   ];
   return (
     <TopNav
-      brand={<span>TUEGO</span>}
+      brand={brand}
+      logo={logo}
       items={items}
       actions={actions}
       renderLink={(href, children, className) => (

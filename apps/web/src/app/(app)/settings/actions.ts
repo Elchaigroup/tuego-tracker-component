@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { PLATFORMS, trailingRange } from "@tuego/core";
 import { getDb } from "@/db/client";
+import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { requireAdmin } from "@/lib/session";
 import { chooseAccount, disconnect } from "@/server/connections";
@@ -44,7 +45,8 @@ export async function toggleReviewerAction(fd: FormData) {
 export async function syncNowAction(fd: FormData) {
   const admin = await requireAdmin();
   const p = platform.parse(fd.get("platform"));
-  const job = await new DbSyncService(getDb()).syncPlatform({ platform: p, range: trailingRange(env.syncLookbackDays()) }, "manual", admin.email);
+  const { db } = await brandDb();
+  const job = await new DbSyncService(db).syncPlatform({ platform: p, range: trailingRange(env.syncLookbackDays()) }, "manual", admin.email);
   done(`synced=${p}&job=${job.status}`);
 }
 
@@ -54,9 +56,9 @@ const SYNC_RETURN = new Set(["/", "/ads"]);
 export async function syncAllAction(fd?: FormData) {
   const admin = await requireAdmin();
   const range = trailingRange(env.syncLookbackDays());
-  const db = getDb();
+  const { db, brandId } = await brandDb();
   const jobs = await new DbSyncService(db).syncAll(range, "manual", admin.email);
-  jobs.push(await syncAnalytics(db, range, "manual", admin.email));
+  jobs.push(await syncAnalytics(db, range, "manual", admin.email, undefined, brandId));
   const ok = jobs.filter((j) => j.status === "succeeded").length;
   const back = String(fd?.get("back") ?? "/");
   const to = SYNC_RETURN.has(back) ? back : "/";
@@ -67,25 +69,26 @@ export async function syncAllAction(fd?: FormData) {
 
 export async function syncAnalyticsAction() {
   const admin = await requireAdmin();
-  const job = await syncAnalytics(getDb(), trailingRange(env.syncLookbackDays()), "manual", admin.email);
+  const { db, brandId } = await brandDb();
+  const job = await syncAnalytics(db, trailingRange(env.syncLookbackDays()), "manual", admin.email, undefined, brandId);
   done(`synced=ga4&job=${job.status}`);
 }
 
 export async function disconnectAction(fd: FormData) {
   const admin = await requireAdmin();
-  await disconnect(getDb(), platform.parse(fd.get("platform")), admin.email);
+  await disconnect((await brandDb()).db, platform.parse(fd.get("platform")), admin.email);
   done();
 }
 
 export async function chooseAccountAction(fd: FormData) {
   const admin = await requireAdmin();
-  await chooseAccount(getDb(), platform.parse(fd.get("platform")), String(fd.get("accountId") ?? ""), admin.email);
+  await chooseAccount((await brandDb()).db, platform.parse(fd.get("platform")), String(fd.get("accountId") ?? ""), admin.email);
   done();
 }
 
 export async function setCampaignUtmAction(fd: FormData) {
   await requireAdmin();
   const utm = String(fd.get("utmCampaign") ?? "").trim();
-  await setCampaignUtm(getDb(), platform.parse(fd.get("platform")), String(fd.get("id") ?? ""), utm || null);
+  await setCampaignUtm((await brandDb()).db, platform.parse(fd.get("platform")), String(fd.get("id") ?? ""), utm || null);
   done();
 }

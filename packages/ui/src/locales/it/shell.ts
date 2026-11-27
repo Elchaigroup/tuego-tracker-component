@@ -13,6 +13,9 @@ export const SHELL: Dictionary = {
   "Sign out": "Esci",
   Export: "Esporta",
   "Report language": "Lingua del report",
+  "Switch brand": "Cambia brand",
+  "Ad accounts, GA4, website and campaign tags for {brand}. Reviewers are shared by every brand.":
+    "Account pubblicitari, GA4, sito web e tag delle campagne per {brand}. I revisori sono condivisi tra tutti i brand.",
   "PDF report": "Report PDF",
   "Excel workbook (every number)": "Cartella Excel (tutti i numeri)",
   "Open report in browser": "Apri il report nel browser",

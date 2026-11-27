@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatDateTime } from "@tuego/ui";
-import { getDb } from "@/db/client";
+import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { lastDays } from "@/server/reporting";
@@ -50,7 +50,8 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   await requireUser();
   const { locale, t } = await getT();
   const range = isDate(sp.from) && isDate(sp.to) && sp.from! <= sp.to! ? { from: sp.from!, to: sp.to! } : lastDays(30);
-  const questions = await listQuestions(getDb(), 30);
+  const { db } = await brandDb();
+  const questions = await listQuestions(db, 30);
   const running = questions.some((q) => q.status === "running");
 
   return (

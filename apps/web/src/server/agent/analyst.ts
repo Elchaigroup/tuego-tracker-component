@@ -5,9 +5,10 @@ import { trailingRange, type DateRange } from "@tuego/core";
 import type { Locale } from "@tuego/ui";
 import type { Db } from "@/db/client";
 import { agentRuns } from "@/db/schema";
+import { brandById, DEFAULT_BRAND, type Brand, type BrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { AgentError, defineTool, runAgent, type AgentStep } from "./engine";
-import { DEFINITIONS, dataTools } from "./tools";
+import { dataTools, definitions } from "./tools";
 
 // The campaign analyst: an Analyst agent studies the period with the data tools and submits a report;
 // a Critic agent then checks every recommendation against the same data and keeps, revises or drops it.
@@ -92,7 +93,7 @@ const REVIEW_INPUT = obj({
 const languageLine = (lang: Locale) =>
   lang === "it" ? "Write every text field in Italian (keep campaign names, IDs, metric codes and numbers as they are)." : "Write every text field in English.";
 
-const ANALYST_SYSTEM = `You are the senior performance-marketing analyst for TUEGO, a B2B AI product sold in the UAE (HR and finance workflows), advertised on LinkedIn, Google Ads (YouTube) and Meta.
+const analystSystem = (brand: Brand) => `You are the senior performance-marketing analyst for ${brand.about}.
 The business goal is qualified B2B enquiries at or below the cost-per-qualified target, not cheap clicks.
 
 Work like a careful analyst:
@@ -101,18 +102,18 @@ Work like a careful analyst:
 - Judge by volume: say when there is too little data (few clicks, few enquiries, few days) for a conclusion, and recommend how to get a clean read instead of over-reading noise.
 - Separate tracking problems (enquiries with no campaign tag, unmatched tags, sync failures) from performance problems; fixing attribution often comes first.
 - Recommendations must be specific and doable in the ad platforms this week: which campaign, what to change (budget, bid strategy, audience, placement, creative, landing page, tags), and the expected effect.
-- Creative ideas should fit B2B buyers in the UAE (HR leaders, finance leaders) and the platform's format.
+- Creative ideas should fit the B2B buyers this brand sells to and the platform's format.
 When you are done, call submit_report once with your complete report. Do not write the report as plain text.
 
-${DEFINITIONS}`;
+${definitions(brand)}`;
 
-const CRITIC_SYSTEM = `You are a sceptical reviewer checking a marketing analyst's report on TUEGO's paid campaigns before anyone acts on it.
+const criticSystem = (brand: Brand) => `You are a sceptical reviewer checking a marketing analyst's report on ${brand.name}'s paid campaigns before anyone acts on it.
 For each recommendation decide keep, revise or drop:
 - Verify the figures it relies on with the tools. Drop anything resting on a wrong number or on too little data to support it; revise anything directionally right but too vague, too risky or mis-sized.
 - Prefer cheap, reversible steps when evidence is thin. Flag anything that could waste budget.
 Also list important things the report missed. When done, call submit_review once.
 
-${DEFINITIONS}`;
+${definitions(brand)}`;
 
 function submitTool<T>(name: string, description: string, inputSchema: Record<string, unknown>, schema: z.ZodType<T>, sink: { value?: T }) {
   return defineTool({
@@ -158,7 +159,8 @@ export async function startAnalysis(db: Db, opts: { range?: DateRange; lang: Loc
   return { ok: true, id: row!.id };
 }
 
-export async function executeAnalysis(db: Db, id: string): Promise<void> {
+export async function executeAnalysis(db: Db, id: string, brandId: BrandId = DEFAULT_BRAND): Promise<void> {
+  const brand = brandById(brandId);
   const [run] = await db.select().from(agentRuns).where(eq(agentRuns.id, id)).limit(1);
   if (!run) return;
   const lang = (run.lang === "it" ? "it" : "en") as Locale;
@@ -176,7 +178,7 @@ export async function executeAnalysis(db: Db, id: string): Promise<void> {
   try {
     const report: { value?: AnalystReport } = {};
     const analyst = await runAgent({
-      system: ANALYST_SYSTEM,
+      system: analystSystem(brand),
       prompt:
         `Today is ${today} (UTC). Analyse the period ${range.from} to ${range.to} and compare it with the period before. ` +
         `What is working, what is not, why, and what should we change to get more qualified enquiries at or below target? ${languageLine(lang)}`,
@@ -193,7 +195,7 @@ export async function executeAnalysis(db: Db, id: string): Promise<void> {
 
     const review: { value?: CriticReview } = {};
     const critic = await runAgent({
-      system: CRITIC_SYSTEM,
+      system: criticSystem(brand),
       prompt:
         `Today is ${today} (UTC). Here is the analyst's report on ${range.from} to ${range.to}. Check it against the data and review every recommendation. ${languageLine(lang)}\n\n` +
         JSON.stringify(report.value, null, 1),

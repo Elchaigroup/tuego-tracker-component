@@ -61,11 +61,24 @@ export function BrandLogo({ size = 32 }: { size?: number }) {
 }
 
 /** Framed-window header: brand on the left, pill navigation in the middle, actions on the right. */
-export function TopNav({ brand, items, actions, renderLink = defaultLink }: { brand: ReactNode; items: NavItem[]; actions?: ReactNode; renderLink?: LinkRenderer }) {
+export function TopNav({
+  brand,
+  logo,
+  items,
+  actions,
+  renderLink = defaultLink,
+}: {
+  brand: ReactNode;
+  /** Replaces the TUEGO mark, e.g. for another brand. */
+  logo?: ReactNode;
+  items: NavItem[];
+  actions?: ReactNode;
+  renderLink?: LinkRenderer;
+}) {
   return (
     <header className="tt-topbar">
       <div className="tt-brand">
-        <BrandLogo />
+        {logo ?? <BrandLogo />}
         {brand}
       </div>
       <nav className="tt-topnav" aria-label="Main">

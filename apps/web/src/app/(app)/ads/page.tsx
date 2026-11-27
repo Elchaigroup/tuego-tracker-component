@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS, type PerformanceMetrics } from "@tuego/core";
 import { BenchmarkTracker, CampaignPerformance, KpiStrip, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
-import { getDb } from "@/db/client";
+import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
@@ -41,7 +41,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const range = custom ? { from: sp.from!, to: sp.to! } : lastDays(days);
   const prev = previousRange(range);
 
-  const db = getDb();
+  const { db } = await brandDb();
   const [data, before, series, jobs] = await Promise.all([
     loadDashboard(db, range),
     loadDashboard(db, prev),

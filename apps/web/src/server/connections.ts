@@ -10,6 +10,7 @@ import {
 import type { Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { auditLog, platformConnections } from "@/db/schema";
+import { brandEnv, DEFAULT_BRAND, type BrandId } from "@/lib/brands";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { env } from "@/lib/env";
 
@@ -54,9 +55,10 @@ export async function saveConnection(
   tokens: TokenSet,
   accounts: AdAccount[],
   actor: string,
+  brand: BrandId = DEFAULT_BRAND,
 ): Promise<ConnectionRecord> {
-  // Accept IDs as written in the platform UI, e.g. Google's 982-721-2174.
-  const pinned = process.env[`${platform.toUpperCase()}_AD_ACCOUNT_ID`]?.replace(/[\s-]/g, "").replace(/^act_/, "");
+  // Accept IDs as written in the platform UI, e.g. Google's 982-721-2174. Each brand pins its own (CAV_GOOGLE_ADS_AD_ACCOUNT_ID).
+  const pinned = brandEnv(brand, `${platform.toUpperCase()}_AD_ACCOUNT_ID`).replace(/[\s-]/g, "").replace(/^act_/, "");
   const chosen = (pinned && accounts.find((a) => a.id === pinned)) || (accounts.length === 1 ? accounts[0] : undefined);
   const now = new Date().toISOString();
   const values = {

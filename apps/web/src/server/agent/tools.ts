@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { DateRange, PerformanceMetrics } from "@tuego/core";
 import type { Db } from "@/db/client";
+import type { Brand } from "@/lib/brands";
 import { listCampaignMappings } from "../reporting";
 import { derive, loadReportData, type BreakdownDimension, type ReportData } from "../report-data";
 import { recentJobs } from "../sync-service";
@@ -218,10 +219,10 @@ export function dataTools(db: Db): AgentTool[] {
   ];
 }
 
-/** How every number in the tracker is produced. Part of each agent's system prompt. */
-export const DEFINITIONS = `
-How the TUEGO Tracker's numbers are produced:
-- Sources: LinkedIn Ads, Google Ads and Meta Ads (spend, impressions, clicks, video views, platform conversions, per day, campaign and creative), GA4 (site sessions by utm_campaign/source/medium), and enquiries posted by the tuego.ai form.
+/** How every number in the tracker is produced, for one brand. Part of each agent's system prompt. */
+export const definitions = (brand: Pick<Brand, "name" | "website">) => `
+How the tracker's numbers for ${brand.name} are produced:
+- Sources: LinkedIn Ads, Google Ads and Meta Ads (spend, impressions, clicks, video views, platform conversions, per day, campaign and creative), GA4 (site sessions by utm_campaign/source/medium), and enquiries posted by ${brand.website}.
 - Sync: every 30 minutes the tracker replaces the last 7 full days plus today for each source. Days are UTC in the tracker. Google Ads reports days in the ad account's time zone (Asia/Dubai, UTC+4), so a single day can differ from Google's own screen by the hours around midnight; totals over a week match. A figure in a platform's UI can be ahead of the tracker by up to 30 minutes, and platforms revise recent days (invalid clicks removed, late conversions) for up to a few days.
 - Currency: spend is in the ad account's currency (AED). If platforms report different currencies, totals add them as-is and the page warns.
 - Paid totals (Spend, Impressions, Clicks, Video views) are paid campaigns only.

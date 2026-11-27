@@ -1,5 +1,7 @@
 import { translatorFor } from "@tuego/ui";
 import { getDb } from "@/db/client";
+import { getBrandId } from "@/lib/brand";
+import { brandById } from "@/lib/brands";
 import { currentUser } from "@/lib/session";
 import { parseReportParams } from "@/lib/report-access";
 import { loadReportData } from "@/server/report-data";
@@ -12,12 +14,13 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   if (!(await currentUser())) return new Response("Sign in to export reports.", { status: 401 });
   const { range, lang } = parseReportParams(Object.fromEntries(new URL(req.url).searchParams), () => lastDays(30));
-  const data = await loadReportData(getDb(), range);
-  const xlsx = await buildWorkbook(data, translatorFor(lang), lang);
+  const brand = await getBrandId();
+  const data = await loadReportData(getDb(brand), range);
+  const xlsx = await buildWorkbook(data, translatorFor(lang), lang, brandById(brand).name);
   return new Response(new Uint8Array(xlsx), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="tuego-campaign-data_${range.from}_${range.to}_${lang}.xlsx"`,
+      "Content-Disposition": `attachment; filename="${brandById(brand).short}-campaign-data_${range.from}_${range.to}_${lang}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

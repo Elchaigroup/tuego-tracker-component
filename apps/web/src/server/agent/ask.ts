@@ -4,14 +4,15 @@ import type { DateRange } from "@tuego/core";
 import type { Locale } from "@tuego/ui";
 import type { Db } from "@/db/client";
 import { agentQuestions } from "@/db/schema";
+import { brandById, DEFAULT_BRAND, type Brand, type BrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { AgentError, runAgent } from "./engine";
-import { DEFINITIONS, dataTools } from "./tools";
+import { dataTools, definitions } from "./tools";
 
 // "Ask": anyone with a doubt about a number asks in plain words; the agent looks the figures up with the
 // same read-only tools and explains where the number comes from and how it is calculated.
 
-const SYSTEM = `You answer questions from the TUEGO team about the numbers in the TUEGO Tracker (paid ads, site traffic, enquiries) and about what to do next.
+const system = (brand: Brand) => `You answer questions from the ${brand.name} team about the numbers in the tracker (paid ads, site traffic, enquiries) for ${brand.about}, and about what to do next.
 
 How to answer:
 - Look the figures up with the tools first; never guess a number. If the question names no period, use the period given with the question.
@@ -20,7 +21,7 @@ How to answer:
 - If the data cannot answer it, say so plainly and say what would (a tag, a sync, a reviewer action).
 - Be concise. Plain text: short paragraphs, "- " bullet lists, **bold** for the key figure. No tables, no headings, no code blocks.
 
-${DEFINITIONS}`;
+${definitions(brand)}`;
 
 export type AskStart = { ok: true; id: string } | { ok: false; reason: "not_configured" | "daily_limit" | "empty" };
 
@@ -40,7 +41,7 @@ export async function startQuestion(db: Db, opts: { question: string; range: Dat
   return { ok: true, id: row!.id };
 }
 
-export async function executeQuestion(db: Db, id: string): Promise<void> {
+export async function executeQuestion(db: Db, id: string, brandId: BrandId = DEFAULT_BRAND): Promise<void> {
   const [q] = await db.select().from(agentQuestions).where(eq(agentQuestions.id, id)).limit(1);
   if (!q) return;
   const today = new Date().toISOString().slice(0, 10);
@@ -60,7 +61,7 @@ export async function executeQuestion(db: Db, id: string): Promise<void> {
   const language = q.lang === "it" ? "Answer in Italian." : "Answer in English.";
   try {
     const res = await runAgent({
-      system: SYSTEM,
+      system: system(brandById(brandId)),
       prompt: `${context}Today is ${today} (UTC). The period on screen is ${q.rangeFrom} to ${q.rangeTo}. ${language}\n\nQuestion: ${q.question}`,
       tools: dataTools(db),
       effort: "medium",

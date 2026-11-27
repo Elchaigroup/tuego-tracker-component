@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { PLATFORMS, type Platform } from "@tuego/core";
+import { getBrandId } from "@/lib/brand";
 import { randomToken } from "@/lib/crypto";
 import { env, redirectUri } from "@/lib/env";
 import { currentUser } from "@/lib/session";
@@ -21,7 +22,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ platfor
   if (!connector) return NextResponse.redirect(`${env.appUrl()}/settings?error=${p}_not_configured`);
 
   const state = randomToken();
-  (await cookies()).set("tt_oauth_state", `${p}:${state}`, {
+  // The brand selected now is the one the connection is saved for when the platform sends the user back.
+  (await cookies()).set("tt_oauth_state", `${await getBrandId()}:${p}:${state}`, {
     httpOnly: true,
     secure: env.appUrl().startsWith("https://"),
     sameSite: "lax",

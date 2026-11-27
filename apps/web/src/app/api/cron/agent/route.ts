@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { getDb } from "@/db/client";
+import { BRANDS, isBrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { executeAnalysis, startAnalysis } from "@/server/agent/analyst";
 
@@ -12,10 +13,20 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
-  const lang = new URL(req.url).searchParams.get("lang") === "it" ? "it" : "en";
-  const db = getDb();
-  const res = await startAnalysis(db, { lang, trigger: "cron", by: "cron" });
-  if (!res.ok) return Response.json({ started: false, reason: res.reason });
-  after(() => executeAnalysis(db, res.id));
-  return Response.json({ started: true, id: res.id });
+  const sp = new URL(req.url).searchParams;
+  const lang = sp.get("lang") === "it" ? "it" : "en";
+  // ?brand=cav for one brand; every brand otherwise. The analyses run one after another after the response.
+  const wanted = sp.get("brand");
+  const brands = isBrandId(wanted) ? [wanted] : BRANDS.map((b) => b.id);
+  const results = [];
+  const started: { brand: (typeof brands)[number]; id: string }[] = [];
+  for (const brand of brands) {
+    const res = await startAnalysis(getDb(brand), { lang, trigger: "cron", by: "cron" });
+    results.push(res.ok ? { brand, started: true, id: res.id } : { brand, started: false, reason: res.reason });
+    if (res.ok) started.push({ brand, id: res.id });
+  }
+  after(async () => {
+    for (const s of started) await executeAnalysis(getDb(s.brand), s.id, s.brand);
+  });
+  return Response.json({ results });
 }

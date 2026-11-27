@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { PLATFORMS, type Platform } from "@tuego/core";
 import { getDb } from "@/db/client";
+import { isBrandId } from "@/lib/brands";
 import { env, redirectUri } from "@/lib/env";
 import { currentUser } from "@/lib/session";
 import { connectorFromEnv, saveConnection } from "@/server/connections";
@@ -19,9 +20,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
 
   const url = new URL(req.url);
   const jar = await cookies();
-  const expected = jar.get("tt_oauth_state")?.value;
+  const [brand, ...rest] = (jar.get("tt_oauth_state")?.value ?? "").split(":");
   jar.delete({ name: "tt_oauth_state", path: "/api/connect" });
-  if (!expected || expected !== `${p}:${url.searchParams.get("state")}`) return back(`error=${p}_state_mismatch`);
+  if (!isBrandId(brand) || rest.join(":") !== `${p}:${url.searchParams.get("state")}`) return back(`error=${p}_state_mismatch`);
   if (url.searchParams.get("error")) return back(`error=${p}_denied`);
   const code = url.searchParams.get("code");
   const connector = connectorFromEnv(p);
@@ -30,7 +31,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
   try {
     const tokens = await connector.exchangeCode({ code, redirectUri: redirectUri(p) });
     const accounts = await connector.listAccounts(tokens.accessToken);
-    await saveConnection(getDb(), p, tokens, accounts, user.email);
+    await saveConnection(getDb(brand), p, tokens, accounts, user.email, brand);
     return back(`connected=${p}`);
   } catch (err) {
     console.error(`OAuth callback failed for ${p}`, err);

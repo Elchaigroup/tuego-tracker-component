@@ -15,7 +15,7 @@ import {
   pctChange,
   type Kpi,
 } from "@tuego/ui";
-import { getDb } from "@/db/client";
+import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { listRecentLeads } from "@/server/enquiries";
@@ -48,7 +48,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const tab = TABS.find((x) => x.key === sp.leads)?.key ?? "review";
   const { locale, t } = await getT();
 
-  const db = getDb();
+  const { db } = await brandDb();
   const [data, before, series, leads, jobs] = await Promise.all([
     loadDashboard(db, range),
     loadDashboard(db, prev),

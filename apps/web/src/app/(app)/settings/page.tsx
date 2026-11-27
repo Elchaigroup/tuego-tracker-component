@@ -1,6 +1,7 @@
 import { PLATFORMS, LABELS } from "@tuego/core";
 import { AnalyticsStatusCard, CampaignStatusBadge, ConnectorStatusCard, ReviewerList, campaignState, formatDateTime, type Translate } from "@tuego/ui";
 import { getDb } from "@/db/client";
+import { brandDb } from "@/lib/brand";
 import { schema } from "@/db/client";
 import { env, redirectUri } from "@/lib/env";
 import { getT } from "@/lib/i18n";
@@ -46,19 +47,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const { t } = await getT();
   const isAdmin = user.role === "admin";
-  const db = getDb();
+  const { db, brandId, brand } = await brandDb();
   const [reviewers, connections, jobs, campaigns, sites, ga4] = await Promise.all([
-    listReviewers(db),
+    // Reviewers (sign-in) are shared by every brand.
+    listReviewers(getDb()),
     listConnections(db),
     recentJobs(db, 20),
     listCampaignMappings(db),
     db.select().from(schema.sites),
-    ga4Status(db),
+    ga4Status(db, brandId),
   ]);
 
   return (
     <div className="stack">
-      <h1>{t("Settings")}</h1>
+      <div>
+        <h1>{t("Settings")}</h1>
+        <p className="tt-sub">{t("Ad accounts, GA4, website and campaign tags for {brand}. Reviewers are shared by every brand.", { brand: brand.name })}</p>
+      </div>
       {sp.error && <p className="banner banner-error">{t("Something went wrong: {error}.", { error: sp.error.replace(/_/g, " ") })}</p>}
       {sp.connected && (
         <p className="banner">{t("{platform} connected.", { platform: LABELS.platform[sp.connected as keyof typeof LABELS.platform] ?? sp.connected })}</p>

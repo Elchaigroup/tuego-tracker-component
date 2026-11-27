@@ -201,9 +201,10 @@ export function reviewInputFromForm(fd: FormData) {
 const REVIEW_FIELDS = ["reviewer", "status", "reason", "salesConversationHeld", "agreedNextStep", "decisionRole", "workflowFit"] as const;
 
 /** Save the review fields and write one audit entry per changed field. Returns the changed field names. */
-export async function saveReview(db: Db, input: ReviewInput, actor: string): Promise<string[]> {
+export async function saveReview(db: Db, input: ReviewInput, actor: string, people: Db = db): Promise<string[]> {
   if (input.reviewer) {
-    const [rv] = await db.select().from(reviewers).where(eq(reviewers.email, input.reviewer.toLowerCase())).limit(1);
+    // `people` holds the reviewer list, which every brand shares.
+    const [rv] = await people.select().from(reviewers).where(eq(reviewers.email, input.reviewer.toLowerCase())).limit(1);
     if (!rv) throw new Error("The reviewer must be on the reviewer list.");
   }
   return db.transaction(async (tx) => {

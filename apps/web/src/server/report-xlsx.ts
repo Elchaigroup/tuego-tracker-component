@@ -131,9 +131,9 @@ const emptyMetrics = (): PerformanceMetrics => ({
   overBenchmark: false,
 });
 
-export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale): Promise<Buffer> {
+export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale, brandName = "TUEGO"): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "TUEGO Tracker";
+  wb.creator = `${brandName} Tracker`;
   wb.created = new Date(data.generatedAt);
 
   const cur = data.currency;
@@ -412,7 +412,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     }),
   ];
   about.columns = [{ width: 38 }, { width: 100 }];
-  const title = about.addRow([t("TUEGO Tracker data export")]);
+  const title = about.addRow([t("{brand} Tracker data export", { brand: brandName })]);
   title.font = { bold: true, size: 14 };
   about.addRow([]);
   for (const r of aboutRows) about.addRow(r).getCell(1).font = { bold: true };

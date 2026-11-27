@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { LABELS, type CampaignPerformance, type PerformanceMetrics } from "@tuego/core";
 import { BrandLogo, campaignState, formatInt, formatMoney, formatPct, pctChange, translatorFor, type Locale, type Translate } from "@tuego/ui";
 import { getDb } from "@/db/client";
+import { getBrandId } from "@/lib/brand";
+import { brandById, isBrandId, type Brand } from "@/lib/brands";
 import { authorizeReport, parseReportParams } from "@/lib/report-access";
 import { goalsFor } from "@/server/benchmark";
 import { derive, loadReportData, type BreakdownDimension, type BreakdownRow, type ReportData, type ReportTotalsAllSources } from "@/server/report-data";
@@ -24,7 +26,10 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 async function readParams(searchParams: Promise<SearchParams>) {
   const sp = await searchParams;
   const parsed = parseReportParams({ from: one(sp.from), to: one(sp.to), lang: one(sp.lang) }, () => lastDays(30));
-  return { ...parsed, exp: one(sp.exp), token: one(sp.token) };
+  // ?brand from the export links (the headless browser has no cookie), else the brand picked in the header.
+  const b = one(sp.brand);
+  const brand = isBrandId(b) ? b : await getBrandId();
+  return { ...parsed, brand, exp: one(sp.exp), token: one(sp.token) };
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -88,9 +93,10 @@ function formatters(data: ReportData, lang: Locale, t: Translate) {
 type Fmt = ReturnType<typeof formatters>;
 
 export default async function ReportPage({ searchParams }: Props) {
-  const { range, lang, exp, token } = await readParams(searchParams);
-  await authorizeReport(range, lang, exp, token);
-  const data = await loadReportData(getDb(), range);
+  const { range, lang, brand: brandId, exp, token } = await readParams(searchParams);
+  await authorizeReport(range, lang, exp, token, brandId);
+  const brand = brandById(brandId);
+  const data = await loadReportData(getDb(brandId), range);
   const t = translatorFor(lang);
   const f = formatters(data, lang, t);
 
@@ -100,7 +106,9 @@ export default async function ReportPage({ searchParams }: Props) {
         <PrintButton label={t("Print / save as PDF")} />
       </div>
       <div className="rp-sheet">
-        <Cover data={data} t={t} f={f} />
+        {/* The page footer names the brand (report.css has TUEGO as the default). */}
+        <style>{`@page { @bottom-left { content: ${JSON.stringify(brand.name.toUpperCase())}; } }`}</style>
+        <Cover data={data} t={t} f={f} brand={brand} />
         <Summary data={data} t={t} f={f} />
         <Benchmark data={data} t={t} f={f} />
         <Funnel data={data} t={t} f={f} />
@@ -177,7 +185,7 @@ function CostPerQualified({ m, t, f }: { m: PerformanceMetrics; t: Translate; f:
 
 // ---------- 1. Cover ----------
 
-function Cover({ data, t, f }: SectionProps) {
+function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
   const sources: { key: string; label: string }[] = [
     { key: "linkedin", label: t(LABELS.platform.linkedin) },
     { key: "google_ads", label: t(LABELS.platform.google_ads) },
@@ -187,8 +195,8 @@ function Cover({ data, t, f }: SectionProps) {
   return (
     <section className="rp-cover" aria-labelledby="rp-title">
       <div className="rp-brand">
-        <BrandLogo size={36} />
-        <span className="rp-brand-name">TUEGO</span>
+        {brand.id === "tuego" && <BrandLogo size={36} />}
+        <span className="rp-brand-name">{brand.id === "tuego" ? "TUEGO" : brand.name}</span>
         <span className="rp-brand-sub">Tracker</span>
       </div>
       <h1 id="rp-title">{t("Campaign performance report")}</h1>
