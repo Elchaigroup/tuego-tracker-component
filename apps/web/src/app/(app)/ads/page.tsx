@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { LABELS, PLATFORMS, type PerformanceMetrics } from "@tuego/core";
-import { BenchmarkTracker, CampaignPerformance, KpiStrip, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
+import { LABELS, PLATFORMS, costPerQualified, isOverBenchmark, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
+import { BenchmarkTracker, CampaignPerformance, KpiStrip, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
 import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
@@ -30,7 +30,23 @@ const NO_DATA: PerformanceMetrics = {
   overBenchmark: false,
 };
 
-type Search = { from?: string; to?: string; days?: string; platform?: string; synced?: string };
+type Search = { from?: string; to?: string; days?: string; platform?: string; status?: string; synced?: string };
+
+/** Running campaigns (and ones whose status is not known yet) go in the Active tab; paused and ended in the other. */
+const isOpen = (c: CampaignRow) => {
+  const s = campaignState(c.campaignStatus);
+  return s === "active" || s === "unknown";
+};
+
+/** Totals of the campaigns on one tab. A contact who enquired through two campaigns counts in both. */
+function sumMetrics(rows: CampaignRow[], benchmark: number): PerformanceMetrics {
+  const keys = ["spend", "impressions", "clicks", "videoViews", "platformConversions", "sessions", "enquiries", "uniqueContacts", "qualifiedContacts"] as const;
+  const m = { ...NO_DATA };
+  for (const r of rows) for (const k of keys) m[k] += r[k];
+  m.costPerQualified = costPerQualified(m.spend, m.qualifiedContacts);
+  m.overBenchmark = isOverBenchmark(m.spend, m.qualifiedContacts, benchmark);
+  return m;
+}
 
 /** The detail behind the Overview: every campaign and creative, by platform, with the period compared to the one before. */
 export default async function PaidAdsPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -59,9 +75,16 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const money = (v: number) => formatMoney(v, currency);
   const campaigns = report.campaigns.filter((c) => !platform || c.platform === platform);
   const { counts, rows } = goalsFor(campaigns, report.benchmark, money, t);
+  const status = sp.status === "closed" ? "closed" : "open";
+  const openCampaigns = campaigns.filter(isOpen);
+  const closedCampaigns = campaigns.filter((c) => !isOpen(c));
+  const tabCampaigns = status === "closed" ? closedCampaigns : openCampaigns;
   const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const rangeQuery: Record<string, string> = custom ? { from: range.from, to: range.to } : { days: String(days) };
-  const tabHref = (pl: string | null) => `/ads?${new URLSearchParams({ ...rangeQuery, ...(pl ? { platform: pl } : {}) })}`;
+  const statusQuery: Record<string, string> = status === "closed" ? { status } : {};
+  const tabHref = (pl: string | null) => `/ads?${new URLSearchParams({ ...rangeQuery, ...(pl ? { platform: pl } : {}), ...statusQuery })}`;
+  const statusHref = (st: "open" | "closed") =>
+    `/ads?${new URLSearchParams({ ...rangeQuery, ...(platform ? { platform } : {}), ...(st === "closed" ? { status: st } : {}) })}#campaigns`;
 
   const ctr = m.impressions ? m.clicks / m.impressions : null;
   const kpis: Kpi[] = [
@@ -105,7 +128,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
             })}
           </p>
         </div>
-        <PeriodControls basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={platform ? { platform } : {}} t={t} locale={locale} />
+        <PeriodControls basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />
       </div>
 
       {sp.synced && (
@@ -169,7 +192,23 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
             {t("Campaign matching in Settings →")}
           </Link>
         </div>
-        <CampaignPerformance report={{ ...report, campaigns, totals: m }} currency={currency} t={t} />
+        <nav className="chips campaign-tabs" aria-label={t("Campaign status")}>
+          <Link href={statusHref("open")} aria-current={status === "open" ? "true" : undefined}>
+            {t("Active ({n})", { n: openCampaigns.length })}
+          </Link>
+          <Link href={statusHref("closed")} aria-current={status === "closed" ? "true" : undefined}>
+            {t("Paused or ended ({n})", { n: closedCampaigns.length })}
+          </Link>
+        </nav>
+        {campaigns.length > 0 && tabCampaigns.length === 0 ? (
+          <p className="tt-empty">
+            {status === "open"
+              ? t("No active campaigns in this period. Paused and ended ones are under “Paused or ended”.")
+              : t("No paused or ended campaigns in this period.")}
+          </p>
+        ) : (
+          <CampaignPerformance report={{ ...report, campaigns: tabCampaigns, totals: sumMetrics(tabCampaigns, report.benchmark) }} currency={currency} t={t} />
+        )}
       </section>
 
       <div className="tt-panels" aria-label={t("Platforms")}>

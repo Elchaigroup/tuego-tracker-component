@@ -60,6 +60,11 @@ export const APP: Dictionary = {
   "All platforms. Enquiries are matched to campaigns by utm_campaign.": "Tutte le piattaforme. Le richieste sono abbinate alle campagne tramite utm_campaign.",
   "{platform} trend": "Andamento {platform}",
   "Campaigns and creatives": "Campagne e creatività",
+  "Campaign status": "Stato della campagna",
+  "Active ({n})": "Attive ({n})",
+  "Paused or ended ({n})": "In pausa o terminate ({n})",
+  "No active campaigns in this period. Paused and ended ones are under “Paused or ended”.": "Nessuna campagna attiva in questo periodo. Quelle in pausa o terminate sono in “In pausa o terminate”.",
+  "No paused or ended campaigns in this period.": "Nessuna campagna in pausa o terminata in questo periodo.",
   "Campaign matching in Settings →": "Abbinamento campagne in Impostazioni →",
 
   // Period controls
