@@ -160,3 +160,4 @@ The brand name in the header is a switcher. Every page, export, analysis and Ask
 ## Personal data
 
 Nothing from an enquiry is sent to an ad platform: the platform connections use read-only scopes and only pull aggregate metrics. Client IPs are stored only as salted hashes. OAuth tokens are encrypted at rest. The site sends `li_fat_id` only with marketing consent.
+# tuego-tracker-component
