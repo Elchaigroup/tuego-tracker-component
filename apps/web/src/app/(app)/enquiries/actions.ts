@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
 import { requireUser } from "@/lib/session";
-import { reviewInputFromForm, saveReview } from "@/server/enquiries";
+import { reviewInputFromForm, saveReview, setEnquiryTestStatus, testStatusInputFromForm } from "@/server/enquiries";
 
 export async function saveReviewAction(formData: FormData) {
   const user = await requireUser();
@@ -16,4 +16,22 @@ export async function saveReviewAction(formData: FormData) {
   const changed = await saveReview(db, parsed.data, user.email, getDb());
   revalidatePath("/enquiries");
   redirect(`/enquiries/${parsed.data.enquiryId}?notice=${changed.length ? "saved" : "unchanged"}`);
+}
+
+export async function setEnquiryTestStatusAction(formData: FormData) {
+  const user = await requireUser();
+  const parsed = testStatusInputFromForm(formData);
+  if (!parsed.success) redirect("/enquiries");
+  const { db } = await brandDb();
+  const notice = await setEnquiryTestStatus(db, parsed.data, user.email);
+  if (notice === "missing") redirect("/enquiries");
+  const detailPath = `/enquiries/${parsed.data.enquiryId}`;
+  revalidatePath(detailPath);
+  if (notice === "test_marked" || notice === "test_restored") {
+    revalidatePath("/enquiries");
+    revalidatePath("/");
+    revalidatePath("/ads");
+    revalidatePath("/report");
+  }
+  redirect(`${detailPath}?notice=${notice}`);
 }

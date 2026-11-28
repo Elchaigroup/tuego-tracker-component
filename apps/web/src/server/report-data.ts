@@ -1,4 +1,5 @@
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { PLATFORMS, type DateRange, type PerformanceMetrics, type PerformanceReport, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, enquiries, jobs, siteTrafficDaily } from "@/db/schema";
@@ -248,6 +249,14 @@ type EnquiryFact = Awaited<ReturnType<typeof enquiryFacts>>[number];
 
 /** Enquiry attributes for counting. Deliberately no name, email, phone, company or free text. Test records are excluded. */
 function enquiryFacts(db: Db, range: DateRange) {
+  // The stored repeat flag belongs to the original ingest receipt. Reports use the current test classification.
+  const previous = alias(enquiries, "previous_enquiry");
+  const previousRealEnquiry = db.select({ id: previous.id }).from(previous).where(and(
+    eq(previous.contactId, enquiries.contactId),
+    eq(previous.isTest, false),
+    eq(previous.isSpam, false),
+    sql`(${previous.receivedAt}, ${previous.id}) < (${enquiries.receivedAt}, ${enquiries.id})`,
+  ));
   return db
     .select({
       contactId: enquiries.contactId,
@@ -259,7 +268,7 @@ function enquiryFacts(db: Db, range: DateRange) {
       workflowFit: enquiries.workflowFit,
       utmSource: enquiries.utmSource,
       utmCampaign: enquiries.utmCampaign,
-      repeatContact: enquiries.repeatContact,
+      repeatContact: sql<boolean>`${exists(previousRealEnquiry)}`,
       isSpam: enquiries.isSpam,
     })
     .from(enquiries)

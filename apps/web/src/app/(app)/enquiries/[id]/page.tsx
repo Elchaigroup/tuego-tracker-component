@@ -7,7 +7,7 @@ import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { getEnquiry } from "@/server/enquiries";
 import { listReviewers } from "@/server/reviewers";
-import { saveReviewAction } from "../actions";
+import { saveReviewAction, setEnquiryTestStatusAction } from "../actions";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -18,6 +18,9 @@ const NOTICES: Record<string, string> = {
   saved: "Review saved.",
   unchanged: "Nothing changed.",
   invalid: "Some fields were not valid. Nothing was saved.",
+  test_marked: "Enquiry marked as a test and excluded from reporting.",
+  test_restored: "Enquiry restored to reporting.",
+  automatic_test: "Automatically detected tests stay excluded from reporting.",
 };
 
 export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
@@ -26,7 +29,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const { db } = await brandDb();
   const [data, reviewers, { t }] = await Promise.all([getEnquiry(db, id), listReviewers(getDb()), getT()]);
   if (!data) notFound();
-  const { enquiry, siblings, audit, campaign } = data;
+  const { enquiry, siblings, audit, campaign, canRestoreTest } = data;
   return (
     <div className="stack">
       <p>
@@ -37,6 +40,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         reviewers={reviewers.filter((r) => r.active || r.email === enquiry.review.reviewer).map((r) => ({ email: r.email, name: r.name }))}
         defaultReviewer={user.email}
         action={saveReviewAction}
+        testStatusAction={!enquiry.test || canRestoreTest ? setEnquiryTestStatusAction : undefined}
         notice={notice && NOTICES[notice] ? t(NOTICES[notice]) : null}
         campaign={campaign}
         t={t}
@@ -62,6 +66,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
               isSpam: s.isSpam,
               repeatContact: s.repeatContact,
               sample: s.sample,
+              test: s.test,
             }))}
             getHref={(e) => `/enquiries/${e.id}`}
             renderLink={(href, children) => <Link href={href}>{children}</Link>}

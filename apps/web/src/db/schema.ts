@@ -90,7 +90,7 @@ export const enquiries = pgTable(
     consentAnalytics: boolean("consent_analytics").notNull(),
     consentMarketing: boolean("consent_marketing").notNull(),
     isSpam: boolean("is_spam").notNull().default(false),
-    /** Came from a wildcard (preview) origin: a test record, kept out of reporting and removable in bulk. */
+    /** Automatically detected or manually marked test record, excluded from reporting. */
     isTest: boolean("is_test").notNull().default(false),
     /** The browser Origin header, when there was one. */
     origin: text("origin"),

@@ -25,6 +25,8 @@ export interface EnquiryReviewProps {
    * decisionRole, workflowFit.
    */
   action?: (formData: FormData) => void | Promise<void>;
+  /** Optional action that changes whether this record is included in reporting. */
+  testStatusAction?: (formData: FormData) => void | Promise<void>;
   readOnly?: boolean;
   /** Shown after a save. */
   notice?: string | null;
@@ -34,7 +36,7 @@ export interface EnquiryReviewProps {
 }
 
 /** The detail view for one enquiry with the reviewer's qualification fields. */
-export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, readOnly, notice, campaign, t = englishT }: EnquiryReviewProps) {
+export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, testStatusAction, readOnly, notice, campaign, t = englishT }: EnquiryReviewProps) {
   const r = e.review;
   const a = e.attribution;
   return (
@@ -97,10 +99,19 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
             <span className="tt-tag tt-tag-warn">
               {e.origin
                 ? t("Test record from {origin}: not counted in reporting", { origin: e.origin })
-                : t("Test record from a preview deployment: not counted in reporting")}
+                : t("Test record: excluded from reporting")}
             </span>
           )}
         </div>
+        {testStatusAction && !readOnly && (
+          <form action={testStatusAction} className="tt-form">
+            <input type="hidden" name="enquiryId" value={e.id} />
+            <input type="hidden" name="isTest" value={String(!e.test)} />
+            <button type="submit" className="tt-button">
+              {t(e.test ? "Restore to reporting" : "Mark as test")}
+            </button>
+          </form>
+        )}
       </section>
 
       <section className="tt-card">
@@ -111,7 +122,7 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
           <li>{t("Establish the contact's role in the decision.")}</li>
           <li>{t("Decide whether the workflow fits TUEGO.")}</li>
         </ul>
-        {notice && <p className="tt-notice">{notice}</p>}
+        {notice && <p className="tt-notice" role="status">{notice}</p>}
         <form action={action} className="tt-form">
           <input type="hidden" name="enquiryId" value={e.id} />
           <fieldset disabled={readOnly}>

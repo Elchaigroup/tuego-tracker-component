@@ -176,6 +176,13 @@ export const UI: Dictionary = {
   "No enquiries match these filters.": "Nessuna richiesta corrisponde a questi filtri.",
   Size: "Dimensione",
   "Test (preview)": "Test (anteprima)",
+  "Test record": "Richiesta di prova",
+  "Mark as test": "Segna come test",
+  "Restore to reporting": "Ripristina nei report",
+  "Test record: excluded from reporting": "Richiesta di prova esclusa dai report",
+  "Enquiry marked as a test and excluded from reporting.": "Richiesta segnata come test ed esclusa dai report.",
+  "Enquiry restored to reporting.": "Richiesta ripristinata nei report.",
+  "Automatically detected tests stay excluded from reporting.": "Le prove riconosciute automaticamente restano escluse dai report.",
   "Not matched to a synced campaign": "Non abbinata a una campagna sincronizzata",
 
   // ---------- Enquiry review ----------

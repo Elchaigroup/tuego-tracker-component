@@ -21,7 +21,7 @@ export interface EnquiryListItem {
   repeatContact: boolean;
   contactEnquiryCount?: number;
   sample?: boolean;
-  /** From a preview deployment. */
+  /** Automatic or manual test record. */
   test?: boolean;
   /** The synced campaign this enquiry's utm_campaign matched, with its platform status. */
   campaign?: { name: string; status: string | null } | null;
@@ -72,7 +72,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
                   {e.repeatContact && <span className="tt-tag">{t("Repeat contact")}</span>}
                   {e.isSpam && <span className="tt-tag tt-tag-warn">{t("Spam")}</span>}
                   {e.sample && <span className="tt-tag">{t("Sample data")}</span>}
-                  {e.test && <span className="tt-tag tt-tag-warn">{t("Test (preview)")}</span>}
+                  {e.test && <span className="tt-tag tt-tag-warn">{t("Test record")}</span>}
                 </div>
               </td>
               <td>{t(LABELS.city[e.city])}</td>
