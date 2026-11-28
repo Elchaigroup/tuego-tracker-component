@@ -82,8 +82,19 @@ Set these in `apps/web/.env.local` locally and in the Vercel project for product
 | `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_KEY`, `GA4_ENABLED` | for GA4 | Property ID and the service account's JSON key (raw or base64). See [connect-platforms](docs/connect-platforms.md#3-google-analytics-4-service-account-read-only). |
 | `META_ENABLED` (`false`), `META_APP_ID`, `META_APP_SECRET`, `META_API_VERSION`, `META_AD_ACCOUNT_ID` | later | Meta is built but off for this release. |
 
-## Live deployment (Hostinger VPS)
+## Email signatures
 
+In **Settings → Replies → Email signature**, upload an HTML signature, check the preview and plain-text
+fallback, then save. One signature applies to every reply topic and the fallback for the selected brand.
+Only admins can save it. Clear both fields and save to remove it. Saved replies show the complete email
+preview. Editing the signature never sends emails or changes existing enquiry reply status.
+
+The HTML is trusted administrator-authored email content, always previewed in a sandboxed, opaque-origin
+iframe with a restrictive CSP; never insert it into the tracker's page DOM. Client enquiry fields are escaped
+before being included in `reply.html`. Plain-text consumers continue to use `reply.body`, including the text
+signature. The mailer must support `reply.html` to display the formatted version (see `docs/team-api.md`).
+
+## Live deployment (Hostinger VPS)
 The tracker runs at **https://tuego-tracker.200-141-4-102.sslip.io** (also https://srv1855459.hstgr.cloud) on the Hostinger VPS (`200.141.4.102`, Ubuntu 24.04), in Docker under `/opt/tuego-tracker`, separate from the other app on that server:
 
 - `deploy/docker-compose.yml`: Postgres 17 (data in the `pgdata` volume), the tracker, and Caddy (automatic Let's Encrypt HTTPS).

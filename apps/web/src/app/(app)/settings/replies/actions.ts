@@ -7,8 +7,19 @@ import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireAdmin } from "@/lib/session";
 import { REPLY_TOPICS, createApiKey, revokeApiKey, saveTemplate } from "@/server/team-api";
+import { saveSignature, signatureInput } from "@/server/reply-signature";
 
 const PATH = "/settings/replies";
+
+export async function saveSignatureAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const input = signatureInput.safeParse({ html: fd.get("html") ?? "", text: fd.get("text") ?? "" });
+  if (!input.success) redirect(`${PATH}?error=invalid_signature#signature`);
+  const { db } = await brandDb();
+  await saveSignature(db, input.data, admin.email);
+  revalidatePath(PATH);
+  redirect(`${PATH}?signature_saved=1#signature`);
+}
 
 export async function saveTemplateAction(fd: FormData) {
   const admin = await requireAdmin();

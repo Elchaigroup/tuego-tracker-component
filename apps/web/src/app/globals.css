@@ -220,6 +220,8 @@ h1 { font-size: 2rem; line-height: 1.25; font-weight: 600; margin: 0; letter-spa
 .reply-preview-label { font-size: 0.78rem; color: var(--tt-muted); margin: 0 0 10px; }
 .reply-preview-subject { font-weight: 600; margin: 0 0 10px; }
 .reply-preview-body { white-space: pre-wrap; line-height: 1.55; margin: 0; }
+.signature-preview { display: block; width: 100%; min-height: 420px; border: 0; background: #fff; border-radius: 6px; }
+.reply-email-preview { min-height: 620px; }
 .api-key-once code { display: block; margin-top: 6px; padding: 8px 10px; background: var(--tt-surface); border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
 .reply-sent { color: var(--tt-muted); font-size: 0.85rem; }
 @media (max-width: 900px) {

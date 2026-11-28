@@ -85,6 +85,11 @@ curl -s https://tuego-tracker.200-141-4-102.sslip.io/api/v1/enquiries \
 ```
 
 - `reply.body` is plain text with `\n` line breaks. Send it as text, or turn line breaks into `<br>` for HTML.
+- When a brand has an email signature saved under Settings → Replies, `reply.body` includes its plain-text
+  signature and `reply.html` contains the complete formatted reply with its HTML signature. Send these as
+  `multipart/alternative` (plain text first, HTML second). Do not append the signature again. `reply.html` is
+  omitted when no signature is set. Enquiry text is escaped in the HTML version; signature HTML is authored by
+  an administrator. Signature changes apply to future reads and never resend past replies.
 - `phone`, `message`, `page` and `utm_campaign` can be `null`.
 - `topic` is one of `hr_hiring`, `technology_ai`, `operations`, `risk_governance`, `other`.
 - `consent_marketing` says whether the client agreed to marketing email. Replying to their enquiry is fine either

@@ -5,6 +5,8 @@ import { apiKeys, auditLog, enquiries, replyTemplates } from "@/db/schema";
 import { BRANDS, type Brand } from "@/lib/brands";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { checkRateLimit } from "./rate-limit";
+import { withSignature, type ReplySignature } from "@/lib/reply-signature";
+import { getSignature } from "./reply-signature";
 
 // The team API (/api/v1): the mail team's system reads new enquiries, with the reply to send filled in from the
 // templates in Settings → Replies, and reports back once it has emailed the client. Contract: docs/team-api.md.
@@ -127,7 +129,7 @@ export function isoUtc(v: string | null): string | null {
 }
 
 /** One enquiry as the team API returns it. */
-export function toApiEnquiry(e: Enquiry, templates: Template[], brand: Brand) {
+export function toApiEnquiry(e: Enquiry, templates: Template[], brand: Brand, signature: ReplySignature | null = null) {
   const vars = templateVars(e, brand);
   const tpl = pickTemplate(templates, e.workflow);
   return {
@@ -155,7 +157,7 @@ export function toApiEnquiry(e: Enquiry, templates: Template[], brand: Brand) {
     consent_marketing: e.consentMarketing,
     qualification: e.status,
     reply: tpl
-      ? { to: e.workEmail, subject: fillTemplate(tpl.subject, vars), body: fillTemplate(tpl.body, vars), template: tpl.topic }
+      ? { to: e.workEmail, subject: fillTemplate(tpl.subject, vars), ...withSignature(fillTemplate(tpl.body, vars), signature), template: tpl.topic }
       : null,
     replied_at: isoUtc(e.repliedAt),
     replied_by: e.repliedBy,
@@ -170,13 +172,14 @@ export async function listForApi(caller: ApiCaller, opts: { status: "unreplied" 
   if (opts.status === "unreplied") where.push(isNull(enquiries.repliedAt));
   if (opts.status === "replied") where.push(isNotNull(enquiries.repliedAt));
   if (opts.since) where.push(gte(enquiries.receivedAt, opts.since));
-  const [rows, templates] = await Promise.all([
+  const [rows, templates, signature] = await Promise.all([
     caller.db.select().from(enquiries).where(and(...where)).orderBy(asc(enquiries.receivedAt), asc(enquiries.id)).limit(opts.limit + 1),
     listTemplates(caller.db),
+    getSignature(caller.db),
   ]);
   const page = rows.slice(0, opts.limit);
   return {
-    data: page.map((e) => toApiEnquiry(e, templates, caller.brand)),
+    data: page.map((e) => toApiEnquiry(e, templates, caller.brand, signature)),
     has_more: rows.length > opts.limit,
   };
 }
