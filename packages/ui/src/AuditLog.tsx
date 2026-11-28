@@ -13,6 +13,7 @@ const FIELD_LABELS: Record<string, string> = {
   agreedNextStep: "Agreed next step",
   decisionRole: "Role in the decision",
   workflowFit: "Workflow fit",
+  isTest: "Test record",
   account_id: "Ad account",
   disconnected: "Disconnected",
 };

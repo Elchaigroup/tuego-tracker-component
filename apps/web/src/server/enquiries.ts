@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, notExists, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import {
   CITIES,
@@ -16,6 +16,7 @@ import { auditLog, contacts, enquiries, reviewers } from "@/db/schema";
 import { loadCampaignIndex, resolveCampaign } from "./campaigns";
 
 type Row = typeof enquiries.$inferSelect;
+const TEST_AUDIT_FIELD = "isTest";
 
 const oneOf = <T extends readonly string[]>(list: T, v: string | undefined): T[number] | undefined =>
   v && (list as readonly string[]).includes(v) ? (v as T[number]) : undefined;
@@ -152,7 +153,8 @@ export async function getEnquiry(db: Db, id: string) {
     listAudit(db, "enquiry", row.id),
   ]);
   const campaign = resolveCampaign(await loadCampaignIndex(db), row.utmCampaign);
-  return { enquiry: toEnquiry(row), siblings: siblings.map(toEnquiry), audit, campaign };
+  const canRestoreTest = row.isTest && audit.some((entry) => entry.field === TEST_AUDIT_FIELD && entry.to === true);
+  return { enquiry: toEnquiry(row), siblings: siblings.map(toEnquiry), audit, campaign, canRestoreTest };
 }
 
 export async function listAudit(db: Db, entity: string, entityId: string): Promise<AuditEntry[]> {
@@ -165,6 +167,54 @@ export async function listAudit(db: Db, entity: string, entityId: string): Promi
 }
 
 // ---------- Review ----------
+
+function manualTestAuditCondition(enquiryId: string | SQL) {
+  return and(eq(auditLog.entity, "enquiry"), eq(auditLog.entityId, enquiryId), eq(auditLog.field, TEST_AUDIT_FIELD), eq(auditLog.toValue, true));
+}
+
+export function listAutomaticTestEnquiries(db: Db) {
+  const manualMarks = db.select({ id: auditLog.id }).from(auditLog).where(manualTestAuditCondition(sql`${enquiries.id}::text`));
+  return db
+    .select({ id: enquiries.id, contactId: enquiries.contactId, origin: enquiries.origin })
+    .from(enquiries)
+    .where(and(eq(enquiries.isTest, true), notExists(manualMarks)));
+}
+
+const testStatusInputSchema = z.object({
+  enquiryId: z.uuid(),
+  isTest: z.enum(["true", "false"]).transform((value) => value === "true"),
+});
+
+export function testStatusInputFromForm(fd: FormData) {
+  return testStatusInputSchema.safeParse({ enquiryId: fd.get("enquiryId"), isTest: fd.get("isTest") });
+}
+
+/** Change reporting eligibility without changing the enquiry's qualification or ingest receipt. */
+export async function setEnquiryTestStatus(db: Db, { enquiryId, isTest }: z.infer<typeof testStatusInputSchema>, actor: string) {
+  return db.transaction(async (tx) => {
+    const [entry] = await tx.select({ contactId: enquiries.contactId }).from(enquiries).where(eq(enquiries.id, enquiryId));
+    if (!entry) return "missing";
+
+    // Ingest also locks the contact before writing an enquiry. Serialize the recount with ingest and with
+    // reclassification of other enquiries from this contact.
+    await tx.select({ id: contacts.id }).from(contacts).where(eq(contacts.id, entry.contactId)).for("update");
+    const [current] = await tx.select({ isTest: enquiries.isTest }).from(enquiries).where(eq(enquiries.id, enquiryId)).for("update");
+    if (!current) return "missing";
+    if (current.isTest === isTest) return "unchanged";
+
+    if (!isTest) {
+      const [manualMark] = await tx.select({ id: auditLog.id }).from(auditLog).where(manualTestAuditCondition(enquiryId)).limit(1);
+      if (!manualMark) return "automatic_test";
+    }
+
+    const now = new Date().toISOString();
+    await tx.update(enquiries).set({ isTest, updatedAt: now }).where(eq(enquiries.id, enquiryId));
+    const enquiryCount = await tx.$count(enquiries, and(eq(enquiries.contactId, entry.contactId), eq(enquiries.isSpam, false), eq(enquiries.isTest, false)));
+    await tx.update(contacts).set({ enquiryCount }).where(eq(contacts.id, entry.contactId));
+    await tx.insert(auditLog).values({ at: now, actor, entity: "enquiry", entityId: enquiryId, field: TEST_AUDIT_FIELD, fromValue: current.isTest, toValue: isTest });
+    return isTest ? "test_marked" : "test_restored";
+  });
+}
 
 const text = (max: number) =>
   z

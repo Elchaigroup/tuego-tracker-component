@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { buildPerformanceReport } from "@tuego/core";
-import { CampaignPerformance, CostPerQualifiedEnquiryCard, EnquiryTable } from "./index";
+import { buildPerformanceReport, type Enquiry } from "@tuego/core";
+import { CampaignPerformance, CostPerQualifiedEnquiryCard, EnquiryReview, EnquiryTable } from "./index";
+import { translatorFor } from "./i18n";
 
 afterEach(cleanup);
 
@@ -53,6 +54,29 @@ describe("EnquiryTable", () => {
     );
     expect(screen.getByText("Sample Person").closest("a")?.getAttribute("href")).toBe("/enquiries/e1");
     expect(screen.getByText("Repeat contact")).toBeTruthy();
+  });
+});
+
+describe("EnquiryReview", () => {
+  it("offers a separate, translated test action only if the app allows it", () => {
+    const enquiry: Enquiry = {
+      id: "e1", submissionId: "s1", contactId: "c1", submittedAt: "2026-11-20T09:00:00Z", receivedAt: "2026-11-20T09:00:00Z",
+      site: "tuego.ai", form: "walkthrough", fullName: "Sample Person", workEmail: "sample@acme.ae", company: "Sample Co", role: "COO",
+      city: "dubai", companySize: "51-200", workflow: "operations", attribution: {}, consentAnalytics: false, consentMarketing: false,
+      isSpam: false, repeatContact: false,
+      review: { status: "new", reviewer: null, reason: null, salesConversationHeld: false, agreedNextStep: null, decisionRole: "unknown", workflowFit: "unknown" },
+    };
+    const t = translatorFor("it");
+    const action = () => {};
+    const { rerender } = render(<EnquiryReview enquiry={enquiry} reviewers={[]} testStatusAction={action} t={t} />);
+    const mark = screen.getByRole("button", { name: "Segna come test" });
+    expect(new FormData(mark.closest("form")!).get("isTest")).toBe("true");
+    rerender(<EnquiryReview enquiry={{ ...enquiry, test: true }} reviewers={[]} testStatusAction={action} t={t} />);
+    const restore = screen.getByRole("button", { name: "Ripristina nei report" });
+    expect(new FormData(restore.closest("form")!).get("isTest")).toBe("false");
+    expect(screen.getByText("Richiesta di prova esclusa dai report")).toBeTruthy();
+    rerender(<EnquiryReview enquiry={{ ...enquiry, test: true }} reviewers={[]} t={t} />);
+    expect(screen.queryByRole("button", { name: "Ripristina nei report" })).toBeNull();
   });
 });
 

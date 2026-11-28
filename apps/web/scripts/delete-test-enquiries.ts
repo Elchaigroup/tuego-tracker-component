@@ -2,17 +2,18 @@ import { parseArgs } from "node:util";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "../src/db/client";
 import { auditLog, contacts, enquiries } from "../src/db/schema";
+import { listAutomaticTestEnquiries } from "../src/server/enquiries";
 
-// Removes test enquiries (from preview deployments, is_test = true), their audit rows,
-// and contacts left with no enquiries. Without --yes it only reports what it would delete.
+// Removes automatically detected test enquiries, their audit rows, and contacts left with no enquiries.
+// Manually marked tests and their history are kept. Without --yes it only reports what it would delete.
 //   pnpm --filter @tuego/web enquiries:delete-test          dry run
 //   pnpm --filter @tuego/web enquiries:delete-test --yes    delete
 const { values } = parseArgs({ options: { yes: { type: "boolean", default: false } } });
 const db = getDb();
 
-const tests = await db.select({ id: enquiries.id, contactId: enquiries.contactId, origin: enquiries.origin }).from(enquiries).where(eq(enquiries.isTest, true));
+const tests = await listAutomaticTestEnquiries(db);
 const origins = [...new Set(tests.map((t) => t.origin ?? "(none)"))];
-console.log(`Test enquiries: ${tests.length}${tests.length ? ` from ${origins.join(", ")}` : ""}`);
+console.log(`Automatically detected test enquiries: ${tests.length}${tests.length ? ` from ${origins.join(", ")}` : ""}`);
 
 if (!values.yes || tests.length === 0) {
   if (tests.length) console.log("Dry run. Re-run with --yes to delete them.");

@@ -4,7 +4,7 @@ Enquiry review and ad reporting for the TUEGO campaigns run by Elchai Group. It 
 
 - **Ingest:** the marketing site posts each "Book a walkthrough" form to `POST /api/ingest/enquiries` ([contract](docs/ingest-contract.md)).
 - **Team API:** the mail team's system reads new enquiries with the reply to send from `GET /api/v1/enquiries` and marks them replied ([guide](docs/team-api.md)). Replies per topic and API keys are in Settings → Replies.
-- **Review:** reviewers (@elchaigroup.com Google accounts on an allowlist) qualify each enquiry; every change is audited.
+- **Review:** reviewers (@elchaigroup.com Google accounts on an allowlist) qualify each enquiry. They can mark an internal request as a test or restore a manually marked request. Both actions are audited and preserve the qualification.
 - **Ad data:** syncs every 30 minutes from the LinkedIn Marketing API and Google Ads API (Meta built, switched off): campaign status, spend, impressions, clicks, video views and reported conversions ([how to connect](docs/connect-platforms.md)).
 - **Site traffic:** daily GA4 sessions through a read-only service account, matched to campaigns and creatives.
 - **Reporting:** spend, clicks, platform conversions, enquiries, unique contacts, qualified contacts and cost per qualified enquiry, matched through `utm_campaign` and `utm_content`.
@@ -103,7 +103,7 @@ git archive HEAD | ssh tuego-vps 'tar -x -C /opt/tuego-tracker' && ssh tuego-vps
 ssh tuego-vps 'cd /opt/tuego-tracker/deploy && docker compose --env-file .env.production run --rm --no-deps -T web pnpm --filter @tuego/web exec tsx scripts/delete-test-enquiries.ts --yes'
 ```
 
-Without `--yes` it only reports how many it would delete.
+Without `--yes` it only reports how many it would delete. The command keeps manually marked test requests and their history.
 
 `tuego-vps` is the SSH host entry in `~/.ssh/config` (key `~/.ssh/id_ed25519_hostinger_vps`).
 
