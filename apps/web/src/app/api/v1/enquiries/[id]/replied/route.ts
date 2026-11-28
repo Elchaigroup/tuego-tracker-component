@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiJson, findForApi, guard, listTemplates, markReplied, toApiEnquiry } from "@/server/team-api";
+import { getSignature } from "@/server/reply-signature";
 
 // POST /api/v1/enquiries/{id}/replied: the mail team's system reports it has emailed the client.
 export const dynamic = "force-dynamic";
@@ -28,5 +29,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const e = await findForApi(caller, id);
   if (!e) return apiJson({ error: "not_found" }, 404);
   const updated = await markReplied(caller, e, { by: input.data.by, sentAt: input.data.sent_at ? new Date(input.data.sent_at).toISOString() : undefined });
-  return apiJson({ data: toApiEnquiry(updated, await listTemplates(caller.db), caller.brand) });
+  const [templates, signature] = await Promise.all([listTemplates(caller.db), getSignature(caller.db)]);
+  return apiJson({ data: toApiEnquiry(updated, templates, caller.brand, signature) });
 }

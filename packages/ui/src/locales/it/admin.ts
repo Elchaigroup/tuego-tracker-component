@@ -2,6 +2,18 @@ import type { Dictionary } from "../../i18n";
 
 /** Enquiries list, enquiry detail and Settings pages. */
 export const ADMIN: Dictionary = {
+  "Email signature": "Firma email",
+  "Signature saved. It will be included in future replies.": "Firma salvata. Sarà inclusa nelle prossime risposte.",
+  "One signature for all {brand} replies, including the fallback. Upload your HTML signature or paste it below, then save.": "Una firma per tutte le risposte di {brand}, inclusa quella predefinita. Carica la firma HTML o incollala qui sotto, poi salva.",
+  "Upload HTML signature": "Carica firma HTML",
+  "Signature HTML": "HTML della firma",
+  "Plain-text signature": "Firma in testo semplice",
+  "Save signature": "Salva firma",
+  "Signature preview": "Anteprima della firma",
+  "No signature set.": "Nessuna firma impostata.",
+  "Choose an HTML file smaller than 50 KB.": "Scegli un file HTML inferiore a 50 KB.",
+  "Clear signature fields": "Svuota i campi della firma",
+  "The plain-text version is used by email clients that do not show HTML. Clear both fields and save to remove the signature.": "La versione in testo semplice viene usata dai client email che non mostrano HTML. Svuota entrambi i campi e salva per rimuovere la firma.",
   // Enquiries list
   "1 enquiry. Spam is hidden unless you include it.": "1 richiesta. Lo spam è nascosto, a meno che tu non lo includa.",
   "{n} enquiries. Spam is hidden unless you include it.": "{n} richieste. Lo spam è nascosto, a meno che tu non lo includa.",

@@ -136,7 +136,16 @@ export const apiKeys = pgTable("api_keys", {
   revokedAt: ts("revoked_at"),
 });
 
-/** What the team replies to a client, by the topic the client chose (a Workflow) or "default". {placeholders} are filled per enquiry. */
+/** One administrator-managed signature per brand schema, shared by all reply topics. */
+export const replySignatures = pgTable("reply_signatures", {
+  id: text("id").primaryKey(),
+  html: text("html").notNull(),
+  text: text("text").notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** What the team replies to a client, by topic or "default". Placeholders are filled per enquiry. */
 export const replyTemplates = pgTable("reply_templates", {
   topic: text("topic").primaryKey(),
   subject: text("subject").notNull(),
