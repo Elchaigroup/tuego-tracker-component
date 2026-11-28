@@ -3,6 +3,7 @@
 Enquiry review and ad reporting for the TUEGO campaigns run by Elchai Group. It is the source of truth for walkthrough enquiries and their qualification, and it reports **cost per qualified enquiry** (campaign spend ÷ unique qualified contacts) against the **US$200** benchmark, by campaign and creative.
 
 - **Ingest:** the marketing site posts each "Book a walkthrough" form to `POST /api/ingest/enquiries` ([contract](docs/ingest-contract.md)).
+- **Team API:** the mail team's system reads new enquiries with the reply to send from `GET /api/v1/enquiries` and marks them replied ([guide](docs/team-api.md)). Replies per topic and API keys are in Settings → Replies.
 - **Review:** reviewers (@elchaigroup.com Google accounts on an allowlist) qualify each enquiry; every change is audited.
 - **Ad data:** syncs every 30 minutes from the LinkedIn Marketing API and Google Ads API (Meta built, switched off): campaign status, spend, impressions, clicks, video views and reported conversions ([how to connect](docs/connect-platforms.md)).
 - **Site traffic:** daily GA4 sessions through a read-only service account, matched to campaigns and creatives.

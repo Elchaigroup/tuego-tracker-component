@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AuditLog, EnquiryTable, EnquiryReview } from "@tuego/ui";
+import { eq } from "drizzle-orm";
+import { AuditLog, EnquiryTable, EnquiryReview, formatDateTime } from "@tuego/ui";
+import { enquiries } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
@@ -27,11 +29,15 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const [data, reviewers, { t }] = await Promise.all([getEnquiry(db, id), listReviewers(getDb()), getT()]);
   if (!data) notFound();
   const { enquiry, siblings, audit, campaign } = data;
+  const [reply] = await db.select({ at: enquiries.repliedAt, by: enquiries.repliedBy }).from(enquiries).where(eq(enquiries.id, enquiry.id)).limit(1);
   return (
     <div className="stack">
       <p>
         <Link href="/enquiries">← {t("All enquiries")}</Link>
       </p>
+      {reply?.at && (
+        <p className="banner">{t("The mail team emailed this client on {when} ({by}).", { when: formatDateTime(reply.at), by: reply.by ?? "—" })}</p>
+      )}
       <EnquiryReview
         enquiry={enquiry}
         reviewers={reviewers.filter((r) => r.active || r.email === enquiry.review.reviewer).map((r) => ({ email: r.email, name: r.name }))}

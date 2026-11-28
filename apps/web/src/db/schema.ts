@@ -109,6 +109,10 @@ export const enquiries = pgTable(
     reviewedAt: ts("reviewed_at"),
     updatedAt: ts("updated_at").notNull().defaultNow(),
     isSample: boolean("is_sample").notNull().default(false),
+
+    /** Set when the team's mail system reports it has emailed the client (POST /api/v1/enquiries/{id}/replied). */
+    repliedAt: ts("replied_at"),
+    repliedBy: text("replied_by"),
   },
   (t) => [
     index("enquiries_submitted_at_idx").on(t.submittedAt),
@@ -117,6 +121,28 @@ export const enquiries = pgTable(
     index("enquiries_status_idx").on(t.status),
   ],
 );
+
+/** Keys for the team API (/api/v1). Only a SHA-256 hash is stored; the key itself is shown once, when it is created. */
+export const apiKeys = pgTable("api_keys", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  /** First characters of the key, so people can tell keys apart. */
+  keyPrefix: text("key_prefix").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: ts("last_used_at"),
+  revokedAt: ts("revoked_at"),
+});
+
+/** What the team replies to a client, by the topic the client chose (a Workflow) or "default". {placeholders} are filled per enquiry. */
+export const replyTemplates = pgTable("reply_templates", {
+  topic: text("topic").primaryKey(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
 
 /** Who changed what and when. */
 export const auditLog = pgTable(

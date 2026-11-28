@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PLATFORMS, LABELS } from "@tuego/core";
 import { AnalyticsStatusCard, CampaignStatusBadge, ConnectorStatusCard, ReviewerList, campaignState, formatDateTime, type Translate } from "@tuego/ui";
 import { getDb } from "@/db/client";
@@ -204,6 +205,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
         )}
+      </section>
+
+      <section className="tt-card">
+        <div className="tt-panel-head">
+          <h3 className="tt-h3">{t("Replies and team API")}</h3>
+          <Link href="/settings/replies" className="tt-link-quiet">
+            {t("Open →")}
+          </Link>
+        </div>
+        <p className="tt-sub">{t("The reply the mail team sends each client, by topic, and the API keys their system uses to read new enquiries.")}</p>
       </section>
 
       <section className="tt-card">

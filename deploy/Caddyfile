@@ -2,8 +2,8 @@
 	encode zstd gzip
 
 	# Open to the outside: the site's enquiry endpoint, OAuth callbacks from the ad platforms,
-	# the cron trigger (protected by CRON_SECRET) and the health check.
-	@public path /api/ingest/* /api/connect/*/callback /api/cron/* /api/health /_next/static/*
+	# the cron trigger (protected by CRON_SECRET), the team API (protected by its API keys) and the health check.
+	@public path /api/ingest/* /api/connect/*/callback /api/cron/* /api/v1/* /api/health /_next/static/*
 	handle @public {
 		reverse_proxy web:3210
 	}
