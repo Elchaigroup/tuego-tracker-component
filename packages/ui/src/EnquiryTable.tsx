@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
-import { formatDateTime } from "./format";
+import { formatDubaiDateTime } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
@@ -62,7 +62,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
         <tbody>
           {enquiries.map((e) => (
             <tr key={e.id} className={e.isSpam ? "tt-row-muted" : undefined}>
-              <td className="tt-nowrap">{formatDateTime(e.submittedAt)}</td>
+              <td className="tt-nowrap">{formatDubaiDateTime(e.submittedAt)}</td>
               <td>
                 {link(e, <strong>{e.fullName}</strong>)}
                 <div className="tt-sub">

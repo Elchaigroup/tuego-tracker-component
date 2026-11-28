@@ -109,7 +109,7 @@ describe("sync service and dashboard", () => {
     expect(c.campaignStatus).toBe("ACTIVE");
     expect(c.qualifiedContacts).toBe(1); // only the audit test's enquiry was qualified
     expect(c.costPerQualified).toBe(500);
-    expect(c.overBenchmark).toBe(true);
+    expect(c.overBenchmark).toBe(false);
   });
 
   it("matches enquiries to a campaign by the tags read from its ads, with no manual tag", async () => {
@@ -125,7 +125,7 @@ describe("sync service and dashboard", () => {
     expect(c.utmCampaign).toBe("tuego_launch");
     expect(c.qualifiedContacts).toBe(1);
     const { loadCampaignIndex, resolveCampaign } = await import("@/server/campaigns");
-    expect(resolveCampaign(await loadCampaignIndex(db), "TUEGO_LAUNCH")?.id).toBe("111");
+    expect(resolveCampaign(await loadCampaignIndex(db), { utmSource: "linkedin", utmMedium: "paid_social", utmCampaign: "TUEGO_LAUNCH" })?.id).toBe("111");
   });
 
   it("records a failed job with the error when the platform API fails", async () => {

@@ -9,11 +9,12 @@ export interface CampaignPerformanceProps {
   currency?: string;
   /** Show creative rows under each campaign. */
   showCreatives?: boolean;
+  showTotals?: boolean;
   t?: Translate;
 }
 
 /** Spend, clicks, platform conversions, enquiries and cost per qualified enquiry by campaign and creative. */
-export function CampaignPerformance({ report, currency = "USD", showCreatives = true, t = englishT }: CampaignPerformanceProps) {
+export function CampaignPerformance({ report, currency = "USD", showCreatives = true, showTotals = true, t = englishT }: CampaignPerformanceProps) {
   if (report.campaigns.length === 0) {
     return <p className="tt-empty">{t("No campaign data for this period. Connect a platform and run a sync.")}</p>;
   }
@@ -27,12 +28,15 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
             <th>{t("Impr.")}</th>
             <th>{t("Clicks")}</th>
             <th>CTR</th>
+            <th>{t("Outbound clicks")}</th>
+            <th>{t("Landing page views")}</th>
             <th>{t("Video views")}</th>
             <th>{t("Platform conv.")}</th>
-            {report.hasTraffic && <th>{t("Site sessions")}</th>}
+            <th>{t("GA4 sessions")}</th>
             <th>{t("Enquiries")}</th>
             <th>{t("Unique contacts")}</th>
             <th>{t("Qualified contacts")}</th>
+            <th>{t("Walkthroughs held")}</th>
             <th>{t("Cost / qualified")}</th>
           </tr>
         </thead>
@@ -51,7 +55,6 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                 }
                 m={c}
                 currency={currency}
-                traffic={report.hasTraffic}
                 t={t}
               />
               {showCreatives &&
@@ -67,21 +70,20 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                     }
                     m={cr}
                     currency={currency}
-                    traffic={report.hasTraffic}
                     t={t}
                   />
                 ))}
             </Fragment>
           ))}
         </tbody>
-        <tfoot>
-          <Row name={<strong>{t("Total (paid, matched)")}</strong>} m={report.totals} currency={currency} traffic={report.hasTraffic} t={t} />
-        </tfoot>
+        {showTotals && (
+          <tfoot>
+            <Row name={<strong>{t("Total (paid, matched)")}</strong>} m={report.totals} currency={currency} t={t} />
+          </tfoot>
+        )}
       </table>
       <p className="tt-sub">
-        {t("Cost per qualified enquiry = spend ÷ unique qualified contacts. Rows above the {benchmark} benchmark are highlighted.", {
-          benchmark: formatMoney(report.benchmark, currency),
-        })}{" "}
+        {t("Cost per qualified enquiry = spend ÷ unique qualified contacts. A dash means the metric is unavailable.")}{" "}
         {t(
           report.unattributed.enquiries === 1
             ? "{n} enquiry ({q} qualified) did not match a synced campaign and is not in these rows."
@@ -96,25 +98,28 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
 
 type Metrics = Pick<
   CampaignRow,
-  "spend" | "impressions" | "clicks" | "videoViews" | "platformConversions" | "sessions" | "enquiries" | "uniqueContacts" | "qualifiedContacts" | "costPerQualified" | "overBenchmark"
+  "spend" | "impressions" | "clicks" | "videoViews" | "platformConversions" | "outboundClicks" | "landingPageViews" | "measuredSessions" | "walkthroughsHeld" | "enquiries" | "uniqueContacts" | "qualifiedContacts" | "costPerQualified"
 >;
 
-function Row({ name, m, currency, nested, traffic, t }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean; traffic?: boolean; t: Translate }) {
+function Row({ name, m, currency, nested, t }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean; t: Translate }) {
   return (
-    <tr className={cx(nested && "tt-row-nested", m.overBenchmark && "tt-row-over")}>
+    <tr className={cx(nested && "tt-row-nested")}>
       <td>{name}</td>
       <td>{formatMoney(m.spend, currency)}</td>
       <td>{formatInt(m.impressions)}</td>
       <td>{formatInt(m.clicks)}</td>
       <td>{formatPct(ctr(m.clicks, m.impressions))}</td>
+      <td>{formatInt(m.outboundClicks)}</td>
+      <td>{formatInt(m.landingPageViews)}</td>
       <td>{formatInt(m.videoViews)}</td>
       <td>{formatInt(Math.round(m.platformConversions * 100) / 100)}</td>
-      {traffic && <td>{formatInt(m.sessions)}</td>}
+      <td>{formatInt(m.measuredSessions)}</td>
       <td>{formatInt(m.enquiries)}</td>
       <td>{formatInt(m.uniqueContacts)}</td>
       <td>{formatInt(m.qualifiedContacts)}</td>
-      <td className={cx(m.overBenchmark && "tt-text-over")}>
-        {m.costPerQualified === null ? (m.overBenchmark ? t("No qualified yet") : "—") : formatMoney(m.costPerQualified, currency)}
+      <td>{formatInt(m.walkthroughsHeld)}</td>
+      <td>
+        {m.costPerQualified === null ? t("Not calculable") : formatMoney(m.costPerQualified, currency)}
       </td>
     </tr>
   );

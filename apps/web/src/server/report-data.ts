@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, lt, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { PLATFORMS, type DateRange, type PerformanceMetrics, type PerformanceReport, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
@@ -6,6 +6,7 @@ import { adCampaigns, adCreatives, adInsightsDaily, enquiries, jobs, siteTraffic
 import { env } from "@/lib/env";
 import { loadCampaignIndex, resolveCampaign } from "./campaigns";
 import { loadDailySeries, loadDashboard, previousRange, type DashboardData, type DailySeries } from "./reporting";
+import { dubaiDayEnd, dubaiDayStart } from "./report-calendar";
 
 // Everything the exports (PDF report and Excel workbook) show, for one period and the period before it.
 // Aggregates only: no names, emails, phone numbers or free text from enquiries, so an export can be shared.
@@ -223,7 +224,7 @@ export async function loadReportData(db: Db, range: DateRange): Promise<ReportDa
       decisionRole: breakdown((r) => r.decisionRole),
       workflowFit: breakdown((r) => r.workflowFit),
       source: breakdown((r) => (r.utmSource?.trim() || "(direct)").toLowerCase()),
-      campaign: breakdown((r) => resolveCampaign(index, r.utmCampaign)?.name ?? (r.utmCampaign ? `(unmatched) ${r.utmCampaign}` : "(no campaign tag)")),
+      campaign: breakdown((r) => resolveCampaign(index, r)?.name ?? (r.utmCampaign ? `(unmatched) ${r.utmCampaign}` : "(no campaign tag)")),
     },
     rawAds: rawAds.map((r) => ({
       ...r,
@@ -267,10 +268,11 @@ function enquiryFacts(db: Db, range: DateRange) {
       decisionRole: enquiries.decisionRole,
       workflowFit: enquiries.workflowFit,
       utmSource: enquiries.utmSource,
+      utmMedium: enquiries.utmMedium,
       utmCampaign: enquiries.utmCampaign,
       repeatContact: sql<boolean>`${exists(previousRealEnquiry)}`,
       isSpam: enquiries.isSpam,
     })
     .from(enquiries)
-    .where(and(eq(enquiries.isTest, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`));
+    .where(and(eq(enquiries.isTest, false), gte(enquiries.submittedAt, dubaiDayStart(range.from)), lt(enquiries.submittedAt, dubaiDayEnd(range.to))));
 }

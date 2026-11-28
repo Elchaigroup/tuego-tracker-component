@@ -20,21 +20,22 @@ describe("CostPerQualifiedEnquiryCard", () => {
 });
 
 describe("CampaignPerformance", () => {
-  it("highlights rows above the benchmark", () => {
+  it("shows performance without an unapproved budget threshold", () => {
     const report = buildPerformanceReport(
       [
         { platform: "linkedin", campaignId: "1", campaignName: "Expensive", utmCampaign: "exp", creativeId: null, utmContent: null, spend: 1000, impressions: 1, clicks: 1, conversions: 0 },
         { platform: "linkedin", campaignId: "2", campaignName: "Cheap", utmCampaign: "cheap", creativeId: null, utmContent: null, spend: 100, impressions: 1, clicks: 1, conversions: 0 },
       ],
       [
-        { contactId: "a", utmCampaign: "exp", utmContent: null, status: "qualified", isSpam: false },
-        { contactId: "b", utmCampaign: "cheap", utmContent: null, status: "qualified", isSpam: false },
+        { contactId: "a", utmSource: "linkedin", utmMedium: "paid_social", utmCampaign: "exp", utmContent: null, status: "qualified", isSpam: false },
+        { contactId: "b", utmSource: "linkedin", utmMedium: "paid_social", utmCampaign: "cheap", utmContent: null, status: "qualified", isSpam: false },
       ],
     );
     const { container } = render(<CampaignPerformance report={report} showCreatives={false} />);
     const over = [...container.querySelectorAll("tbody tr.tt-row-over")].map((r) => r.textContent);
-    expect(over).toHaveLength(1);
-    expect(over[0]).toContain("Expensive");
+    expect(over).toHaveLength(0);
+    expect(screen.getByText("Outbound clicks")).toBeTruthy();
+    expect(screen.getByText("Walkthroughs held")).toBeTruthy();
   });
 });
 

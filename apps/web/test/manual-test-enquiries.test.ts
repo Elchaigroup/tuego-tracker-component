@@ -31,15 +31,21 @@ describe("manual test classification", () => {
     const { db, close } = await testDb();
     try {
       const site = await seedSite(db);
-      const first = enquiryPayloadSchema.parse(payload());
+      const first = enquiryPayloadSchema.parse(payload({
+        submitted_at: "2026-11-19T20:00:00.000Z", // Midnight on the first day in Dubai.
+        consent: { analytics: false, marketing: false },
+      }));
       const second = enquiryPayloadSchema.parse(payload({ submitted_at: "2026-11-21T09:30:00.000Z" }));
       const meta = { ip: null, userAgent: null };
-      await ingestEnquiry(db, site, first, { ...meta, now: new Date(first.submitted_at) });
+      const firstMeta = { ...meta, now: new Date(first.submitted_at) };
+      const receipt = await ingestEnquiry(db, site, first, firstMeta);
+      expect(await ingestEnquiry(db, site, first, firstMeta)).toEqual({ created: false, result: receipt.result });
       const secondReceipt = await ingestEnquiry(db, site, second, { ...meta, now: new Date(second.submitted_at) });
       const entry = await findEnquiry(db, first.submission_id);
+      expect(entry).toMatchObject({ consentAnalytics: false, consentMarketing: false });
       await saveReview(db, {
-        enquiryId: entry.id, reviewer: null, status: "qualified", reason: "Demo booked", salesConversationHeld: true,
-        agreedNextStep: "Send the demo invitation", decisionRole: "decision_maker", workflowFit: "fits",
+        enquiryId: entry.id, reviewer: null, status: "qualified", reason: "Demo completed", salesConversationHeld: true, walkthroughHeld: true,
+        agreedNextStep: "Review the walkthrough findings", decisionRole: "decision_maker", workflowFit: "fits",
       }, actor);
       await db.insert(adCampaigns).values({ platform: "linkedin", id: "launch", name: "TUEGO Launch", utmCampaign: "tuego_launch" });
       await db.insert(adInsightsDaily).values({ platform: "linkedin", campaignId: "launch", date: range.from, spend: 120 });
@@ -49,11 +55,11 @@ describe("manual test classification", () => {
       const change = (isTest: boolean) => setEnquiryTestStatus(db, { enquiryId: entry.id, isTest }, actor);
       const before = await readReport();
       expect(before.all).toMatchObject({ enquiries: 2, qualifiedContacts: 1, repeatContacts: 1 });
-      expect(before.report.campaigns[0]).toMatchObject({ spend: 120, costPerQualified: 120 });
+      expect(before.report.campaigns[0]).toMatchObject({ spend: 120, costPerQualified: 120, walkthroughsHeld: 1 });
 
       expect(await change(true)).toBe("test_marked");
       expect(await change(true)).toBe("unchanged");
-      expect(await getEnquiry(db, entry.id)).toMatchObject({ canRestoreTest: true, enquiry: { test: true, review: { status: "qualified", reason: "Demo booked" } } });
+      expect(await getEnquiry(db, entry.id)).toMatchObject({ canRestoreTest: true, enquiry: { test: true, review: { status: "qualified", reason: "Demo completed" } } });
       expect((await listEnquiries(db, { test: "only" })).map((e) => e.id)).toEqual([entry.id]);
       expect((await listEnquiries(db, {})).map((e) => e.id)).not.toContain(entry.id);
       expect(await listAutomaticTestEnquiries(db)).toEqual([]);
@@ -61,7 +67,7 @@ describe("manual test classification", () => {
       expect((await listRecentLeads(db, range, "all")).counts).toEqual({ review: 1, qualified: 0, all: 1 });
       const excluded = await readReport();
       expect(excluded.all).toMatchObject({ enquiries: 1, qualifiedContacts: 0, repeatContacts: 0 });
-      expect(excluded.report.campaigns[0]).toMatchObject({ spend: 120, enquiries: 1, qualifiedContacts: 0, costPerQualified: null });
+      expect(excluded.report.campaigns[0]).toMatchObject({ spend: 120, enquiries: 1, qualifiedContacts: 0, costPerQualified: null, walkthroughsHeld: 0 });
       expect(excluded.daily.enquiries).toEqual([0, 1]);
       expect(await ingestEnquiry(db, site, second, meta)).toEqual({ created: false, result: secondReceipt.result });
 

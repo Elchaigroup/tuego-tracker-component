@@ -1,5 +1,6 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import {
+  addObservedCount,
   PLATFORMS,
   type DateRange,
   type JobRecord,
@@ -110,6 +111,8 @@ export class DbSyncService implements SyncService {
             row.spend = (row.spend ?? 0) + i.spend;
             row.impressions = (row.impressions ?? 0) + i.impressions;
             row.clicks = (row.clicks ?? 0) + i.clicks;
+            row.outboundClicks = addObservedCount(row.outboundClicks, i.outboundClicks);
+            row.landingPageViews = addObservedCount(row.landingPageViews, i.landingPageViews);
             row.videoViews = (row.videoViews ?? 0) + i.videoViews;
             row.conversions = (row.conversions ?? 0) + i.conversions;
           } else {
@@ -122,6 +125,8 @@ export class DbSyncService implements SyncService {
               currency: i.currency,
               impressions: i.impressions,
               clicks: i.clicks,
+              outboundClicks: i.outboundClicks ?? null,
+              landingPageViews: i.landingPageViews ?? null,
               videoViews: i.videoViews,
               conversions: i.conversions,
               jobId: job!.id,

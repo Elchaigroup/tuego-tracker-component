@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
-import { cx, formatDateTime, formatInt } from "./format";
+import { cx, formatDubaiDateTime, formatInt } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
@@ -604,7 +604,7 @@ export function LeadQualityList({
           {leads.map((l) => (
             <details key={l.id} className="tt-lead">
               <summary className="tt-lead-row">
-                <span className="tt-nowrap">{formatDateTime(l.submittedAt).replace(" UTC", "")}</span>
+                <span className="tt-nowrap">{formatDubaiDateTime(l.submittedAt)}</span>
                 <span>
                   <strong>{l.company}</strong>
                   {l.repeatContact && <span className="tt-tag">{t("Repeat")}</span>}

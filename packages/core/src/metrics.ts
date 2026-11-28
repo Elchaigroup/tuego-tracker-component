@@ -1,6 +1,9 @@
 import type { Platform, QualificationStatus } from "./types";
 
-/** The marketing lead's target: US$200 per unique qualified contact. */
+/** Historical value displayed by the tracker, in AED. */
+const HISTORICAL_TRACKER_REFERENCE_AED = 200;
+
+/** Legacy default for the standalone benchmark component. */
 export const COST_PER_QUALIFIED_BENCHMARK_USD = 200;
 
 /** Keys used to match site enquiries (utm_campaign, utm_content) to platform campaigns and creatives. */
@@ -8,6 +11,38 @@ export function matchKey(value: string | null | undefined): string | null {
   if (value == null) return null;
   const key = value.trim().toLowerCase();
   return key.length ? key : null;
+}
+
+const paidSources: Record<Platform, readonly string[]> = {
+  meta: ["meta", "facebook", "instagram", "fb", "ig"],
+  linkedin: ["linkedin"],
+  google_ads: ["google", "google_ads", "googleads", "youtube"],
+};
+const paidMedia = new Set(["paid", "paid_social", "paid-social", "paidsocial", "cpc", "ppc", "paid_search", "paid_video", "video"]);
+
+export function platformCampaignKey(platform: Platform, tag: string) {
+  return platform + ":" + tag;
+}
+
+export function paidCampaignKey(source: string | null | undefined, medium: string | null | undefined, campaign: string | null | undefined) {
+  const sourceKey = matchKey(source);
+  const campaignKey = matchKey(campaign);
+  if (!sourceKey || !campaignKey || !paidMedia.has(matchKey(medium) ?? "")) return null;
+  const platform = (Object.keys(paidSources) as Platform[]).find((key) => paidSources[key].includes(sourceKey));
+  return platform ? platformCampaignKey(platform, campaignKey) : null;
+}
+
+export function indexAttribution<T>(index: Map<string, T | null>, key: string, owner: T, same = Object.is) {
+  if (!index.has(key)) index.set(key, owner);
+  else {
+    const existing = index.get(key);
+    if (existing != null && !same(existing, owner)) index.set(key, null);
+  }
+}
+
+/** An unavailable source value makes the aggregate unavailable. */
+export function addObservedCount(total: number | null | undefined, value: number | null | undefined): number | null {
+  return total === null || value == null ? null : (total ?? 0) + value;
 }
 
 /** Spend ÷ unique qualified contacts. Null when there are no qualified contacts (undefined cost). */
@@ -38,6 +73,8 @@ export function ctr(clicks: number, impressions: number): number | null {
 }
 
 export interface InsightRow {
+  outboundClicks?: number | null;
+  landingPageViews?: number | null;
   platform: Platform;
   campaignId: string;
   campaignName: string;
@@ -57,6 +94,9 @@ export interface InsightRow {
 }
 
 export interface EnquiryRow {
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  walkthroughHeld?: boolean;
   contactId: string;
   utmCampaign: string | null;
   utmContent: string | null;
@@ -66,12 +106,18 @@ export interface EnquiryRow {
 
 /** Site sessions from web analytics (GA4), by the session's utm_campaign and utm_content. */
 export interface TrafficInput {
+  utmSource?: string | null;
+  utmMedium?: string | null;
   utmCampaign: string | null;
   utmContent: string | null;
   sessions: number;
 }
 
 export interface PerformanceMetrics {
+  outboundClicks?: number | null;
+  landingPageViews?: number | null;
+  measuredSessions?: number | null;
+  walkthroughsHeld?: number;
   spend: number;
   impressions: number;
   clicks: number;
@@ -108,7 +154,7 @@ export interface PerformanceReport {
   /** Totals across matched campaigns. Contacts are counted once even if they came through several campaigns. */
   totals: PerformanceMetrics;
   /** Non-spam enquiries whose utm_campaign matched no synced campaign (organic, direct, untagged links). */
-  unattributed: Pick<PerformanceMetrics, "enquiries" | "uniqueContacts" | "qualifiedContacts" | "sessions">;
+  unattributed: Pick<PerformanceMetrics, "enquiries" | "uniqueContacts" | "qualifiedContacts" | "sessions" | "walkthroughsHeld">;
   /** True when analytics traffic was supplied, so the sessions column means something. */
   hasTraffic: boolean;
   /** Totals per ad platform, each contact counted once per platform. */
@@ -116,8 +162,13 @@ export interface PerformanceReport {
 }
 
 const UNMATCHED_CREATIVE = "__unmatched__";
+const CAMPAIGN_LEVEL = "__campaign_level__";
 
 interface Bucket {
+  outboundClicks?: number | null;
+  landingPageViews?: number | null;
+  receivedSessions: boolean;
+  walkthroughsHeld: number;
   spend: number;
   impressions: number;
   clicks: number;
@@ -130,6 +181,8 @@ interface Bucket {
 }
 
 const emptyBucket = (): Bucket => ({
+  receivedSessions: false,
+  walkthroughsHeld: 0,
   spend: 0,
   impressions: 0,
   clicks: 0,
@@ -145,6 +198,8 @@ function addInsight(b: Bucket, row: InsightRow) {
   b.spend += row.spend;
   b.impressions += row.impressions;
   b.clicks += row.clicks;
+  b.outboundClicks = addObservedCount(b.outboundClicks, row.outboundClicks);
+  b.landingPageViews = addObservedCount(b.landingPageViews, row.landingPageViews);
   b.videoViews += row.videoViews ?? 0;
   b.conversions += row.conversions;
 }
@@ -153,14 +208,24 @@ function addEnquiry(b: Bucket, e: EnquiryRow) {
   b.enquiries += 1;
   b.contacts.add(e.contactId);
   if (e.status === "qualified") b.qualified.add(e.contactId);
+  if (e.walkthroughHeld) b.walkthroughsHeld += 1;
 }
 
-function finish(b: Bucket, benchmark: number): PerformanceMetrics {
+function addSessions(b: Bucket, count: number) {
+  b.sessions += count;
+  b.receivedSessions = true;
+}
+
+function finish(b: Bucket): PerformanceMetrics {
   const spend = round2(b.spend);
   return {
     spend,
     impressions: b.impressions,
     clicks: b.clicks,
+    outboundClicks: b.outboundClicks ?? null,
+    landingPageViews: b.landingPageViews ?? null,
+    measuredSessions: b.receivedSessions ? b.sessions : null,
+    walkthroughsHeld: b.walkthroughsHeld,
     videoViews: b.videoViews,
     platformConversions: b.conversions,
     sessions: b.sessions,
@@ -168,7 +233,7 @@ function finish(b: Bucket, benchmark: number): PerformanceMetrics {
     uniqueContacts: b.contacts.size,
     qualifiedContacts: b.qualified.size,
     costPerQualified: costPerQualified(spend, b.qualified.size),
-    overBenchmark: isOverBenchmark(spend, b.qualified.size, benchmark),
+    overBenchmark: false,
   };
 }
 
@@ -180,17 +245,17 @@ function finish(b: Bucket, benchmark: number): PerformanceMetrics {
 export function buildPerformanceReport(
   insights: InsightRow[],
   enquiries: EnquiryRow[],
-  benchmark = COST_PER_QUALIFIED_BENCHMARK_USD,
+  benchmark = HISTORICAL_TRACKER_REFERENCE_AED,
   traffic: TrafficInput[] = [],
 ): PerformanceReport {
   type CampaignAcc = {
     meta: Omit<CampaignPerformance, keyof PerformanceMetrics | "creatives">;
     bucket: Bucket;
     creatives: Map<string, { name: string; creativeId: string | null; utmContent: string | null; bucket: Bucket }>;
-    creativeByUtm: Map<string, string>;
+    creativeByUtm: Map<string, string | null>;
   };
   const campaigns = new Map<string, CampaignAcc>();
-  const campaignByUtm = new Map<string, string>();
+  const campaignByUtm = new Map<string, string | null>();
 
   for (const row of insights) {
     const key = `${row.platform}:${row.campaignId}`;
@@ -211,9 +276,9 @@ export function buildPerformanceReport(
       };
       campaigns.set(key, acc);
     }
-    for (const utm of keysOf(row.utmCampaign)) if (!campaignByUtm.has(utm)) campaignByUtm.set(utm, key);
+    for (const utm of keysOf(row.utmCampaign)) indexAttribution(campaignByUtm, platformCampaignKey(row.platform, utm), key);
     addInsight(acc.bucket, row);
-    const creativeKey = row.creativeId ?? UNMATCHED_CREATIVE;
+    const creativeKey = row.creativeId ?? CAMPAIGN_LEVEL;
     let creative = acc.creatives.get(creativeKey);
     if (!creative) {
       creative = {
@@ -224,7 +289,7 @@ export function buildPerformanceReport(
       };
       acc.creatives.set(creativeKey, creative);
     }
-    for (const utm of keysOf(row.utmContent)) if (!acc.creativeByUtm.has(utm)) acc.creativeByUtm.set(utm, creativeKey);
+    for (const utm of keysOf(row.utmContent)) indexAttribution(acc.creativeByUtm, utm, creativeKey);
     addInsight(creative.bucket, row);
   }
 
@@ -237,10 +302,27 @@ export function buildPerformanceReport(
     return b;
   };
 
+  const findCampaign = (row: Pick<EnquiryRow, "utmSource" | "utmMedium" | "utmCampaign">) => {
+    const key = paidCampaignKey(row.utmSource, row.utmMedium, row.utmCampaign);
+    const campaign = key ? campaignByUtm.get(key) : null;
+    return campaign ? campaigns.get(campaign) : undefined;
+  };
+
+  const findCreative = (acc: CampaignAcc, tag: string | null) => {
+    const key = acc.creativeByUtm.get(matchKey(tag) ?? "");
+    const matched = key ? acc.creatives.get(key) : undefined;
+    if (matched) return matched.bucket;
+    let unmatched = acc.creatives.get(UNMATCHED_CREATIVE);
+    if (!unmatched) {
+      unmatched = { name: "(no matching creative)", creativeId: null, utmContent: null, bucket: emptyBucket() };
+      acc.creatives.set(UNMATCHED_CREATIVE, unmatched);
+    }
+    return unmatched.bucket;
+  };
+
   for (const e of enquiries) {
     if (e.isSpam) continue;
-    const campaignKey = campaignByUtm.get(matchKey(e.utmCampaign) ?? "");
-    const acc = campaignKey ? campaigns.get(campaignKey) : undefined;
+    const acc = findCampaign(e);
     if (!acc) {
       addEnquiry(unattributed, e);
       continue;
@@ -248,32 +330,19 @@ export function buildPerformanceReport(
     addEnquiry(acc.bucket, e);
     addEnquiry(totals, e);
     addEnquiry(platformBucket(acc.meta.platform), e);
-    const creativeKey = acc.creativeByUtm.get(matchKey(e.utmContent) ?? "") ?? UNMATCHED_CREATIVE;
-    let creative = acc.creatives.get(creativeKey);
-    if (!creative) {
-      creative = { name: "(no matching creative)", creativeId: null, utmContent: null, bucket: emptyBucket() };
-      acc.creatives.set(creativeKey, creative);
-    }
-    addEnquiry(creative.bucket, e);
+    addEnquiry(findCreative(acc, e.utmContent), e);
   }
 
   for (const t of traffic) {
-    const campaignKey = campaignByUtm.get(matchKey(t.utmCampaign) ?? "");
-    const acc = campaignKey ? campaigns.get(campaignKey) : undefined;
+    const acc = findCampaign(t);
     if (!acc) {
-      unattributed.sessions += t.sessions;
+      addSessions(unattributed, t.sessions);
       continue;
     }
-    acc.bucket.sessions += t.sessions;
-    totals.sessions += t.sessions;
-    platformBucket(acc.meta.platform).sessions += t.sessions;
-    const creativeKey = acc.creativeByUtm.get(matchKey(t.utmContent) ?? "") ?? UNMATCHED_CREATIVE;
-    let creative = acc.creatives.get(creativeKey);
-    if (!creative) {
-      creative = { name: "(no matching creative)", creativeId: null, utmContent: null, bucket: emptyBucket() };
-      acc.creatives.set(creativeKey, creative);
-    }
-    creative.bucket.sessions += t.sessions;
+    addSessions(acc.bucket, t.sessions);
+    addSessions(totals, t.sessions);
+    addSessions(platformBucket(acc.meta.platform), t.sessions);
+    addSessions(findCreative(acc, t.utmContent), t.sessions);
   }
 
   const campaignRows: CampaignPerformance[] = [...campaigns.values()].map((acc) => {
@@ -281,6 +350,12 @@ export function buildPerformanceReport(
     pb.spend += acc.bucket.spend;
     pb.impressions += acc.bucket.impressions;
     pb.clicks += acc.bucket.clicks;
+    if (acc.bucket.impressions || acc.bucket.clicks || acc.bucket.spend) {
+      for (const bucket of [pb, totals]) {
+        bucket.outboundClicks = addObservedCount(bucket.outboundClicks, acc.bucket.outboundClicks);
+        bucket.landingPageViews = addObservedCount(bucket.landingPageViews, acc.bucket.landingPageViews);
+      }
+    }
     pb.videoViews += acc.bucket.videoViews;
     pb.conversions += acc.bucket.conversions;
     totals.spend += acc.bucket.spend;
@@ -290,27 +365,27 @@ export function buildPerformanceReport(
     totals.conversions += acc.bucket.conversions;
     return {
       ...acc.meta,
-      ...finish(acc.bucket, benchmark),
+      ...finish(acc.bucket),
       creatives: [...acc.creatives.values()]
         .map((c) => ({
           creativeId: c.creativeId,
           creativeName: c.name,
           utmContent: c.utmContent,
-          ...finish(c.bucket, benchmark),
+          ...finish(c.bucket),
         }))
         .sort((a, b) => b.spend - a.spend),
     };
   });
   campaignRows.sort((a, b) => b.spend - a.spend);
 
-  const u = finish(unattributed, benchmark);
+  const u = finish(unattributed);
   return {
     benchmark,
     campaigns: campaignRows,
-    totals: finish(totals, benchmark),
-    unattributed: { enquiries: u.enquiries, uniqueContacts: u.uniqueContacts, qualifiedContacts: u.qualifiedContacts, sessions: u.sessions },
+    totals: finish(totals),
+    unattributed: { enquiries: u.enquiries, uniqueContacts: u.uniqueContacts, qualifiedContacts: u.qualifiedContacts, sessions: u.sessions, walkthroughsHeld: u.walkthroughsHeld },
     hasTraffic: traffic.length > 0,
-    platforms: Object.fromEntries([...platformBuckets].map(([p, b]) => [p, finish(b, benchmark)])),
+    platforms: Object.fromEntries([...platformBuckets].map(([p, b]) => [p, finish(b)])),
   };
 }
 

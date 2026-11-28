@@ -5,6 +5,11 @@ import { mergeUtm, utmFrom } from "./utm";
 
 // Meta Marketing API insights. Built but switched off by default (META_ENABLED=false): Meta tagging is off for this release.
 
+function actionCount(actions: { action_type: string; value: string }[] | undefined, type: string): number | null {
+  const value = actions?.find((action) => action.action_type === type)?.value;
+  return value?.trim() && Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+}
+
 export interface MetaConfig {
   appId: string;
   appSecret: string;
@@ -129,7 +134,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         level: "ad",
         time_increment: "1",
         time_range: JSON.stringify({ since: range.from, until: range.to }),
-        fields: "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,actions,account_currency,date_start",
+        fields: "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,outbound_clicks,actions,account_currency,date_start",
         limit: "500",
       });
       const rows = await getAll<{
@@ -140,6 +145,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         spend?: string;
         impressions?: string;
         clicks?: string;
+        outbound_clicks?: { action_type: string; value: string }[];
         account_currency?: string;
         date_start: string;
         actions?: { action_type: string; value: string }[];
@@ -155,6 +161,8 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         currency: r.account_currency ?? "USD",
         impressions: num(r.impressions),
         clicks: num(r.clicks),
+        outboundClicks: actionCount(r.outbound_clicks, "outbound_click"),
+        landingPageViews: actionCount(r.actions, "landing_page_view"),
         videoViews: (r.actions ?? []).filter((a) => a.action_type === "video_view").reduce((s, a) => s + num(a.value), 0),
         conversions: (r.actions ?? []).filter((a) => conversionTypes.has(a.action_type)).reduce((s, a) => s + num(a.value), 0),
       }));

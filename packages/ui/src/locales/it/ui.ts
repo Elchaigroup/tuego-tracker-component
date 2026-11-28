@@ -2,6 +2,24 @@ import type { Dictionary } from "../../i18n";
 
 /** The shared components in packages/ui, plus every LABELS value from @tuego/core. */
 export const UI: Dictionary = {
+  "Outbound clicks": "Clic in uscita",
+  "Landing page views": "Caricamenti della landing",
+  "GA4 sessions": "Sessioni GA4",
+  "Walkthrough held": "Walkthrough svolto",
+  "Walkthroughs held": "Walkthrough svolti",
+  "Not calculable": "Non calcolabile",
+  "Platform goals can include video activity": "Gli obiettivi della piattaforma possono includere attività video",
+  "Historical tracker reference": "Riferimento storico del tracker",
+  "Historical tracker amount: {amount}. Campaign targets require separate approval.": "Valore storico del tracker pari a {amount}. Gli obiettivi vanno approvati per ciascuna campagna.",
+  "Cost per qualified contact is unavailable when there are no qualified contacts.": "Il costo per qualificato non è calcolabile senza contatti qualificati.",
+  "Cost per qualified enquiry = spend ÷ unique qualified contacts. A dash means the metric is unavailable.": "Il costo per qualificato è la spesa divisa per i contatti unici qualificati. Il trattino indica un dato non disponibile.",
+  "{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates": "{from} – {to} · variazioni rispetto a {prevFrom} – {prevTo} · richieste in ora di Dubai",
+  "All platforms. Enquiries are matched by paid source, campaign and creative tags.": "Tutte le piattaforme. Abbinamento per sorgente a pagamento, tag campagna e tag creatività.",
+  "{platform} only. Enquiries are matched by paid source, campaign and creative tags.": "Solo {platform}. Abbinamento per sorgente a pagamento, tag campagna e tag creatività.",
+  "Enquiry dates use Dubai time. Advertising and GA4 days follow their source. This report contains aggregate data.": "Le richieste seguono l’ora di Dubai. Annunci e GA4 seguono il calendario di origine. Il report mostra dati aggregati.",
+  "Enquiry dates use Dubai time. Advertising and GA4 days follow their source. The comparison uses the same number of calendar days.": "Le richieste seguono l’ora di Dubai. Annunci e GA4 seguono il calendario di origine. Il confronto copre lo stesso numero di giorni.",
+  "Enquiry dates use Dubai time. Advertising and GA4 days follow their source.": "Le richieste seguono l’ora di Dubai. Annunci e GA4 seguono il calendario di origine.",
+  "Enquiries and GA4 sessions are matched by paid source, campaign and creative tags. Missing or ambiguous campaign matches stay unattributed.": "Richieste e sessioni GA4 si abbinano per sorgente a pagamento, campagna e creatività. Gli abbinamenti mancanti o ambigui restano senza attribuzione.",
   // ---------- LABELS (packages/core/src/types.ts) ----------
   // city
   Dubai: "Dubai",

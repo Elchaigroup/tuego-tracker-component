@@ -6,7 +6,6 @@ import { getDb } from "@/db/client";
 import { getBrandId } from "@/lib/brand";
 import { brandById, isBrandId, type Brand } from "@/lib/brands";
 import { authorizeReport, parseReportParams } from "@/lib/report-access";
-import { goalsFor } from "@/server/benchmark";
 import { derive, loadReportData, type BreakdownDimension, type BreakdownRow, type ReportData, type ReportTotalsAllSources } from "@/server/report-data";
 import { lastDays } from "@/server/reporting";
 import { PrintButton } from "./PrintButton";
@@ -170,17 +169,7 @@ function campaignStatusLabel(t: Translate, status: string | null) {
 }
 
 function CostPerQualified({ m, t, f }: { m: PerformanceMetrics; t: Translate; f: Fmt }) {
-  if (m.costPerQualified == null) {
-    if (m.spend <= 0) return <>—</>;
-    return m.overBenchmark ? <span className="rp-bad-text">{t("None yet")} ↑</span> : <span className="rp-muted">{t("None yet")}</span>;
-  }
-  return m.overBenchmark ? (
-    <span className="rp-bad-text" title={t("Above benchmark")}>
-      {f.money(m.costPerQualified)} ↑
-    </span>
-  ) : (
-    <>{f.money(m.costPerQualified)}</>
-  );
+  return <>{m.costPerQualified == null ? t("Not calculable") : f.money(m.costPerQualified)}</>;
 }
 
 // ---------- 1. Cover ----------
@@ -226,8 +215,8 @@ function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
           <dd>{data.currency}</dd>
         </div>
         <div>
-          <dt>{t("Benchmark")}</dt>
-          <dd>{t("{amount} / qualified", { amount: f.money(data.benchmark) })}</dd>
+          <dt>{t("Historical tracker reference")}</dt>
+          <dd>{t("{amount} / qualified", { amount: f.int(data.benchmark) + " AED" })}</dd>
         </div>
       </dl>
 
@@ -251,7 +240,7 @@ function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
         <ol>
           {[
             t("Executive summary"),
-            t("Benchmark"),
+            t("Historical tracker reference"),
             t("Funnel conversion"),
             t("By platform"),
             t("Campaigns"),
@@ -274,7 +263,7 @@ function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
         </p>
       )}
       {data.currencies.length > 1 && <p className="rp-notice">{t("Spend comes in several currencies ({list}); totals add them as-is.", { list: data.currencies.join(", ") })}</p>}
-      <p className="rp-muted rp-small">{t("All dates and times are UTC. This report holds aggregates only, with no personal data.")}</p>
+      <p className="rp-muted rp-small">{t("Enquiry dates use Dubai time. Advertising and GA4 days follow their source. This report contains aggregate data.")}</p>
     </section>
   );
 }
@@ -303,18 +292,7 @@ function Summary({ data, t, f }: SectionProps) {
   const paid = t("Paid ads");
   const all = t("All sources");
   const matched = t("Paid, matched");
-  const bench = f.money(data.benchmark);
-
-  const cpqNote =
-    tot.costPerQualified == null ? (
-      tot.spend > 0 ? (
-        <span className={tot.overBenchmark ? "rp-bad-text" : "rp-muted"}>{t("Spent {amount}, none qualified yet", { amount: f.money(tot.spend) })}</span>
-      ) : undefined
-    ) : tot.overBenchmark ? (
-      <span className="rp-bad-text">↑ {t("Above the {benchmark} benchmark", { benchmark: bench })}</span>
-    ) : (
-      <span className="rp-good-text">✓ {t("Within the {benchmark} benchmark", { benchmark: bench })}</span>
-    );
+  const cpqNote = tot.costPerQualified == null ? t("Not calculable") : undefined;
 
   const kpis: KpiDef[] = [
     { label: t("Spend"), scope: paid, cur: tot.spend, prev: ptot.spend, fmt: f.money, tone: "neutral" },
@@ -384,17 +362,11 @@ function findings(data: ReportData, t: Translate, f: Fmt): string[] {
   const out: string[] = [];
   const tot = data.report.totals;
   const ptot = data.previousReport.totals;
-  const bench = f.money(data.benchmark);
   const spenders = data.report.campaigns.filter((c) => c.spend > 0).sort((x, y) => y.spend - x.spend);
 
   if (tot.spend > 0) {
     if (tot.costPerQualified == null) out.push(t("Paid campaigns spent {amount} with no qualified contact yet.", { amount: f.money(tot.spend) }));
-    else
-      out.push(
-        tot.overBenchmark
-          ? t("Overall cost per qualified contact on paid campaigns is {amount}, above the {benchmark} benchmark.", { amount: f.money(tot.costPerQualified), benchmark: bench })
-          : t("Overall cost per qualified contact on paid campaigns is {amount}, within the {benchmark} benchmark.", { amount: f.money(tot.costPerQualified), benchmark: bench }),
-      );
+    else out.push(t("Cost per qualified contact on paid campaigns: {amount}.", { amount: f.money(tot.costPerQualified) }));
   }
 
   const top = spenders[0];
@@ -406,14 +378,6 @@ function findings(data: ReportData, t: Translate, f: Fmt): string[] {
         amount: f.money(top.spend),
         share: f.pct1(top.spend / tot.spend),
       }),
-    );
-
-  const best = spenders.filter((c) => c.costPerQualified != null).sort((x, y) => x.costPerQualified! - y.costPerQualified!)[0];
-  if (best && spenders.length > 1)
-    out.push(
-      best.overBenchmark
-        ? t("Lowest cost per qualified contact: {campaign} at {amount}, above the {benchmark} benchmark.", { campaign: best.campaignName, amount: f.money(best.costPerQualified), benchmark: bench })
-        : t("Lowest cost per qualified contact: {campaign} at {amount}, within the {benchmark} benchmark.", { campaign: best.campaignName, amount: f.money(best.costPerQualified), benchmark: bench }),
     );
 
   const none = spenders.filter((c) => c.qualifiedContacts === 0);
@@ -461,65 +425,9 @@ function findings(data: ReportData, t: Translate, f: Fmt): string[] {
 // ---------- 3. Benchmark ----------
 
 function Benchmark({ data, t, f }: SectionProps) {
-  const spenders = data.report.campaigns.filter((c) => c.spend > 0);
-  const { counts, rows } = goalsFor(data.report.campaigns, data.benchmark, f.money, t);
-  const stateLabel = { ok: `✓ ${t("On track")}`, risk: `! ${t("At risk")}`, off: `↑ ${t("Off track")}` };
   return (
-    <Section id="benchmark" n={2} title={t("Benchmark")} intro={t("Target cost per qualified contact: {benchmark}.", { benchmark: f.money(data.benchmark) })}>
-      <div className="rp-tiles rp-keep">
-        <div className="rp-tile">
-          <span className="rp-good-text">{stateLabel.ok}</span>
-          <strong>{counts.ok}</strong>
-        </div>
-        <div className="rp-tile">
-          <span>{stateLabel.risk}</span>
-          <strong>{counts.risk}</strong>
-        </div>
-        <div className="rp-tile">
-          <span className="rp-bad-text">{stateLabel.off}</span>
-          <strong>{counts.off}</strong>
-        </div>
-      </div>
-      <p className="rp-rules">
-        {t(
-          "On track: cost per qualified contact below 80% of the benchmark, or less than half the benchmark spent with no qualified contact yet. At risk: cost per qualified at 80% of the benchmark or more without going over it, or at least half the benchmark spent with no qualified contact yet. Off track: cost per qualified above the benchmark, or more than the benchmark spent with no qualified contact. Campaigns with no spend are left out.",
-        )}
-      </p>
-      {rows.length === 0 ? (
-        <Empty>{t("No campaign has spent yet.")}</Empty>
-      ) : (
-        <table className="rp-table">
-          <thead>
-            <tr>
-              <th className="rp-left">{t("Campaign")}</th>
-              <th className="rp-left">{t("Platform")}</th>
-              <th>{t("Spend")}</th>
-              <th>{t("Qualified|count")}</th>
-              <th>{t("Cost / qualified")}</th>
-              <th className="rp-left">{t("Status")}</th>
-              <th className="rp-left">{t("Detail")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const c = spenders[i]!;
-              return (
-                <tr key={c.key}>
-                  <td className="rp-name">{r.label}</td>
-                  <td className="rp-left">{platformLabel(t, c.platform)}</td>
-                  <td>{f.money(c.spend)}</td>
-                  <td>{f.int(c.qualifiedContacts)}</td>
-                  <td>
-                    <CostPerQualified m={c} t={t} f={f} />
-                  </td>
-                  <td className={`rp-left rp-nowrap ${r.state === "ok" ? "rp-good-text" : r.state === "off" ? "rp-bad-text" : ""}`}>{stateLabel[r.state]}</td>
-                  <td className="rp-left rp-muted">{r.current}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
+    <Section id="benchmark" n={2} title={t("Historical tracker reference")} intro={t("Historical tracker amount: {amount}. Campaign targets require separate approval.", { amount: f.int(data.benchmark) + " AED" })}>
+      <p>{t("Cost per qualified contact is unavailable when there are no qualified contacts.")}</p>
     </Section>
   );
 }
@@ -620,11 +528,14 @@ function OutcomeHead({ t, first }: { t: Translate; first: string }) {
     <thead>
       <tr>
         <th className="rp-left">{first}</th>
-        <th>{t("Site sessions")}</th>
+        <th>{t("Outbound clicks")}</th>
+        <th>{t("Landing page views")}</th>
+        <th>{t("GA4 sessions")}</th>
         <th>{t("Enquiries")}</th>
         <th>{t("Enquiry rate")}</th>
         <th>{t("Unique contacts")}</th>
         <th>{t("Qualified|count")}</th>
+        <th>{t("Walkthroughs held")}</th>
         <th>{t("Qualification rate")}</th>
         <th>{t("Cost / enquiry")}</th>
         <th>{t("Cost / qualified")}</th>
@@ -637,11 +548,14 @@ function OutcomeCells({ m, t, f }: { m: PerformanceMetrics; t: Translate; f: Fmt
   const d = derive(m);
   return (
     <>
-      <td>{f.int(m.sessions)}</td>
+      <td>{f.int(m.outboundClicks ?? null)}</td>
+      <td>{f.int(m.landingPageViews ?? null)}</td>
+      <td>{f.int(m.measuredSessions ?? null)}</td>
       <td>{f.int(m.enquiries)}</td>
       <td>{f.pct1(d.enquiryRate)}</td>
       <td>{f.int(m.uniqueContacts)}</td>
       <td>{f.int(m.qualifiedContacts)}</td>
+      <td>{f.int(m.walkthroughsHeld ?? null)}</td>
       <td>{f.pct1(d.qualificationRate)}</td>
       <td>{f.money(d.costPerEnquiry)}</td>
       <td>
@@ -693,7 +607,7 @@ function Platforms({ data, t, f }: SectionProps) {
             <OutcomeHead t={t} first={t("Platform")} />
             <tbody>
               {rows.map(({ p, m }) => (
-                <tr key={p} className={m.overBenchmark ? "rp-row-over" : undefined}>
+                <tr key={p}>
                   <th scope="row" className="rp-left">
                     {t(LABELS.platform[p])}
                   </th>
@@ -710,7 +624,7 @@ function Platforms({ data, t, f }: SectionProps) {
               </tr>
             </tfoot>
           </table>
-          <p className="rp-caption">{t("↑ marks a cost per qualified contact above the {benchmark} benchmark.", { benchmark: f.money(data.benchmark) })}</p>
+          <p className="rp-caption">{t("Cost per qualified contact is unavailable when there are no qualified contacts.")}</p>
         </>
       )}
     </Section>
@@ -759,7 +673,7 @@ function Campaigns({ data, t, f }: SectionProps) {
             <OutcomeHead t={t} first={t("Campaign")} />
             <tbody>
               {campaigns.map((c) => (
-                <tr key={c.key} className={c.overBenchmark ? "rp-row-over" : undefined}>
+                <tr key={c.key}>
                   <td className="rp-name">
                     <strong>{c.campaignName}</strong>
                     <div className="rp-sub">{platformLabel(t, c.platform)}</div>
@@ -777,7 +691,7 @@ function Campaigns({ data, t, f }: SectionProps) {
               </tr>
             </tfoot>
           </table>
-          <p className="rp-caption">{t("↑ marks a cost per qualified contact above the {benchmark} benchmark.", { benchmark: f.money(data.benchmark) })}</p>
+          <p className="rp-caption">{t("Cost per qualified contact is unavailable when there are no qualified contacts.")}</p>
           {data.report.unattributed.enquiries > 0 && (
             <p className="rp-caption">
               {t(
@@ -835,7 +749,7 @@ function Creatives({ data, t, f }: SectionProps) {
               </thead>
               <tbody>
                 {c.creatives.map((cr, i) => (
-                  <tr key={`${cr.creativeId ?? "none"}-${i}`} className={cr.overBenchmark ? "rp-row-over" : undefined}>
+                  <tr key={`${cr.creativeId ?? "none"}-${i}`}>
                     <td className="rp-name">
                       {creativeName(t, cr.creativeName)}
                       {cr.utmContent && <div className="rp-sub">utm_content: {cr.utmContent}</div>}
@@ -1152,7 +1066,7 @@ function BreakdownTable({ rows, title, label, total, t, f }: { rows: BreakdownRo
 
 // ---------- 11. Definitions ----------
 
-function Definitions({ data, t, f }: SectionProps) {
+function Definitions({ data, t }: SectionProps) {
   const items: [string, string][] = [
     [t("Spend"), t("Ad spend as reported by each platform for the period, in {currency}.", { currency: data.currency })],
     [t("CTR"), t("Clicks ÷ impressions.")],
@@ -1162,13 +1076,13 @@ function Definitions({ data, t, f }: SectionProps) {
     [t("Cost per enquiry"), t("Spend ÷ enquiries matched to paid campaigns.")],
     [t("Enquiry rate"), t("Enquiries ÷ clicks.")],
     [t("Qualified contacts"), t("Unique contacts a reviewer marked qualified. One contact counts once, however many enquiries they send.")],
-    [t("Cost per qualified enquiry"), t("Spend ÷ unique qualified contacts, compared with the {benchmark} benchmark.", { benchmark: f.money(data.benchmark) })],
+    [t("Cost per qualified enquiry"), t("Spend ÷ unique qualified contacts. Campaign targets require separate approval.")],
     [t("Qualification rate"), t("Qualified contacts ÷ unique contacts.")],
     [t("Repeat contacts"), t("Contacts with an enquiry flagged as a repeat of an earlier one.")],
     [
       t("Matching"),
       t(
-        "Enquiries and GA4 sessions are matched to a campaign by utm_campaign and to a creative by utm_content. A campaign matches the tags its ads use (read automatically from their landing URLs at every sync), its platform ID or its name, case-insensitive, or an override tag set in Settings.",
+        "Enquiries and GA4 sessions are matched by paid source, campaign and creative tags. Missing or ambiguous campaign matches stay unattributed.",
       ),
     ],
     [
@@ -1177,7 +1091,7 @@ function Definitions({ data, t, f }: SectionProps) {
         "Paid figures (spend, impressions, clicks, views and anything marked paid, matched) cover paid campaigns only. Figures marked all sources count every visit and enquiry, including organic, direct and untagged ones.",
       ),
     ],
-    [t("Dates and times"), t("All dates and times are UTC. The comparison period has the same number of days and ends the day before this period starts.")],
+    [t("Dates and times"), t("Enquiry dates use Dubai time. Advertising and GA4 days follow their source. The comparison uses the same number of calendar days.")],
     ["Google Analytics 4", t("Sessions, engaged sessions and key events come from Google Analytics 4. Users are summed per day, so a person who visits on several days is counted more than once.")],
     [t("Platform conversions"), t("As reported by each platform, under its own attribution rules. They are not used in any cost per enquiry or per qualified contact.")],
     [t("Exclusions"), t("Test enquiries (from preview deployments and test origins) and spam are left out of every figure.")],

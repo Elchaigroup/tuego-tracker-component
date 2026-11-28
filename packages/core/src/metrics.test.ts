@@ -59,6 +59,8 @@ const insight = (over: Partial<InsightRow>): InsightRow => ({
 
 const enquiry = (over: Partial<EnquiryRow>): EnquiryRow => ({
   contactId: "p1",
+  utmSource: "linkedin",
+  utmMedium: "paid_social",
   utmCampaign: "tuego_launch",
   utmContent: "video_a",
   status: "new",
@@ -87,7 +89,7 @@ describe("buildPerformanceReport", () => {
     expect(launch.uniqueContacts).toBe(3);
     expect(launch.qualifiedContacts).toBe(2);
     expect(launch.costPerQualified).toBe(375);
-    expect(launch.overBenchmark).toBe(true);
+    expect(launch.overBenchmark).toBe(false);
   });
 
   it("splits by creative using utm_content, case-insensitively", () => {
@@ -112,9 +114,9 @@ describe("buildPerformanceReport", () => {
     const report = buildPerformanceReport(insights, [
       enquiry({ contactId: "bot", status: "qualified", isSpam: true }),
       enquiry({ contactId: "org", utmCampaign: null, status: "qualified" }),
-      enquiry({ contactId: "p9", utmCampaign: "search_brand", status: "qualified" }),
+      enquiry({ contactId: "p9", utmSource: "google", utmMedium: "cpc", utmCampaign: "search_brand", status: "qualified" }),
     ]);
-    expect(report.unattributed).toEqual({ enquiries: 1, uniqueContacts: 1, qualifiedContacts: 1, sessions: 0 });
+    expect(report.unattributed).toEqual({ enquiries: 1, uniqueContacts: 1, qualifiedContacts: 1, sessions: 0, walkthroughsHeld: 0 });
     expect(report.totals.spend).toBe(850);
     expect(report.totals.qualifiedContacts).toBe(1);
     expect(report.totals.costPerQualified).toBe(850);
@@ -123,7 +125,7 @@ describe("buildPerformanceReport", () => {
   it("counts a contact once in totals even across campaigns", () => {
     const report = buildPerformanceReport(insights, [
       enquiry({ contactId: "p1", status: "qualified" }),
-      enquiry({ contactId: "p1", utmCampaign: "search_brand", status: "qualified" }),
+      enquiry({ contactId: "p1", utmSource: "google", utmMedium: "cpc", utmCampaign: "search_brand", status: "qualified" }),
     ]);
     expect(report.platforms.linkedin!.spend).toBe(750);
     expect(report.platforms.linkedin!.qualifiedContacts).toBe(1);
@@ -141,12 +143,12 @@ describe("buildPerformanceReport", () => {
 });
 
 describe("buildPerformanceReport aliases", () => {
-  it("matches a campaign by any of its keys (explicit tag, ID or name)", () => {
+  it("matches a campaign by any of its keys (explicit tag or ID)", () => {
     const report = buildPerformanceReport(
-      [insight({ utmCampaign: ["tuego_launch", "c1", "Launch"], utmContent: ["video_a", "cr1"], spend: 400 })],
+      [insight({ utmCampaign: ["tuego_launch", "c1"], utmContent: ["video_a", "cr1"], spend: 400 })],
       [
         enquiry({ contactId: "a", utmCampaign: "c1", utmContent: "cr1", status: "qualified" }),
-        enquiry({ contactId: "b", utmCampaign: "launch", utmContent: "video_a", status: "qualified" }),
+        enquiry({ contactId: "b", utmCampaign: "tuego_launch", utmContent: "video_a", status: "qualified" }),
       ],
     );
     expect(report.unattributed.enquiries).toBe(0);
@@ -163,8 +165,8 @@ describe("buildPerformanceReport traffic", () => {
       [],
       undefined,
       [
-        { utmCampaign: "TUEGO_LAUNCH", utmContent: "cr1", sessions: 30 },
-        { utmCampaign: "c1", utmContent: null, sessions: 5 },
+        { utmSource: "LinkedIn", utmMedium: "paid_social", utmCampaign: "TUEGO_LAUNCH", utmContent: "cr1", sessions: 30 },
+        { utmSource: "linkedin", utmMedium: "paid_social", utmCampaign: "c1", utmContent: null, sessions: 5 },
         { utmCampaign: null, utmContent: null, sessions: 200 },
       ],
     );
@@ -176,4 +178,36 @@ describe("buildPerformanceReport traffic", () => {
     expect(report.unattributed.sessions).toBe(200);
     expect(report.hasTraffic).toBe(true);
   });
+});
+
+
+it("keeps missing and ambiguous campaign or creative tags unresolved", () => {
+  const report = buildPerformanceReport([
+    insight({}),
+    insight({ platform: "meta", campaignId: "m1", creativeId: "m1a" }),
+    insight({ platform: "meta", campaignId: "m1", creativeId: "m1b" }),
+    insight({ platform: "meta", campaignId: "m1", utmCampaign: ["m1", "duplicate"], creativeId: "m1a" }),
+    insight({ platform: "meta", campaignId: "m2", utmCampaign: "duplicate" }),
+  ], [
+    enquiry({ contactId: "paid", utmSource: "meta", walkthroughHeld: true }),
+    enquiry({ contactId: "ambiguous", utmSource: "meta", utmCampaign: "duplicate" }),
+    enquiry({ contactId: "organic", utmMedium: "organic" }),
+    enquiry({ contactId: "unknown", utmSource: null }),
+  ]);
+  const meta = report.campaigns.find((campaign) => campaign.campaignId === "m1")!;
+  expect(meta).toMatchObject({ enquiries: 1, walkthroughsHeld: 1 });
+  expect(meta.creatives.find((creative) => creative.creativeName === "(no matching creative)"))
+    .toMatchObject({ enquiries: 1, walkthroughsHeld: 1 });
+  expect(report.platforms.linkedin!.enquiries).toBe(0);
+  expect(report.unattributed.enquiries).toBe(3);
+});
+
+it("distinguishes a measured zero from unavailable delivery and session counts", () => {
+  const report = buildPerformanceReport([
+    insight({ impressions: 100, outboundClicks: 0, landingPageViews: 0 }),
+    insight({ creativeId: "cr2", impressions: 20, outboundClicks: 4 }),
+  ], [], undefined, [{ utmSource: "linkedin", utmMedium: "paid_social", utmCampaign: "tuego_launch", utmContent: "video_a", sessions: 0 }]);
+  const campaign = report.campaigns[0]!;
+  expect(campaign).toMatchObject({ outboundClicks: 4, landingPageViews: null, measuredSessions: 0, costPerQualified: null });
+  expect(campaign.creatives.find((creative) => creative.creativeId === "cr2")?.measuredSessions).toBeNull();
 });

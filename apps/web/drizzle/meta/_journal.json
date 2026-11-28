@@ -57,6 +57,13 @@
       "when": 1795849680919,
       "tag": "0007_team_api",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795853594316,
+      "tag": "0008_campaign_measurement",
+      "breakpoints": true
     }
   ]
 }

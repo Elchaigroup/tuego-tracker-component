@@ -10,6 +10,7 @@ const FIELD_LABELS: Record<string, string> = {
   status: "Qualification status",
   reason: "Qualification reason",
   salesConversationHeld: "Sales conversation held",
+  walkthroughHeld: "Walkthrough held",
   agreedNextStep: "Agreed next step",
   decisionRole: "Role in the decision",
   workflowFit: "Workflow fit",

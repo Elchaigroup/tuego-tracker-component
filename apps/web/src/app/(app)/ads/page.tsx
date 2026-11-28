@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { LABELS, PLATFORMS, costPerQualified, isOverBenchmark, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
-import { BenchmarkTracker, CampaignPerformance, KpiStrip, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
+import { LABELS, PLATFORMS, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
+import { CampaignPerformance, KpiStrip, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
 import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 import { PlatformCard } from "@/components/PlatformCard";
-import { goalsFor } from "@/server/benchmark";
 import { lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 
@@ -38,16 +37,6 @@ const isOpen = (c: CampaignRow) => {
   return s === "active" || s === "unknown";
 };
 
-/** Totals of the campaigns on one tab. A contact who enquired through two campaigns counts in both. */
-function sumMetrics(rows: CampaignRow[], benchmark: number): PerformanceMetrics {
-  const keys = ["spend", "impressions", "clicks", "videoViews", "platformConversions", "sessions", "enquiries", "uniqueContacts", "qualifiedContacts"] as const;
-  const m = { ...NO_DATA };
-  for (const r of rows) for (const k of keys) m[k] += r[k];
-  m.costPerQualified = costPerQualified(m.spend, m.qualifiedContacts);
-  m.overBenchmark = isOverBenchmark(m.spend, m.qualifiedContacts, benchmark);
-  return m;
-}
-
 /** The detail behind the Overview: every campaign and creative, by platform, with the period compared to the one before. */
 export default async function PaidAdsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -74,7 +63,6 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
   const money = (v: number) => formatMoney(v, currency);
   const campaigns = report.campaigns.filter((c) => !platform || c.platform === platform);
-  const { counts, rows } = goalsFor(campaigns, report.benchmark, money, t);
   const status = sp.status === "closed" ? "closed" : "open";
   const openCampaigns = campaigns.filter(isOpen);
   const closedCampaigns = campaigns.filter((c) => !isOpen(c));
@@ -96,17 +84,19 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
       label: t("Platform conversions"),
       value: formatInt(Math.round(m.platformConversions)),
       change: pctChange(m.platformConversions, b.platformConversions),
-      hint: t("As reported by the platform"),
+      hint: t("Platform goals can include video activity"),
     },
+    { label: t("Outbound clicks"), value: formatInt(m.outboundClicks) },
+    { label: t("Landing page views"), value: formatInt(m.landingPageViews) },
+    { label: t("GA4 sessions"), value: formatInt(m.measuredSessions) },
+    { label: t("Walkthroughs held"), value: formatInt(m.walkthroughsHeld) },
     { label: t("Enquiries"), value: formatInt(m.enquiries), change: pctChange(m.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
     { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: pctChange(m.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
     {
       label: t("Cost / qualified"),
-      value: m.costPerQualified == null ? "—" : money(m.costPerQualified),
+      value: m.costPerQualified == null ? t("Not calculable") : money(m.costPerQualified),
       change: pctChange(m.costPerQualified, b.costPerQualified),
       lowerIsBetter: true,
-      alert: m.overBenchmark,
-      hint: t("Benchmark {amount}", { amount: money(report.benchmark) }),
     },
   ];
 
@@ -120,7 +110,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
         <div>
           <h1>{t("Paid ads")}</h1>
           <p className="muted">
-            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · UTC", {
+            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
               from: shortDate(range.from),
               to: shortDate(range.to),
               prevFrom: shortDate(prev.from),
@@ -155,13 +145,13 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
         items={kpis}
         caption={
           platform
-            ? t("{platform} only. Enquiries are matched to campaigns by utm_campaign.", { platform: t(LABELS.platform[platform]) })
-            : t("All platforms. Enquiries are matched to campaigns by utm_campaign.")
+            ? t("{platform} only. Enquiries are matched by paid source, campaign and creative tags.", { platform: t(LABELS.platform[platform]) })
+            : t("All platforms. Enquiries are matched by paid source, campaign and creative tags.")
         }
         t={t}
       />
 
-      <div className="tt-panels tt-panels-2">
+      <div>
         <TrendChart
           title={platform ? t("{platform} trend", { platform: t(LABELS.platform[platform]) }) : t("Trends")}
           dates={series.dates}
@@ -176,13 +166,6 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
           ]}
           t={t}
         />
-        <section className="tt-card">
-          <div className="tt-panel-head">
-            <h3 className="tt-h3">{t("Benchmark tracking")}</h3>
-            <span className="tt-pill">{t("{amount} / qualified", { amount: money(report.benchmark) })}</span>
-          </div>
-          <BenchmarkTracker counts={counts} rows={rows} t={t} />
-        </section>
       </div>
 
       <section className="tt-card" id="campaigns">
@@ -207,7 +190,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
               : t("No paused or ended campaigns in this period.")}
           </p>
         ) : (
-          <CampaignPerformance report={{ ...report, campaigns: tabCampaigns, totals: sumMetrics(tabCampaigns, report.benchmark) }} currency={currency} t={t} />
+          <CampaignPerformance report={{ ...report, campaigns: tabCampaigns, totals: m }} showTotals={tabCampaigns.length === campaigns.length} currency={currency} t={t} />
         )}
       </section>
 

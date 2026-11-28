@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS } from "@tuego/core";
 import {
-  BenchmarkTracker,
   CampaignStatusBadge,
   ChannelBars,
   FunnelChart,
@@ -20,7 +19,6 @@ import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { listRecentLeads } from "@/server/enquiries";
 import { lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
-import { goalsFor } from "@/server/benchmark";
 import { recentJobs } from "@/server/sync-service";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 
@@ -81,19 +79,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     { label: t("Impressions"), value: formatInt(tot.impressions), change: pctChange(tot.impressions, p.impressions), hint: t("Paid ads") },
     { label: t("Clicks"), value: formatInt(tot.clicks), change: pctChange(tot.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
     { label: t("Video views"), value: formatInt(tot.videoViews), change: pctChange(tot.videoViews, p.videoViews), hint: t("Paid ads") },
-    { label: t("Site sessions"), value: formatInt(sessionsAll), change: pctChange(sessionsAll, sessionsAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.sessions) }) },
+    { label: t("Site sessions"), value: formatInt(report.hasTraffic ? sessionsAll : null), change: report.hasTraffic && before.report.hasTraffic ? pctChange(sessionsAll, sessionsAllBefore) : null, hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }) },
     { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: pctChange(data.allEnquiries, before.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
     { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: pctChange(qualifiedAll, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
     {
       label: t("Cost / qualified"),
-      value: tot.costPerQualified == null ? "—" : money(tot.costPerQualified),
+      value: tot.costPerQualified == null ? t("Not calculable") : money(tot.costPerQualified),
       change: pctChange(tot.costPerQualified, p.costPerQualified),
       lowerIsBetter: true,
-      alert: tot.overBenchmark,
-      hint:
-        tot.costPerQualified == null && tot.spend > 0
-          ? t("{spent} spent, none qualified yet · target {target}", { spent: money(tot.spend), target: money(report.benchmark) })
-          : t("Target {target}", { target: money(report.benchmark) }),
     },
   ];
 
@@ -112,7 +105,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     .map((pl) => ({ label: t(LABELS.platform[pl]), value: report.platforms[pl]?.spend ?? 0, display: money(report.platforms[pl]?.spend ?? 0) }))
     .sort((a, b) => b.value - a.value);
 
-  const { counts: goalCounts, rows: goalRows } = goalsFor(report.campaigns, report.benchmark, money, t);
   const top = [...report.campaigns].sort((x, y) => y.spend - x.spend).slice(0, 5);
   const synced = sp.synced?.match(/^(\d+)of(\d+)$/);
   const [sampleBefore, sampleAfter] = t("This period includes synthetic records from the seed script. Run {cmd} to remove them.").split("{cmd}");
@@ -124,7 +116,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <div>
           <h1>{t("Campaign performance")}</h1>
           <p className="muted">
-            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · UTC", {
+            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
               from: shortDate(range.from),
               to: shortDate(range.to),
               prevFrom: shortDate(prev.from),
@@ -212,7 +204,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 </thead>
                 <tbody>
                   {top.map((c) => (
-                    <tr key={c.key} className={c.overBenchmark ? "tt-row-over" : undefined}>
+                    <tr key={c.key}>
                       <td>
                         <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} t={t} />
                         <div className="tt-sub">{t(LABELS.platform[c.platform])}</div>
@@ -220,7 +212,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                       <td>{money(c.spend)}</td>
                       <td>{formatInt(c.clicks)}</td>
                       <td>{formatInt(c.qualifiedContacts)}</td>
-                      <td>{c.costPerQualified == null ? (c.overBenchmark ? t("None yet") : "—") : money(c.costPerQualified)}</td>
+                      <td>{c.costPerQualified == null ? t("Not calculable") : money(c.costPerQualified)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -229,13 +221,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           )}
         </section>
 
-        <section className="tt-card">
-          <div className="tt-panel-head">
-            <h3 className="tt-h3">{t("Benchmark tracking")}</h3>
-            <span className="tt-pill">{t("{amount} / qualified", { amount: money(report.benchmark) })}</span>
-          </div>
-          <BenchmarkTracker counts={goalCounts} rows={goalRows} t={t} />
-        </section>
       </div>
 
       <div className="tt-panels tt-panels-2">

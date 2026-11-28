@@ -72,6 +72,7 @@ export interface Review {
   status: QualificationStatus;
   reason: string | null;
   salesConversationHeld: boolean;
+  walkthroughHeld?: boolean;
   agreedNextStep: string | null;
   /** The contact's role in the buying decision. */
   decisionRole: DecisionRole;
@@ -133,6 +134,8 @@ export interface DailyInsight {
   currency: string;
   impressions: number;
   clicks: number;
+  outboundClicks?: number | null;
+  landingPageViews?: number | null;
   /** Video views as the platform defines them (LinkedIn video views, Google TrueView views, Meta 3-second views). */
   videoViews: number;
   conversions: number;

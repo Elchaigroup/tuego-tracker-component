@@ -5,7 +5,7 @@ import {
   WORKFLOW_FITS,
   type Enquiry,
 } from "@tuego/core";
-import { formatDateTime } from "./format";
+import { formatDubaiDateTime } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
 
@@ -73,7 +73,7 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
             </>
           )}
           <dt>{t("Submitted")}</dt>
-          <dd>{formatDateTime(e.submittedAt)}</dd>
+          <dd>{formatDubaiDateTime(e.submittedAt)}</dd>
           <dt>{t("Campaign")}</dt>
           <dd>
             {campaign && (
@@ -174,6 +174,11 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
             <label className="tt-check">
               <input type="checkbox" name="salesConversationHeld" defaultChecked={r.salesConversationHeld} />
               {t("Sales conversation held")}
+            </label>
+            <input type="hidden" name="recordWalkthroughOutcome" value="true" />
+            <label className="tt-check">
+              <input type="checkbox" name="walkthroughHeld" defaultChecked={r.walkthroughHeld} />
+              {t("Walkthrough held")}
             </label>
             <label>
               {t("Agreed next step")}

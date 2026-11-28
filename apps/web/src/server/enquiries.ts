@@ -14,6 +14,7 @@ import type { EnquiryFilterValues, EnquiryListItem } from "@tuego/ui";
 import type { Db } from "@/db/client";
 import { auditLog, contacts, enquiries, reviewers } from "@/db/schema";
 import { loadCampaignIndex, resolveCampaign } from "./campaigns";
+import { dubaiDayEnd, dubaiDayStart } from "./report-calendar";
 
 type Row = typeof enquiries.$inferSelect;
 const TEST_AUDIT_FIELD = "isTest";
@@ -26,8 +27,8 @@ export function filterConditions(f: EnquiryFilterValues): SQL[] {
   const where: SQL[] = [];
   const from = isDate(f.from);
   const to = isDate(f.to);
-  if (from) where.push(gte(enquiries.submittedAt, `${from}T00:00:00Z`));
-  if (to) where.push(lt(enquiries.submittedAt, sql`(${to}::date + 1)::timestamptz`));
+  if (from) where.push(gte(enquiries.submittedAt, dubaiDayStart(from)));
+  if (to) where.push(lt(enquiries.submittedAt, dubaiDayEnd(to)));
   if (f.campaign === "__none") where.push(isNull(enquiries.utmCampaign));
   else if (f.campaign) where.push(sql`lower(${enquiries.utmCampaign}) = lower(${f.campaign})`);
   const status = oneOf(QUALIFICATION_STATUSES, f.status);
@@ -60,7 +61,7 @@ export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500)
     .limit(limit);
   const index = await loadCampaignIndex(db);
   return rows.map(({ e, contactEnquiryCount }) => ({
-    campaign: resolveCampaign(index, e.utmCampaign),
+    campaign: resolveCampaign(index, e),
     id: e.id,
     submittedAt: e.submittedAt,
     fullName: e.fullName,
@@ -132,6 +133,7 @@ export function toEnquiry(e: Row): Enquiry {
       status: e.status,
       reason: e.reason,
       salesConversationHeld: e.salesConversationHeld,
+      walkthroughHeld: e.walkthroughHeld,
       agreedNextStep: e.agreedNextStep,
       decisionRole: e.decisionRole,
       workflowFit: e.workflowFit,
@@ -152,7 +154,7 @@ export async function getEnquiry(db: Db, id: string) {
       .orderBy(desc(enquiries.submittedAt)),
     listAudit(db, "enquiry", row.id),
   ]);
-  const campaign = resolveCampaign(await loadCampaignIndex(db), row.utmCampaign);
+  const campaign = resolveCampaign(await loadCampaignIndex(db), row);
   const canRestoreTest = row.isTest && audit.some((entry) => entry.field === TEST_AUDIT_FIELD && entry.to === true);
   return { enquiry: toEnquiry(row), siblings: siblings.map(toEnquiry), audit, campaign, canRestoreTest };
 }
@@ -229,6 +231,7 @@ export const reviewInputSchema = z.object({
   status: z.enum(QUALIFICATION_STATUSES),
   reason: text(2000),
   salesConversationHeld: z.boolean(),
+  walkthroughHeld: z.boolean().optional(),
   agreedNextStep: text(2000),
   decisionRole: z.enum(DECISION_ROLES),
   workflowFit: z.enum(WORKFLOW_FITS),
@@ -242,13 +245,14 @@ export function reviewInputFromForm(fd: FormData) {
     status: fd.get("status"),
     reason: fd.get("reason") ?? "",
     salesConversationHeld: fd.get("salesConversationHeld") === "on",
+    walkthroughHeld: fd.has("recordWalkthroughOutcome") ? fd.get("walkthroughHeld") === "on" : undefined,
     agreedNextStep: fd.get("agreedNextStep") ?? "",
     decisionRole: fd.get("decisionRole") ?? "unknown",
     workflowFit: fd.get("workflowFit") ?? "unknown",
   });
 }
 
-const REVIEW_FIELDS = ["reviewer", "status", "reason", "salesConversationHeld", "agreedNextStep", "decisionRole", "workflowFit"] as const;
+const REVIEW_FIELDS = ["reviewer", "status", "reason", "salesConversationHeld", "walkthroughHeld", "agreedNextStep", "decisionRole", "workflowFit"] as const;
 
 /** Save the review fields and write one audit entry per changed field. Returns the changed field names. */
 export async function saveReview(db: Db, input: ReviewInput, actor: string, people: Db = db): Promise<string[]> {
@@ -260,7 +264,7 @@ export async function saveReview(db: Db, input: ReviewInput, actor: string, peop
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(enquiries).where(eq(enquiries.id, input.enquiryId)).for("update").limit(1);
     if (!current) throw new Error("Enquiry not found");
-    const changed = REVIEW_FIELDS.filter((k) => current[k] !== input[k]);
+    const changed = REVIEW_FIELDS.filter((k) => input[k] !== undefined && current[k] !== input[k]);
     if (changed.length === 0) return [];
     const now = new Date().toISOString();
     await tx
@@ -279,8 +283,8 @@ export async function listRecentLeads(db: Db, range: { from: string; to: string 
   const base = [
     eq(enquiries.isSpam, false),
     eq(enquiries.isTest, false),
-    gte(enquiries.submittedAt, `${range.from}T00:00:00Z`),
-    lt(enquiries.submittedAt, sql`(${range.to}::date + 1)::timestamptz`),
+    gte(enquiries.submittedAt, dubaiDayStart(range.from)),
+    lt(enquiries.submittedAt, dubaiDayEnd(range.to)),
   ];
   const tabFilter = tab === "review" ? eq(enquiries.status, "new") : tab === "qualified" ? eq(enquiries.status, "qualified") : undefined;
   const [rows, counts] = await Promise.all([
@@ -300,7 +304,7 @@ export async function listRecentLeads(db: Db, range: { from: string; to: string 
   const index = await loadCampaignIndex(db);
   return {
     leads: rows.map((e) => ({
-      campaign: resolveCampaign(index, e.utmCampaign),
+      campaign: resolveCampaign(index, e),
       id: e.id,
       submittedAt: e.submittedAt,
       fullName: e.fullName,

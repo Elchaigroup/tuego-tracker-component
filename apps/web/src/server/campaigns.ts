@@ -1,4 +1,4 @@
-import { matchKey, type Platform } from "@tuego/core";
+import { indexAttribution, matchKey, paidCampaignKey, platformCampaignKey, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { adCampaigns } from "@/db/schema";
 
@@ -9,30 +9,27 @@ export interface CampaignRef {
   status: string | null;
 }
 
-export type CampaignIndex = Map<string, CampaignRef>;
+export type CampaignIndex = Map<string, CampaignRef | null>;
 
-/**
- * utm_campaign → synced campaign, using the same keys as reporting: the explicit tag, the tags read from the ads,
- * the platform ID, then the name.
- * Status is whatever the platform reported at the last sync.
- */
+/** Index explicit paid-platform tags and literal campaign IDs. Ambiguous tags stay unresolved. */
 export async function loadCampaignIndex(db: Db): Promise<CampaignIndex> {
   const rows = await db.select().from(adCampaigns);
   const index: CampaignIndex = new Map();
-  type Row = (typeof rows)[number];
-  const keySets: ((r: Row) => (string | null)[])[] = [(r) => [r.utmCampaign], (r) => r.detectedUtmCampaign ?? [], (r) => [r.id], (r) => [r.name]];
-  for (const keysOf of keySets) {
-    for (const r of rows) {
-      for (const value of keysOf(r)) {
-        const k = matchKey(value);
-        if (k && !index.has(k)) index.set(k, { platform: r.platform, id: r.id, name: r.name, status: r.status });
-      }
+  for (const row of rows) {
+    const ref = { platform: row.platform, id: row.id, name: row.name, status: row.status };
+    for (const value of [row.utmCampaign, ...(row.detectedUtmCampaign ?? []), row.id]) {
+      const key = matchKey(value);
+      if (key) indexAttribution(index, platformCampaignKey(row.platform, key), ref, (a, b) => a.id === b.id);
     }
   }
   return index;
 }
 
-export function resolveCampaign(index: CampaignIndex, utmCampaign: string | null | undefined): CampaignRef | null {
-  const k = matchKey(utmCampaign);
-  return k ? (index.get(k) ?? null) : null;
+export function resolveCampaign(index: CampaignIndex, tag: {
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+}): CampaignRef | null {
+  const key = paidCampaignKey(tag.utmSource, tag.utmMedium, tag.utmCampaign);
+  return key ? index.get(key) ?? null : null;
 }

@@ -144,7 +144,8 @@ describe("Excel workbook export", () => {
     const ctr = campaigns.getRow(2).getCell(h.indexOf("CTR") + 1);
     expect(typeof ctr.value).toBe("number");
     expect(ctr.numFmt).toBe("0.00%");
-    expect(campaigns.getRow(2).getCell(h.indexOf("Over benchmark") + 1).value).toBe("Yes");
+    expect(h).not.toContain("Over benchmark");
+    expect(h).toEqual(expect.arrayContaining(["Outbound clicks", "Landing page views", "GA4 sessions", "Walkthroughs held"]));
 
     const summary = wb.getWorksheet("Summary")!;
     const rows = summary.getSheetValues().slice(2) as unknown[][];

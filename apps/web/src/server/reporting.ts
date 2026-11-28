@@ -1,7 +1,8 @@
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { buildPerformanceReport, isoDate, type DateRange, type InsightRow, type PerformanceReport, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, enquiries, siteTrafficDaily } from "@/db/schema";
+import { dubaiDate, dubaiDayEnd, dubaiDayStart, REPORT_TIME_ZONE } from "./report-calendar";
 
 export interface DashboardData {
   range: DateRange;
@@ -15,7 +16,7 @@ export interface DashboardData {
 
 const compact = (...values: (string | null | undefined)[]) => values.filter((v): v is string => Boolean(v));
 
-/** Load spend and enquiries for the range and join them by utm_campaign / utm_content. Dates are UTC. */
+/** Join enquiries by paid source and UTM tags. Provider date buckets keep the source timezone. */
 export async function loadDashboard(db: Db, range: DateRange): Promise<DashboardData> {
   const insightRows = await db
     .select({
@@ -26,6 +27,8 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
       currency: adInsightsDaily.currency,
       impressions: adInsightsDaily.impressions,
       clicks: adInsightsDaily.clicks,
+      outboundClicks: adInsightsDaily.outboundClicks,
+      landingPageViews: adInsightsDaily.landingPageViews,
       videoViews: adInsightsDaily.videoViews,
       conversions: adInsightsDaily.conversions,
       isSample: adInsightsDaily.isSample,
@@ -47,14 +50,16 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
     campaignId: r.campaignId,
     campaignName: r.campaignName ?? r.campaignId,
     campaignStatus: r.campaignStatus,
-    // Match on the explicit tag first, then the tags read from the ads, then the platform ID, then the name.
-    utmCampaign: compact(r.campaignUtm, ...(r.campaignDetected ?? []), r.campaignId, r.campaignName),
+    // Use configured tags, tags read from ads, and literal platform IDs.
+    utmCampaign: compact(r.campaignUtm, ...(r.campaignDetected ?? []), r.campaignId),
     creativeId: r.creativeId || null,
     creativeName: r.creativeName ?? (r.creativeId || null),
-    utmContent: r.creativeId ? compact(r.creativeUtm, ...(r.creativeDetected ?? []), r.creativeId, r.creativeName) : null,
+    utmContent: r.creativeId ? compact(r.creativeUtm, ...(r.creativeDetected ?? []), r.creativeId) : null,
     spend: Number(r.spend),
     impressions: r.impressions,
     clicks: r.clicks,
+    outboundClicks: r.outboundClicks,
+    landingPageViews: r.landingPageViews,
     videoViews: r.videoViews,
     conversions: Number(r.conversions),
   }));
@@ -69,7 +74,7 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
       campaignId: c.id,
       campaignName: c.name,
       campaignStatus: c.status,
-      utmCampaign: compact(c.utmCampaign, ...(c.detectedUtmCampaign ?? []), c.id, c.name),
+      utmCampaign: compact(c.utmCampaign, ...(c.detectedUtmCampaign ?? []), c.id),
       creativeId: null,
       creativeName: null,
       utmContent: null,
@@ -84,6 +89,9 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
   const enquiryRows = await db
     .select({
       contactId: enquiries.contactId,
+      utmSource: enquiries.utmSource,
+      utmMedium: enquiries.utmMedium,
+      walkthroughHeld: enquiries.walkthroughHeld,
       utmCampaign: enquiries.utmCampaign,
       utmContent: enquiries.utmContent,
       status: enquiries.status,
@@ -92,7 +100,7 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
     })
     .from(enquiries)
     // Test records (preview deployments) never count in reporting.
-    .where(and(eq(enquiries.isTest, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`));
+    .where(and(eq(enquiries.isTest, false), gte(enquiries.submittedAt, dubaiDayStart(range.from)), lt(enquiries.submittedAt, dubaiDayEnd(range.to))));
 
   const trafficRows = await db
     .select({
@@ -128,7 +136,7 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
       insights,
       enquiryRows,
       undefined,
-      trafficRows.map((t) => ({ utmCampaign: t.utmCampaign || null, utmContent: t.utmContent || null, sessions: t.sessions })),
+      trafficRows.map((t) => ({ utmSource: t.utmSource, utmMedium: t.utmMedium, utmCampaign: t.utmCampaign, utmContent: t.utmContent, sessions: t.sessions })),
     ),
     currencies: [...new Set(insightRows.map((r) => r.currency))],
     hasSampleData: insightRows.some((r) => r.isSample) || enquiryRows.some((r) => r.isSample) || trafficRows.some((r) => r.isSample),
@@ -147,10 +155,11 @@ export async function setCampaignUtm(db: Db, platform: Platform, id: string, utm
     .where(and(eq(adCampaigns.platform, platform), eq(adCampaigns.id, id)));
 }
 
-/** The last `days` days including today (UTC). */
+/** The last `days` calendar days including today in Dubai. */
 export function lastDays(days: number, now = new Date()): DateRange {
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1)));
-  return { from: isoDate(from), to: isoDate(now) };
+  const to = dubaiDate(now);
+  const from = new Date(Date.parse(`${to}T00:00:00Z`) - (days - 1) * 86_400_000);
+  return { from: isoDate(from), to };
 }
 
 /** The range of the same length immediately before `range`, for period-over-period changes. */
@@ -172,7 +181,7 @@ export interface DailySeries {
   spendByPlatform: Record<string, number[]>;
 }
 
-/** Day-by-day totals for charts. Missing days are zero. Dates are UTC. */
+/** Daily charts. Enquiries use Dubai days and the imports retain provider calendar days. */
 export async function loadDailySeries(db: Db, range: DateRange): Promise<DailySeries> {
   const dates: string[] = [];
   for (let t = Date.parse(`${range.from}T00:00:00Z`); t <= Date.parse(`${range.to}T00:00:00Z`); t += 86400_000) dates.push(isoDate(new Date(t)));
@@ -217,9 +226,9 @@ export async function loadDailySeries(db: Db, range: DateRange): Promise<DailySe
   }
 
   const enq = await db
-    .select({ day: sql<string>`to_char(${enquiries.submittedAt} at time zone 'UTC', 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
+    .select({ day: sql<string>`to_char(${enquiries.submittedAt} at time zone ${REPORT_TIME_ZONE}, 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
     .from(enquiries)
-    .where(and(eq(enquiries.isSpam, false), eq(enquiries.isTest, false), gte(enquiries.submittedAt, `${range.from}T00:00:00Z`), sql`${enquiries.submittedAt} < (${range.to}::date + 1)::timestamptz`))
+    .where(and(eq(enquiries.isSpam, false), eq(enquiries.isTest, false), gte(enquiries.submittedAt, dubaiDayStart(range.from)), lt(enquiries.submittedAt, dubaiDayEnd(range.to))))
     .groupBy(sql`1`);
   for (const r of enq) {
     const i = idx.get(r.day);

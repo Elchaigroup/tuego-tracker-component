@@ -25,7 +25,7 @@ describe("LinkedIn connector", () => {
         elements: [{
           pivotValues: ["urn:li:sponsoredCampaign:111", "urn:li:sponsoredCreative:999"],
           dateRange: { start: { year: 2026, month: 11, day: 20 }, end: { year: 2026, month: 11, day: 20 } },
-          costInLocalCurrency: "123.45", impressions: 5000, clicks: 40, videoViews: 900, externalWebsiteConversions: 2,
+          costInLocalCurrency: "123.45", impressions: 5000, clicks: 40, landingPageClicks: 25, videoViews: 900, externalWebsiteConversions: 2,
         }],
       }],
       [(u) => u.includes("/adCampaigns"), { elements: [{ id: 111, name: "TUEGO Launch", status: "ACTIVE" }] }],
@@ -36,7 +36,7 @@ describe("LinkedIn connector", () => {
     const rows = await li.fetchDailyInsights({ accessToken: "t", accountId: "42" }, range);
     expect(rows).toEqual([{
       platform: "linkedin", date: "2026-11-20", campaignId: "111", campaignName: "TUEGO Launch",
-      creativeId: "999", creativeName: "Video A", spend: 123.45, currency: "USD", impressions: 5000, clicks: 40, videoViews: 900, conversions: 2,
+      creativeId: "999", creativeName: "Video A", spend: 123.45, currency: "USD", impressions: 5000, clicks: 40, outboundClicks: 25, videoViews: 900, conversions: 2,
     }]);
     const analytics = calls.find((c) => c.url.includes("/adAnalytics"))!;
     expect(analytics.url).toContain("pivots=List(CAMPAIGN,CREATIVE)");
