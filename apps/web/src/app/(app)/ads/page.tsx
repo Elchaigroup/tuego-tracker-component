@@ -48,7 +48,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
   const { db } = await brandDb();
   const [data, before, series, jobs] = await Promise.all([
-    loadDashboard(db, range),
+    loadDashboard(db, range, { includeUndeliveredAds: true }),
     loadDashboard(db, prev),
     loadDailySeries(db, range),
     recentJobs(db, 1),
@@ -170,7 +170,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
       <section className="tt-card" id="campaigns">
         <div className="tt-panel-head">
-          <h3 className="tt-h3">{t("Campaigns and creatives")}</h3>
+          <h3 className="tt-h3">{t("Campaigns and ads")}</h3>
           <Link href="/settings" className="tt-link-quiet">
             {t("Campaign matching in Settings →")}
           </Link>

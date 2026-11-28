@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import type { AdPlatformConnector } from "@tuego/connectors";
 import type { Db } from "@/db/client";
-import { adInsightsDaily, enquiries, jobs, platformConnections, reviewers } from "@/db/schema";
+import { adCampaigns, adCreatives, adInsightsDaily, enquiries, jobs, platformConnections, reviewers } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto";
 import { listAudit, saveReview } from "@/server/enquiries";
 import { handleIngestPost } from "@/server/ingest";
@@ -164,4 +164,31 @@ describe("GA4 analytics sync", () => {
     expect(data.report.unattributed.sessions).toBe(12);
     expect(data.traffic.reduce((s, t) => s + t.sessions, 0)).toBe(42);
   });
+});
+
+it("includes synced ads without delivery in the Paid ads view", async () => {
+  const { db, close } = await testDb();
+  try {
+    const platform = "meta" as const;
+    const campaigns = ["first", "second"];
+    const ads = campaigns.flatMap((campaignId) =>
+      [1, 2, 3].map((n) => ({ platform, campaignId, id: `${campaignId}-${n}`, name: `Video ${n}` })),
+    );
+    await db.insert(adCampaigns).values(campaigns.map((id) => ({ platform, id, name: id, status: "ACTIVE" })));
+    await db.insert(adCreatives).values(ads);
+    await db.insert(adInsightsDaily).values(["2026-11-20", "2026-11-21"].map((date) => ({
+      platform, date, campaignId: "first", creativeId: "first-1", spend: 25,
+    })));
+
+    const range = { from: "2026-11-20", to: "2026-11-21" };
+    const { report } = await loadDashboard(db, range, { includeUndeliveredAds: true });
+    expect(report.campaigns.map((c) => c.creatives.map((ad) => ad.creativeId))).toEqual([
+      ["first-1", "first-2", "first-3"],
+      ["second-1", "second-2", "second-3"],
+    ]);
+    expect(report.campaigns[0]!.creatives.map((ad) => ad.spend)).toEqual([50, 0, 0]);
+    expect(report.totals.spend).toBe(50);
+  } finally {
+    await close();
+  }
 });

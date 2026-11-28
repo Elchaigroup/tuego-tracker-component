@@ -15,9 +15,10 @@ export interface DashboardData {
 }
 
 const compact = (...values: (string | null | undefined)[]) => values.filter((v): v is string => Boolean(v));
+const noDelivery = { spend: 0, impressions: 0, clicks: 0, videoViews: 0, conversions: 0 };
 
 /** Join enquiries by paid source and UTM tags. Provider date buckets keep the source timezone. */
-export async function loadDashboard(db: Db, range: DateRange): Promise<DashboardData> {
+export async function loadDashboard(db: Db, range: DateRange, { includeUndeliveredAds = false } = {}): Promise<DashboardData> {
   const insightRows = await db
     .select({
       platform: adInsightsDaily.platform,
@@ -67,23 +68,42 @@ export async function loadDashboard(db: Db, range: DateRange): Promise<Dashboard
   // Campaigns with no delivery in the range still appear (with zeros), so paused and ended ones stay visible.
   const withData = new Set(insights.map((i) => `${i.platform}:${i.campaignId}`));
   const allCampaigns = await db.select().from(adCampaigns);
+  const adsByCampaign = new Map<string, (typeof adCreatives.$inferSelect)[]>();
+  if (includeUndeliveredAds) {
+    const ads = await db.select().from(adCreatives).orderBy(adCreatives.name, adCreatives.id);
+    for (const ad of ads) {
+      const key = `${ad.platform}:${ad.campaignId}`;
+      const own = adsByCampaign.get(key);
+      if (own) own.push(ad);
+      else adsByCampaign.set(key, [ad]);
+    }
+  }
+  const deliveredAds = new Set(includeUndeliveredAds
+    ? insights.filter((i) => i.creativeId).map((i) => `${i.platform}:${i.campaignId}:${i.creativeId}`)
+    : []);
   for (const c of allCampaigns) {
-    if (withData.has(`${c.platform}:${c.id}`)) continue;
-    insights.push({
+    const key = `${c.platform}:${c.id}`;
+    const campaign = {
       platform: c.platform,
       campaignId: c.id,
       campaignName: c.name,
       campaignStatus: c.status,
       utmCampaign: compact(c.utmCampaign, ...(c.detectedUtmCampaign ?? []), c.id),
-      creativeId: null,
-      creativeName: null,
-      utmContent: null,
-      spend: 0,
-      impressions: 0,
-      clicks: 0,
-      videoViews: 0,
-      conversions: 0,
-    });
+    };
+    const ads = adsByCampaign.get(key) ?? [];
+    for (const ad of ads) {
+      if (deliveredAds.has(`${key}:${ad.id}`)) continue;
+      insights.push({
+        ...campaign,
+        ...noDelivery,
+        creativeId: ad.id,
+        creativeName: ad.name ?? ad.id,
+        utmContent: compact(ad.utmContent, ...(ad.detectedUtmContent ?? []), ad.id),
+      });
+    }
+    if (!withData.has(key) && ads.length === 0) {
+      insights.push({ ...campaign, ...noDelivery, creativeId: null, creativeName: null, utmContent: null });
+    }
   }
 
   const enquiryRows = await db

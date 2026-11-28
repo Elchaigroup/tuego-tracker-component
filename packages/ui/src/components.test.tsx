@@ -20,6 +20,30 @@ describe("CostPerQualifiedEnquiryCard", () => {
 });
 
 describe("CampaignPerformance", () => {
+  it("counts distinct ad IDs across the displayed campaigns", () => {
+    const report = buildPerformanceReport(
+      ["first", "second"].flatMap((campaignId) =>
+        [null, 1, 2, 3].map((n) => ({
+          platform: "meta" as const,
+          campaignId,
+          campaignName: campaignId,
+          utmCampaign: campaignId,
+          creativeId: n === null ? null : `${campaignId}-${n}`,
+          creativeName: n === null ? null : `Video ${n}`,
+          utmContent: null,
+          spend: 0,
+          impressions: 0,
+          clicks: 0,
+          conversions: 0,
+        })),
+      ),
+      [],
+    );
+    render(<CampaignPerformance report={report} />);
+    expect(screen.getByText("6 ads")).toBeTruthy();
+    expect(screen.getAllByText("Video 1")).toHaveLength(2);
+  });
+
   it("shows performance without an unapproved budget threshold", () => {
     const report = buildPerformanceReport(
       [

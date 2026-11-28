@@ -60,6 +60,7 @@ export const APP: Dictionary = {
   "All platforms. Enquiries are matched to campaigns by utm_campaign.": "Tutte le piattaforme. Le richieste sono abbinate alle campagne tramite utm_campaign.",
   "{platform} trend": "Andamento {platform}",
   "Campaigns and creatives": "Campagne e creatività",
+  "Campaigns and ads": "Campagne e annunci",
   "Campaign status": "Stato della campagna",
   "Active ({n})": "Attive ({n})",
   "Paused or ended ({n})": "In pausa o terminate ({n})",

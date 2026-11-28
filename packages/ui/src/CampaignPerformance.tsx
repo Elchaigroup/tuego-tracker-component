@@ -18,12 +18,21 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
   if (report.campaigns.length === 0) {
     return <p className="tt-empty">{t("No campaign data for this period. Connect a platform and run a sync.")}</p>;
   }
+  const adIds = new Set<string>();
+  if (showCreatives) {
+    for (const campaign of report.campaigns) {
+      for (const ad of campaign.creatives) {
+        if (ad.creativeId) adIds.add(`${campaign.platform}:${ad.creativeId}`);
+      }
+    }
+  }
   return (
     <div className="tt-table-wrap">
+      {showCreatives && <p className="tt-sub">{t(adIds.size === 1 ? "{n} ad" : "{n} ads", { n: formatInt(adIds.size) })}</p>}
       <table className="tt-table tt-num-table">
         <thead>
           <tr>
-            <th>{t("Campaign / creative")}</th>
+            <th>{t("Campaign / ad")}</th>
             <th>{t("Spend")}</th>
             <th>{t("Impr.")}</th>
             <th>{t("Clicks")}</th>
