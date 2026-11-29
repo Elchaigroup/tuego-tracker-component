@@ -176,13 +176,13 @@ export interface Kpi {
 }
 
 export function KpiStrip({ items, caption, t = englishT }: { items: Kpi[]; caption?: string; t?: Translate }) {
+  const desktopColumns = items.length > 8 ? 6 : items.length;
   return (
-    <section className="tt-card tt-kpis" aria-label={t("Key figures")} style={{ ["--n" as string]: items.length }}>
+    <section className="tt-card tt-kpis" aria-label={t("Key figures")} style={{ ["--n" as string]: desktopColumns }}>
       {items.map((k) => (
         <div key={k.label} className={cx("tt-kpi-cell", k.alert && "tt-kpi-alert")} title={k.hint}>
           <div className="tt-kpi-cell-label">{k.label}</div>
           <div className="tt-kpi-cell-row">
-            {/* --chars lets the figure shrink to fit its card, so "AED 12,345.67" never overflows. */}
             <span className="tt-kpi-cell-value" style={{ ["--chars" as string]: Math.max(6, k.value.length) }}>
               {k.value}
             </span>
@@ -604,7 +604,7 @@ export function LeadQualityList({
           {leads.map((l) => (
             <details key={l.id} className="tt-lead">
               <summary className="tt-lead-row">
-                <span className="tt-nowrap">{formatDubaiDateTime(l.submittedAt)}</span>
+                <time dateTime={l.submittedAt}>{formatDubaiDateTime(l.submittedAt)}</time>
                 <span>
                   <strong>{l.company}</strong>
                   {l.repeatContact && <span className="tt-tag">{t("Repeat")}</span>}

@@ -145,8 +145,8 @@
 .tt-kpi-cell:hover, .tt-source:hover { transform: translateY(-4px); box-shadow: var(--tt-float); }
 .tt-kpi-cell-label { font-size: 0.8rem; color: var(--tt-muted); }
 .tt-kpi-cell-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-/* Sized from the card width and the figure length (--chars), so long values never overflow. */
-.tt-kpi-cell-value { font-size: clamp(0.95rem, calc(100cqi / (var(--chars, 8) * 0.6)), 1.75rem); font-weight: 600; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+/* Scale long figures down to a readable minimum, then allow them to wrap. */
+.tt-kpi-cell-value { max-width: 100%; overflow-wrap: anywhere; font-size: clamp(0.95rem, calc(100cqi / (var(--chars, 8) * 0.6)), 1.75rem); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .tt-kpi-cell-hint { font-size: 0.8rem; color: var(--tt-muted); margin-top: 8px; }
 .tt-kpi-alert { border-color: var(--tt-over); box-shadow: inset 0 0 0 1px var(--tt-over); }
 .tt-kpi-alert .tt-kpi-cell-value { color: var(--tt-over); }
@@ -200,15 +200,16 @@
 .tt-tab-count { margin-left: 6px; font-size: 0.72rem; color: var(--tt-muted); }
 .tt-link-quiet { font-size: 0.84rem; color: var(--tt-muted); text-decoration: none; }
 .tt-link-quiet:hover { color: var(--tt-tint-text); }
-.tt-lead-rows { font-size: 0.86rem; }
-.tt-lead-row { display: grid; grid-template-columns: 120px minmax(120px, 1.3fr) minmax(120px, 1.4fr) 90px 120px 80px; gap: 12px; align-items: center; padding: 10px 14px; }
+.tt-lead-rows { --tt-lead-date-width: 10rem; font-size: 0.86rem; }
+.tt-lead-row { display: grid; grid-template-columns: var(--tt-lead-date-width) minmax(0, 1.3fr) minmax(0, 1.4fr) 90px 120px 80px; gap: 12px; align-items: center; padding: 10px 14px; }
+.tt-lead-row > :nth-child(2) { overflow-wrap: anywhere; }
 .tt-lead-colhead { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-muted); padding-top: 8px; padding-bottom: 8px; }
 .tt-lead { border-top: 1px solid var(--tt-border); }
 .tt-lead > summary { cursor: pointer; list-style: none; }
 .tt-lead > summary::-webkit-details-marker { display: none; }
 .tt-lead > summary:hover { background: var(--tt-surface-2); }
 .tt-lead[open] { background: var(--tt-surface-2); }
-.tt-lead-body { padding: 4px 14px 16px 146px; }
+.tt-lead-body { padding: 4px 14px 16px calc(var(--tt-lead-date-width) + 26px); }
 .tt-lead .tt-tag { margin-left: 6px; }
 .tt-src { display: inline-block; padding: 2px 9px; border: 1px solid var(--tt-border); border-radius: 999px; font-size: 0.74rem; color: var(--tt-muted); background: var(--tt-surface); }
 .tt-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -300,6 +301,6 @@
 
 .chips-wide { width: fit-content; max-width: 100%; overflow-x: auto; }
 
-/* Even KPI rows: all in one row on wide screens, 4 across on laptops and tablets, 2 on phones. */
+/* Keep KPI cards readable with 4 columns on tablets and 2 on phones. */
 @media (max-width: 1320px) { .tt-kpis { grid-template-columns: repeat(min(var(--n, 6), 4), minmax(0, 1fr)); } }
 @media (max-width: 640px) { .tt-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
