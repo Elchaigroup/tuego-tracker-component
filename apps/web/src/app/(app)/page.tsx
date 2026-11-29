@@ -48,7 +48,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   const { db } = await brandDb();
   const [data, before, series, leads, jobs] = await Promise.all([
-    loadDashboard(db, range),
+    loadDashboard(db, range, { includeUndeliveredAds: true }),
     loadDashboard(db, prev),
     loadDailySeries(db, range),
     listRecentLeads(db, range, tab),
@@ -202,20 +202,43 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                     <th>{t("Cost / qualified")}</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {top.map((c) => (
-                    <tr key={c.key}>
-                      <td>
-                        <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} t={t} />
-                        <div className="tt-sub">{t(LABELS.platform[c.platform])}</div>
-                      </td>
-                      <td>{money(c.spend)}</td>
-                      <td>{formatInt(c.clicks)}</td>
-                      <td>{formatInt(c.qualifiedContacts)}</td>
-                      <td>{c.costPerQualified == null ? t("Not calculable") : money(c.costPerQualified)}</td>
-                    </tr>
-                  ))}
-                </tbody>
+                {top.map((c) => {
+                  // Real ads only: not the campaign-level row or the bucket for unmatched tags.
+                  const ads = c.creatives.filter((a) => a.creativeId);
+                  return (
+                    <tbody key={c.key} className="ov-campaign">
+                      <tr>
+                        <td>
+                          <strong>{c.campaignName}</strong> <CampaignStatusBadge status={c.campaignStatus} t={t} />
+                          <div className="tt-sub">
+                            {t(LABELS.platform[c.platform])}
+                            {ads.length > 0 && (
+                              <>
+                                {" · "}
+                                <details className="ov-ads-toggle">
+                                  <summary>{t(ads.length === 1 ? "{n} ad" : "{n} ads", { n: formatInt(ads.length) })}</summary>
+                                </details>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                        <td>{money(c.spend)}</td>
+                        <td>{formatInt(c.clicks)}</td>
+                        <td>{formatInt(c.qualifiedContacts)}</td>
+                        <td>{c.costPerQualified == null ? t("Not calculable") : money(c.costPerQualified)}</td>
+                      </tr>
+                      {ads.map((a) => (
+                        <tr key={a.creativeId} className="tt-row-nested ov-ad-row">
+                          <td>{a.creativeName}</td>
+                          <td>{money(a.spend)}</td>
+                          <td>{formatInt(a.clicks)}</td>
+                          <td>{formatInt(a.qualifiedContacts)}</td>
+                          <td>{a.costPerQualified == null ? t("Not calculable") : money(a.costPerQualified)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  );
+                })}
               </table>
             </div>
           )}

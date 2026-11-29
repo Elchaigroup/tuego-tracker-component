@@ -32,3 +32,4 @@
 - 2026-11-27 UTC: Center AI Vision logo in the header and on its report cover (replaces the "C" monogram).
 - 2026-11-27 UTC: Paid ads: campaigns split into Active (shown first) and Paused or ended tabs, each with its own total.
 - 2026-11-28 UTC: Team API for the mail team. GET /api/v1/enquiries lists enquiries not yet replied to, with the client, what they asked and the reply to send (subject and message per topic, written in Settings → Replies, with {first_name}-style placeholders); POST /api/v1/enquiries/{id}/replied records the email. Per-brand API keys (stored hashed, shown once, revocable) in Settings → Replies. Caddy lets /api/v1/* through without the shared login. Migration 0007. Guide: docs/team-api.md.
+- 2026-11-29 UTC: Overview: each of the top campaigns shows how many ads it has ("3 ads"); click it to see every ad with its spend, clicks, qualified contacts and cost per qualified.

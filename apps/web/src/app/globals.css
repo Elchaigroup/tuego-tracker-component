@@ -228,3 +228,12 @@ h1 { font-size: 2rem; line-height: 1.25; font-weight: 600; margin: 0; letter-spa
   .reply-grid { grid-template-columns: 1fr; }
   .api-facts > div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* ---------- Overview: Top campaigns expand to their ads ---------- */
+.ov-ads-toggle { display: inline; }
+.ov-ads-toggle > summary { display: inline; cursor: pointer; color: var(--tt-tint-text); list-style: none; }
+.ov-ads-toggle > summary::-webkit-details-marker { display: none; }
+.ov-ads-toggle > summary::after { content: " ▾"; }
+.ov-ads-toggle[open] > summary::after { content: " ▴"; }
+.ov-ads-toggle > summary:focus-visible { outline: 2px solid var(--tt-accent); outline-offset: 2px; border-radius: 4px; }
+.ov-campaign:has(.ov-ads-toggle:not([open])) .ov-ad-row { display: none; }
