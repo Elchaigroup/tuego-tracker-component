@@ -15,7 +15,7 @@ export interface MetaConfig {
   appSecret: string;
   /** Graph API version, e.g. "v24.0". */
   apiVersion?: string;
-  /** Action types counted as conversions. */
+  /** Explicit conversion action types. The default uses Meta's aggregate lead count with a website fallback. */
   conversionActionTypes?: string[];
   fetch?: FetchLike;
 }
@@ -38,7 +38,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
   const f = config.fetch ?? fetch;
   const version = config.apiVersion ?? "v24.0";
   const graph = `https://graph.facebook.com/${version}`;
-  const conversionTypes = new Set(config.conversionActionTypes ?? ["offsite_conversion.fb_pixel_lead", "lead"]);
+  const conversionTypes = config.conversionActionTypes && new Set(config.conversionActionTypes);
   const act = (id: string) => (id.startsWith("act_") ? id : `act_${id}`);
   // Token in the Authorization header, not the query string, so it never lands in logs.
   const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
@@ -150,22 +150,30 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         date_start: string;
         actions?: { action_type: string; value: string }[];
       }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/insights?${params}`);
-      return rows.map((r) => ({
-        platform: "meta",
-        date: r.date_start,
-        campaignId: r.campaign_id,
-        campaignName: r.campaign_name,
-        creativeId: r.ad_id,
-        creativeName: r.ad_name,
-        spend: num(r.spend),
-        currency: r.account_currency ?? "USD",
-        impressions: num(r.impressions),
-        clicks: num(r.clicks),
-        outboundClicks: actionCount(r.outbound_clicks, "outbound_click"),
-        landingPageViews: actionCount(r.actions, "landing_page_view"),
-        videoViews: (r.actions ?? []).filter((a) => a.action_type === "video_view").reduce((s, a) => s + num(a.value), 0),
-        conversions: (r.actions ?? []).filter((a) => conversionTypes.has(a.action_type)).reduce((s, a) => s + num(a.value), 0),
-      }));
+      return rows.map((r) => {
+        const actions = r.actions ?? [];
+        // Meta's aggregate lead action already includes the website pixel leads.
+        const conversions = conversionTypes
+          ? actions.filter((action) => conversionTypes.has(action.action_type)).reduce((sum, action) => sum + num(action.value), 0)
+          : num(actions.find((action) => action.action_type === "lead")?.value
+              ?? actions.find((action) => action.action_type === "offsite_conversion.fb_pixel_lead")?.value);
+        return {
+          platform: "meta",
+          date: r.date_start,
+          campaignId: r.campaign_id,
+          campaignName: r.campaign_name,
+          creativeId: r.ad_id,
+          creativeName: r.ad_name,
+          spend: num(r.spend),
+          currency: r.account_currency ?? "USD",
+          impressions: num(r.impressions),
+          clicks: num(r.clicks),
+          outboundClicks: actionCount(r.outbound_clicks, "outbound_click"),
+          landingPageViews: actionCount(actions, "landing_page_view"),
+          videoViews: actions.filter((a) => a.action_type === "video_view").reduce((s, a) => s + num(a.value), 0),
+          conversions,
+        };
+      });
     },
   };
 }

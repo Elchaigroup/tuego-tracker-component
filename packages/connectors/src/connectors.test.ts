@@ -134,6 +134,21 @@ describe("Meta connector", () => {
     expect(rows[1]).toMatchObject({ creativeId: "a2", conversions: 0 });
   });
 
+  it("counts aggregate leads once and uses website leads when the aggregate is absent", async () => {
+    const baseRow = { campaign_id: "c", campaign_name: "C", ad_name: "A", date_start: "2026-11-29" };
+    const websiteLead = { action_type: "offsite_conversion.fb_pixel_lead", value: "7" };
+    const { impl } = mockFetch([[(url) => url.includes("/insights"), {
+      data: [
+        { ...baseRow, ad_id: "a1", actions: [websiteLead, { action_type: "lead", value: "9" }] },
+        { ...baseRow, ad_id: "a2", actions: [websiteLead] },
+        { ...baseRow, ad_id: "a3", actions: [websiteLead, { action_type: "lead", value: "0" }] },
+      ],
+    }]]);
+    const connector = createMetaConnector({ appId: "a", appSecret: "s", fetch: impl });
+    const rows = await connector.fetchDailyInsights({ accessToken: "t", accountId: "5" }, range);
+    expect(rows.map(({ conversions }) => conversions)).toEqual([9, 7, 0]);
+  });
+
   it("reads UTM tags from each ad's url_tags and links", async () => {
     const { impl } = mockFetch([
       [(u) => u.includes("/campaigns?"), { data: [{ id: "c1", name: "HR retargeting", status: "ACTIVE" }, { id: "c2", name: "Finance", status: "ACTIVE" }] }],
