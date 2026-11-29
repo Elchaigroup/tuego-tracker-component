@@ -18,7 +18,7 @@ export type ConnectionRecord = typeof platformConnections.$inferSelect;
 export type ConnectorFactory = (platform: Platform) => AdPlatformConnector | null;
 
 /** Builds a connector from environment credentials, or null when they are missing. */
-export const connectorFromEnv: ConnectorFactory = (platform) => {
+export const connectorFromEnv = (platform: Platform, brand: BrandId = DEFAULT_BRAND): AdPlatformConnector | null => {
   const e = process.env;
   switch (platform) {
     case "linkedin":
@@ -35,7 +35,7 @@ export const connectorFromEnv: ConnectorFactory = (platform) => {
       });
     case "meta":
       if (!e.META_APP_ID || !e.META_APP_SECRET) return null;
-      return createMetaConnector({ appId: e.META_APP_ID, appSecret: e.META_APP_SECRET, apiVersion: e.META_API_VERSION || undefined });
+      return createMetaConnector({ appId: e.META_APP_ID, appSecret: e.META_APP_SECRET, apiVersion: e.META_API_VERSION || undefined, trackWebsiteRegistrations: brand === "cav" });
   }
 };
 

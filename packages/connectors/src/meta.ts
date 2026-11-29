@@ -17,6 +17,7 @@ export interface MetaConfig {
   apiVersion?: string;
   /** Action types counted as conversions. */
   conversionActionTypes?: string[];
+  trackWebsiteRegistrations?: boolean;
   fetch?: FetchLike;
 }
 
@@ -136,6 +137,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         time_range: JSON.stringify({ since: range.from, until: range.to }),
         fields: "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,outbound_clicks,actions,account_currency,date_start",
         limit: "500",
+        ...(config.trackWebsiteRegistrations && { use_unified_attribution_setting: "true", action_report_time: "impression" }),
       });
       const rows = await getAll<{
         campaign_id: string;
@@ -163,6 +165,9 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         clicks: num(r.clicks),
         outboundClicks: actionCount(r.outbound_clicks, "outbound_click"),
         landingPageViews: actionCount(r.actions, "landing_page_view"),
+        ...(config.trackWebsiteRegistrations && {
+          metaWebsiteRegistrations: actionCount(r.actions, "offsite_conversion.fb_pixel_complete_registration") ?? 0,
+        }),
         videoViews: (r.actions ?? []).filter((a) => a.action_type === "video_view").reduce((s, a) => s + num(a.value), 0),
         conversions: (r.actions ?? []).filter((a) => conversionTypes.has(a.action_type)).reduce((s, a) => s + num(a.value), 0),
       }));

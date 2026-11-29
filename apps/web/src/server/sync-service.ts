@@ -12,6 +12,7 @@ import {
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, jobs, platformConnections } from "@/db/schema";
 import { env } from "@/lib/env";
+import { DEFAULT_BRAND, includesReportSource, type BrandId } from "@/lib/brands";
 import { connectorFromEnv, freshAccessToken, getConnection, type ConnectorFactory } from "./connections";
 
 type JobRow = typeof jobs.$inferSelect;
@@ -37,13 +38,14 @@ const toRecord = (j: JobRow): JobRecord => ({
 export class DbSyncService implements SyncService {
   constructor(
     private readonly db: Db,
-    private readonly connectors: ConnectorFactory = connectorFromEnv,
+    private readonly connectors?: ConnectorFactory,
+    private readonly brand: BrandId = DEFAULT_BRAND,
   ) {}
 
   async syncAll(range: DateRange, trigger: JobTrigger, actor?: string): Promise<JobRecord[]> {
     const out: JobRecord[] = [];
     for (const platform of PLATFORMS) {
-      if (!env.platformEnabled(platform)) continue;
+      if (!includesReportSource(this.brand, platform) || !env.platformEnabled(platform)) continue;
       out.push(await this.syncPlatform({ platform, range }, trigger, actor));
     }
     return out;
@@ -64,7 +66,8 @@ export class DbSyncService implements SyncService {
       return toRecord(row!);
     };
 
-    const connector = this.connectors(platform);
+    if (!includesReportSource(this.brand, platform)) return finish("skipped", { error: "Platform is outside this brand's reporting scope" });
+    const connector = (this.connectors ?? ((p) => connectorFromEnv(p, this.brand)))(platform);
     const connection = await getConnection(this.db, platform);
     if (!env.platformEnabled(platform)) return finish("skipped", { error: "Platform is switched off" });
     if (!connector) return finish("skipped", { error: "Platform credentials are not configured" });
@@ -114,6 +117,7 @@ export class DbSyncService implements SyncService {
             row.outboundClicks = addObservedCount(row.outboundClicks, i.outboundClicks);
             row.landingPageViews = addObservedCount(row.landingPageViews, i.landingPageViews);
             row.videoViews = (row.videoViews ?? 0) + i.videoViews;
+            row.metaWebsiteRegistrations = addObservedCount(row.metaWebsiteRegistrations, i.metaWebsiteRegistrations);
             row.conversions = (row.conversions ?? 0) + i.conversions;
           } else {
             byKey.set(key, {
@@ -129,6 +133,7 @@ export class DbSyncService implements SyncService {
               landingPageViews: i.landingPageViews ?? null,
               videoViews: i.videoViews,
               conversions: i.conversions,
+              metaWebsiteRegistrations: i.metaWebsiteRegistrations ?? null,
               jobId: job!.id,
               syncedAt: now,
             });

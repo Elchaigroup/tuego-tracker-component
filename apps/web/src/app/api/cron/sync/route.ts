@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const out = [];
   for (const brand of BRANDS) {
     const db = getDb(brand.id);
-    const jobs = await new DbSyncService(db).syncAll(range, "cron", "vercel-cron");
+    const jobs = await new DbSyncService(db, undefined, brand.id).syncAll(range, "cron", "vercel-cron");
     jobs.push(await syncAnalytics(db, range, "cron", "vercel-cron", undefined, brand.id));
     await pruneRateLimits(db);
     out.push(...jobs.map((j) => ({ brand: brand.id, id: j.id, status: j.status, error: j.error, result: j.result })));

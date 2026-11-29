@@ -40,7 +40,7 @@ export const BRANDS = [
     short: "cav",
     schema: "cav",
     envPrefix: "CAV_",
-    about: "Center AI Vision (CAV), AI infrastructure and GPU compute in the Middle East sold B2B (enterprises, government and AI teams), advertised on Google Ads, LinkedIn and Meta",
+    about: "Center AI Vision (CAV), AI infrastructure and GPU compute in the Middle East sold B2B (enterprises, government and AI teams), advertised on Google Ads Search and Meta",
     website: "the Center AI Vision website form",
     logo: "/brands/cav.png",
   },
@@ -61,4 +61,11 @@ export function brandById(id: string | null | undefined): Brand {
 /** A brand's own setting: CAV_GA4_PROPERTY_ID for Center AI Vision, GA4_PROPERTY_ID for TUEGO. */
 export function brandEnv(brand: BrandId, name: string): string {
   return (process.env[`${brandById(brand).envPrefix}${name}`] ?? "").trim();
+}
+
+/** CAV Rental reports only on its two advertising channels. */
+export const includesReportSource = (brand: BrandId, source: string) => brand !== "cav" || source !== "linkedin";
+
+export function reportCampaignAliases(brand: BrandId, platform: string, campaignId: string): string[] {
+  return brand === "cav" && platform === "google_ads" && campaignId === "24557033648" ? ["cav_rental_search_us"] : [];
 }

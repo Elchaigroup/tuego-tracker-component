@@ -45,8 +45,8 @@ export async function toggleReviewerAction(fd: FormData) {
 export async function syncNowAction(fd: FormData) {
   const admin = await requireAdmin();
   const p = platform.parse(fd.get("platform"));
-  const { db } = await brandDb();
-  const job = await new DbSyncService(db).syncPlatform({ platform: p, range: trailingRange(env.syncLookbackDays()) }, "manual", admin.email);
+  const { db, brandId } = await brandDb();
+  const job = await new DbSyncService(db, undefined, brandId).syncPlatform({ platform: p, range: trailingRange(env.syncLookbackDays()) }, "manual", admin.email);
   done(`synced=${p}&job=${job.status}`);
 }
 
@@ -57,7 +57,7 @@ export async function syncAllAction(fd?: FormData) {
   const admin = await requireAdmin();
   const range = trailingRange(env.syncLookbackDays());
   const { db, brandId } = await brandDb();
-  const jobs = await new DbSyncService(db).syncAll(range, "manual", admin.email);
+  const jobs = await new DbSyncService(db, undefined, brandId).syncAll(range, "manual", admin.email);
   jobs.push(await syncAnalytics(db, range, "manual", admin.email, undefined, brandId));
   const ok = jobs.filter((j) => j.status === "succeeded").length;
   const back = String(fd?.get("back") ?? "/");

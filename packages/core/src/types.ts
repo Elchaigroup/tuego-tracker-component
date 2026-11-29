@@ -139,6 +139,8 @@ export interface DailyInsight {
   /** Video views as the platform defines them (LinkedIn video views, Google TrueView views, Meta 3-second views). */
   videoViews: number;
   conversions: number;
+  /** Canonical Meta website CompleteRegistration, separately from the account conversion metric. */
+  metaWebsiteRegistrations?: number | null;
 }
 
 export interface DateRange {

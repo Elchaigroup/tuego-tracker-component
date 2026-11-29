@@ -249,6 +249,7 @@ export const adInsightsDaily = pgTable(
     landingPageViews: integer("landing_page_views"),
     videoViews: integer("video_views").notNull().default(0),
     conversions: numeric("conversions", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+    metaWebsiteRegistrations: integer("meta_website_registrations"),
     jobId: uuid("job_id"),
     isSample: boolean("is_sample").notNull().default(false),
     syncedAt: ts("synced_at").notNull().defaultNow(),

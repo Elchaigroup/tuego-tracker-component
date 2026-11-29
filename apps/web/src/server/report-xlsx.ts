@@ -139,6 +139,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
   wb.created = new Date(data.generatedAt);
 
   const cur = data.currency;
+  const isCav = data.brand === "cav";
   const money = (h: string) => `${h} (${cur})`;
   const platformLabel = (p: string) => SOURCE_LABEL[p] ?? p;
   const decFmt = (xs: number[]) => (allIntegers(xs) ? INT : DEC);
@@ -175,6 +176,12 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     { label: t("Video views"), cur: tot.videoViews, prev: prevTot.videoViews, fmt: INT },
     { label: money(t("Cost per view")), cur: dc.costPerView, prev: dp.costPerView, fmt: MONEY },
     { label: t("Platform conversions"), cur: tot.platformConversions, prev: prevTot.platformConversions, fmt: DEC },
+    ...(isCav ? [
+      { label: t("Unique registrations"), cur: data.registrations?.total ?? null, prev: data.previousRegistrations?.total ?? null, fmt: INT },
+      { label: t("Talk to sales (console)"), cur: data.registrations?.talkToSales ?? null, prev: data.previousRegistrations?.talkToSales ?? null, fmt: INT },
+      { label: t("Confirmed Stripe top-ups"), cur: data.registrations?.stripeTopUps ?? null, prev: data.previousRegistrations?.stripeTopUps ?? null, fmt: INT },
+      { label: t("Delivered GPU orders"), cur: null, prev: null, fmt: INT },
+    ] : []),
     { label: t("Site sessions (all sources)"), cur: data.all.sessions, prev: data.previousAll.sessions, fmt: INT },
     { label: t("Sessions from paid campaigns"), cur: tot.sessions, prev: prevTot.sessions, fmt: INT },
     { label: t("Enquiries (all sources)"), cur: data.all.enquiries, prev: data.previousAll.enquiries, fmt: INT },
@@ -234,6 +241,10 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
       { header: t("Status"), value: (c) => t(`${{ active: "Active", paused: "Paused", ended: "Ended", unknown: "Unknown" }[campaignState(c.campaignStatus)]}|campaign`) },
       { header: t("Platform status"), value: (c) => c.campaignStatus ?? "" },
       { header: "utm_campaign", value: (c) => c.utmCampaign ?? "" },
+      ...(isCav ? [
+        { header: t("Unique registrations"), value: (c: C) => data.registrations ? data.registrations.byCampaign[c.key] ?? 0 : null, fmt: INT },
+        { header: t("Meta website registrations"), value: (c: C) => data.metaWebsiteRegistrations?.[c.key] ?? null, fmt: INT },
+      ] : []),
       ...metricCols<C>(t, money, (c) => c),
     ],
     campaigns,
@@ -366,7 +377,8 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
 
   // 10. Definitions
   const definitions: [string, string][] = [
-    [t("Spend"), t("Ad spend reported by LinkedIn, Google Ads and Meta for the period, in the account currency.")],
+    ...(isCav ? [[t("Historical tracker reference"), t("Campaign planning currency: USD. The historical reference is not an approved target.")] as [string, string]] : []),
+    [t("Spend"), isCav ? t("Ad spend reported by Google Ads and Meta for the period, in the account currency.") : t("Ad spend reported by LinkedIn, Google Ads and Meta for the period, in the account currency.")],
     [t("Impressions"), t("Times an ad was shown, as reported by each platform.")],
     [t("Clicks"), t("Clicks on an ad, as reported by each platform.")],
     ["CTR", t("Click-through rate: clicks ÷ impressions.")],
@@ -400,7 +412,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
   );
 
   // 1. About, filled in now that every sheet exists.
-  const syncSources = [...new Set([...SYNC_SOURCES, ...Object.keys(data.lastSync)])];
+  const syncSources = [...new Set([...SYNC_SOURCES, ...Object.keys(data.lastSync)])].filter((source) => !isCav || source !== "linkedin");
   const aboutRows: [string, string][] = [
     [t("Period"), `${data.range.from} – ${data.range.to}`],
     [t("Comparison period"), `${data.previousRange.from} – ${data.previousRange.to}`],
