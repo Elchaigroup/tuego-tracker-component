@@ -89,8 +89,9 @@ export const EXPORT: Dictionary = {
   "Distinct people behind the enquiries; someone who enquires twice counts once.": "Persone distinte dietro le richieste; chi invia due richieste conta una volta.",
   "Unique contacts a reviewer marked qualified.": "Contatti unici che un revisore ha segnato come qualificati.",
   "Unique contacts who had already enquired before.": "Contatti unici che avevano già inviato una richiesta in precedenza.",
-  "Spend ÷ enquiries matched to paid campaigns.": "Spesa ÷ richieste abbinate a campagne a pagamento.",
-  "Spend ÷ unique qualified contacts matched to paid campaigns.": "Spesa ÷ contatti qualificati unici abbinati a campagne a pagamento.",
+  "Spend ÷ enquiries attributed to the same platform or campaign.": "Spesa ÷ richieste attribuite alla stessa piattaforma o campagna.",
+  "Spend ÷ unique qualified contacts attributed to the same platform or campaign.": "Spesa ÷ contatti qualificati unici attribuiti alla stessa piattaforma o campagna.",
+  "Acquisition costs are shown by platform and campaign.": "I costi di acquisizione sono riportati per piattaforma e campagna.",
   "The target cost per qualified contact. Over benchmark = cost per qualified above it, or no qualified contact yet and spend already above it.":
     "Il costo obiettivo per contatto qualificato. Sopra il benchmark = costo per qualificato superiore, oppure nessun contatto qualificato finora e spesa già superiore.",
   "Enquiries ÷ clicks.": "Richieste ÷ clic.",

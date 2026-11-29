@@ -40,6 +40,11 @@ export function derive(m: Pick<PerformanceMetrics, "spend" | "impressions" | "cl
   };
 }
 
+/** Keep acquisition costs at platform level when several platforms contribute spend or enquiries. */
+export function hasMixedOutcomeCosts(report: PerformanceReport): boolean {
+  return Object.values(report.platforms).filter((metrics) => metrics.spend > 0 || metrics.enquiries > 0).length > 1;
+}
+
 /** One value of a breakdown dimension. `key` is the stored code (e.g. "hr_hiring"); renderers label it. */
 export interface BreakdownRow {
   key: string;
