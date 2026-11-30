@@ -154,6 +154,8 @@ describe("Excel workbook export", () => {
     expect(qualRate[3] ?? null).toBeNull(); // previous period had no unique contacts
     const spendRow = rows.find((r) => r[1] === "Spend (AED)")!;
     expect(spendRow[4]).toBeCloseTo(0.2345);
+    const costRow = rows.find((r) => r[1] === "Cost per enquiry (AED)")!;
+    expect(costRow[2]).toBeCloseTo(1234.5 / 12);
 
     const ads = wb.getWorksheet("Ad data (raw)")!;
     expect(ads.getRow(2).getCell(1).value).toBeInstanceOf(Date);
@@ -162,6 +164,40 @@ describe("Excel workbook export", () => {
 
     const quality = (wb.getWorksheet("Enquiry quality")!.getSheetValues() as unknown[][]).map((r) => r?.[2]);
     expect(quality).toEqual(expect.arrayContaining(["Qualified", "HR & hiring", "51-200", "(direct)", "(no campaign tag)", "(unmatched) spring"]));
+  });
+
+  it("uses spend and enquiries from the same platform or campaign", async () => {
+    const sales = metrics({ spend: 564.2, enquiries: 9, uniqueContacts: 6, qualifiedContacts: 0, costPerQualified: null });
+    const meta = metrics({ ...sales, spend: 963.2 });
+    const google = metrics({ spend: 731.58, enquiries: 0, qualifiedContacts: 0, costPerQualified: null });
+    const linkedin = metrics({ spend: 2203.5, enquiries: 0, qualifiedContacts: 0, costPerQualified: null });
+    const current = report(sales);
+    const wb = await load(await buildWorkbook({
+      ...data,
+      report: {
+        ...current,
+        totals: { ...sales, spend: 3898.28 },
+        platforms: { meta, google_ads: google, linkedin },
+        campaigns: [{ ...current.campaigns[0]!, platform: "meta" }],
+      },
+      platforms: ["meta", "google_ads", "linkedin"],
+    }, englishT, "en"));
+
+    const summary = wb.getWorksheet("Summary")!;
+    const cost = (summary.getSheetValues() as unknown[][]).find((row) => row?.[1] === "Cost per enquiry (AED)")!;
+    expect(cost[2] ?? null).toBeNull();
+    expect(cost[3]).toBeCloseTo(1000 / 12);
+    expect(cost[4] ?? null).toBeNull();
+
+    const platforms = wb.getWorksheet("Platforms")!;
+    const costColumn = headers(platforms).indexOf("Cost per enquiry (AED)") + 1;
+    const qualifiedColumn = headers(platforms).indexOf("Cost per qualified (AED)") + 1;
+    expect(platforms.getRow(2).getCell(costColumn).value).toBeCloseTo(963.2 / 9);
+    expect(platforms.getRow(2).getCell(qualifiedColumn).value).toBeNull();
+    for (const row of [3, 4, 5]) expect(platforms.getRow(row).getCell(costColumn).value).toBeNull();
+
+    const campaigns = wb.getWorksheet("Campaigns")!;
+    expect(campaigns.getRow(2).getCell(headers(campaigns).indexOf("Cost per enquiry (AED)") + 1).value).toBeCloseTo(564.2 / 9);
   });
 
   it("translates sheet names and headers", async () => {

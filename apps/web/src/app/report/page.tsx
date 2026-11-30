@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { getBrandId } from "@/lib/brand";
 import { brandById, isBrandId, type Brand } from "@/lib/brands";
 import { authorizeReport, parseReportParams } from "@/lib/report-access";
-import { derive, loadReportData, type BreakdownDimension, type BreakdownRow, type ReportData, type ReportTotalsAllSources } from "@/server/report-data";
+import { derive, hasMixedOutcomeCosts, loadReportData, type BreakdownDimension, type BreakdownRow, type ReportData, type ReportTotalsAllSources } from "@/server/report-data";
 import { lastDays } from "@/server/reporting";
 import { PrintButton } from "./PrintButton";
 import "./report.css";
@@ -292,7 +292,10 @@ function Summary({ data, t, f }: SectionProps) {
   const paid = t("Paid ads");
   const all = t("All sources");
   const matched = t("Paid, matched");
-  const cpqNote = tot.costPerQualified == null ? t("Not calculable") : undefined;
+  const mixedCosts = hasMixedOutcomeCosts(data.report);
+  const mixedPreviousCosts = hasMixedOutcomeCosts(data.previousReport);
+  const costsNote = mixedCosts ? t("Acquisition costs are shown by platform and campaign.") : undefined;
+  const cpqNote = tot.costPerQualified == null ? t("Not calculable") : costsNote;
 
   const kpis: KpiDef[] = [
     { label: t("Spend"), scope: paid, cur: tot.spend, prev: ptot.spend, fmt: f.money, tone: "neutral" },
@@ -311,8 +314,8 @@ function Summary({ data, t, f }: SectionProps) {
     { label: t("Qualified contacts"), scope: all, cur: a.qualifiedContacts, prev: pa.qualifiedContacts, fmt: f.int, tone: "up" },
     { label: t("Qualified contacts"), scope: matched, cur: tot.qualifiedContacts, prev: ptot.qualifiedContacts, fmt: f.int, tone: "up" },
     { label: t("Qualification rate"), scope: all, cur: da.qualificationRate, prev: pda.qualificationRate, fmt: f.pct1, tone: "up" },
-    { label: t("Cost per enquiry"), scope: matched, cur: d.costPerEnquiry, prev: pd.costPerEnquiry, fmt: f.money, tone: "down" },
-    { label: t("Cost per qualified enquiry"), scope: matched, cur: tot.costPerQualified, prev: ptot.costPerQualified, fmt: f.money, tone: "down", note: cpqNote },
+    { label: t("Cost per enquiry"), scope: matched, cur: mixedCosts ? null : d.costPerEnquiry, prev: mixedPreviousCosts ? null : pd.costPerEnquiry, fmt: f.money, tone: "down", note: costsNote },
+    { label: t("Cost per qualified enquiry"), scope: matched, cur: mixedCosts ? null : tot.costPerQualified, prev: mixedPreviousCosts ? null : ptot.costPerQualified, fmt: f.money, tone: "down", note: cpqNote },
     { label: t("Repeat contacts"), scope: all, cur: a.repeatContacts, prev: pa.repeatContacts, fmt: f.int, tone: "neutral" },
     { label: t("Platform conversions"), scope: t("As reported by the platform"), cur: tot.platformConversions, prev: ptot.platformConversions, fmt: f.int, tone: "up" },
   ];
@@ -366,7 +369,7 @@ function findings(data: ReportData, t: Translate, f: Fmt): string[] {
 
   if (tot.spend > 0) {
     if (tot.costPerQualified == null) out.push(t("Paid campaigns spent {amount} with no qualified contact yet.", { amount: f.money(tot.spend) }));
-    else out.push(t("Cost per qualified contact on paid campaigns: {amount}.", { amount: f.money(tot.costPerQualified) }));
+    else if (!hasMixedOutcomeCosts(data.report)) out.push(t("Cost per qualified contact on paid campaigns: {amount}.", { amount: f.money(tot.costPerQualified) }));
   }
 
   const top = spenders[0];
@@ -544,7 +547,7 @@ function OutcomeHead({ t, first }: { t: Translate; first: string }) {
   );
 }
 
-function OutcomeCells({ m, t, f }: { m: PerformanceMetrics; t: Translate; f: Fmt }) {
+function OutcomeCells({ m, t, f, showCosts = true }: { m: PerformanceMetrics; t: Translate; f: Fmt; showCosts?: boolean }) {
   const d = derive(m);
   return (
     <>
@@ -557,9 +560,9 @@ function OutcomeCells({ m, t, f }: { m: PerformanceMetrics; t: Translate; f: Fmt
       <td>{f.int(m.qualifiedContacts)}</td>
       <td>{f.int(m.walkthroughsHeld ?? null)}</td>
       <td>{f.pct1(d.qualificationRate)}</td>
-      <td>{f.money(d.costPerEnquiry)}</td>
+      <td>{f.money(showCosts ? d.costPerEnquiry : null)}</td>
       <td>
-        <CostPerQualified m={m} t={t} f={f} />
+        {showCosts || m.costPerQualified == null ? <CostPerQualified m={m} t={t} f={f} /> : f.money(null)}
       </td>
     </>
   );
@@ -620,7 +623,7 @@ function Platforms({ data, t, f }: SectionProps) {
                 <th scope="row" className="rp-left">
                   {t("Total (paid, matched)")}
                 </th>
-                <OutcomeCells m={tot} t={t} f={f} />
+                <OutcomeCells m={tot} t={t} f={f} showCosts={!hasMixedOutcomeCosts(data.report)} />
               </tr>
             </tfoot>
           </table>
@@ -687,7 +690,7 @@ function Campaigns({ data, t, f }: SectionProps) {
                 <th scope="row" className="rp-left">
                   {t("Total (paid, matched)")}
                 </th>
-                <OutcomeCells m={tot} t={t} f={f} />
+                <OutcomeCells m={tot} t={t} f={f} showCosts={!hasMixedOutcomeCosts(data.report)} />
               </tr>
             </tfoot>
           </table>
@@ -1073,10 +1076,10 @@ function Definitions({ data, t }: SectionProps) {
     [t("CPC"), t("Spend ÷ clicks.")],
     [t("CPM"), t("Spend ÷ impressions × 1,000.")],
     [t("Cost per view"), t("Spend ÷ video views.")],
-    [t("Cost per enquiry"), t("Spend ÷ enquiries matched to paid campaigns.")],
+    [t("Cost per enquiry"), t("Spend ÷ enquiries attributed to the same platform or campaign.")],
     [t("Enquiry rate"), t("Enquiries ÷ clicks.")],
     [t("Qualified contacts"), t("Unique contacts a reviewer marked qualified. One contact counts once, however many enquiries they send.")],
-    [t("Cost per qualified enquiry"), t("Spend ÷ unique qualified contacts. Campaign targets require separate approval.")],
+    [t("Cost per qualified enquiry"), t("Spend ÷ unique qualified contacts attributed to the same platform or campaign.")],
     [t("Qualification rate"), t("Qualified contacts ÷ unique contacts.")],
     [t("Repeat contacts"), t("Contacts with an enquiry flagged as a repeat of an earlier one.")],
     [

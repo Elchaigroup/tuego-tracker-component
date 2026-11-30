@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { LABELS, type PerformanceMetrics, type Platform } from "@tuego/core";
 import { campaignState, type Locale, type Translate } from "@tuego/ui";
-import { derive, type BreakdownDimension, type ReportData } from "./report-data";
+import { derive, hasMixedOutcomeCosts, type BreakdownDimension, type ReportData } from "./report-data";
 
 // The Excel workbook export: every number behind the report, as real numbers, for pivot tables and charts.
 // Aggregates only (ReportData carries no names, emails, phone numbers or free text), so the file can be shared.
@@ -93,7 +93,7 @@ function addTable<R>(
 }
 
 /** Metric columns shared by Platforms, Campaigns and Creatives. */
-function metricCols<R>(t: Translate, money: (h: string) => string, m: (r: R) => PerformanceMetrics): Col<R>[] {
+function metricCols<R>(t: Translate, money: (h: string) => string, m: (r: R) => PerformanceMetrics, showCosts: (r: R) => boolean = () => true): Col<R>[] {
   const d = (r: R) => derive(m(r));
   return [
     { header: money(t("Spend")), value: (r) => m(r).spend, fmt: MONEY },
@@ -112,8 +112,8 @@ function metricCols<R>(t: Translate, money: (h: string) => string, m: (r: R) => 
     { header: t("Unique contacts"), value: (r) => m(r).uniqueContacts, fmt: INT },
     { header: t("Qualified|count"), value: (r) => m(r).qualifiedContacts, fmt: INT },
     { header: t("Walkthroughs held"), value: (r) => m(r).walkthroughsHeld ?? null, fmt: INT },
-    { header: money(t("Cost per enquiry")), value: (r) => d(r).costPerEnquiry, fmt: MONEY },
-    { header: money(t("Cost per qualified")), value: (r) => d(r).costPerQualified, fmt: MONEY },
+    { header: money(t("Cost per enquiry")), value: (r) => showCosts(r) ? d(r).costPerEnquiry : null, fmt: MONEY },
+    { header: money(t("Cost per qualified")), value: (r) => showCosts(r) ? d(r).costPerQualified : null, fmt: MONEY },
     { header: t("Enquiry rate"), value: (r) => d(r).enquiryRate, fmt: PCT },
     { header: t("Qualification rate"), value: (r) => d(r).qualificationRate, fmt: PCT },
   ];
@@ -165,6 +165,8 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
   const prevTot = data.previousReport.totals;
   const dc = derive(tot);
   const dp = derive(prevTot);
+  const mixedCosts = hasMixedOutcomeCosts(data.report);
+  const mixedPreviousCosts = hasMixedOutcomeCosts(data.previousReport);
   const kpis: Kpi[] = [
     { label: money(t("Spend")), cur: tot.spend, prev: prevTot.spend, fmt: MONEY },
     { label: t("Impressions"), cur: tot.impressions, prev: prevTot.impressions, fmt: INT },
@@ -182,8 +184,8 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     { label: t("Unique contacts (all sources)"), cur: data.all.uniqueContacts, prev: data.previousAll.uniqueContacts, fmt: INT },
     { label: t("Qualified contacts (all sources)"), cur: data.all.qualifiedContacts, prev: data.previousAll.qualifiedContacts, fmt: INT },
     { label: t("Qualified from paid campaigns"), cur: tot.qualifiedContacts, prev: prevTot.qualifiedContacts, fmt: INT },
-    { label: money(t("Cost per enquiry")), cur: dc.costPerEnquiry, prev: dp.costPerEnquiry, fmt: MONEY },
-    { label: money(t("Cost per qualified")), cur: dc.costPerQualified, prev: dp.costPerQualified, fmt: MONEY },
+    { label: money(t("Cost per enquiry")), cur: mixedCosts ? null : dc.costPerEnquiry, prev: mixedPreviousCosts ? null : dp.costPerEnquiry, fmt: MONEY },
+    { label: money(t("Cost per qualified")), cur: mixedCosts ? null : dc.costPerQualified, prev: mixedPreviousCosts ? null : dp.costPerQualified, fmt: MONEY },
     { label: t("Historical tracker reference") + " (AED)", cur: data.benchmark, prev: data.previousReport.benchmark, fmt: MONEY },
     { label: t("Qualification rate"), cur: dc.qualificationRate, prev: dp.qualificationRate, fmt: PCT },
     { label: t("Repeat contacts"), cur: data.all.repeatContacts, prev: data.previousAll.repeatContacts, fmt: INT },
@@ -212,13 +214,13 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
 
   // 3. Platforms
   const platformKeys = [...new Set<Platform>([...data.platforms, ...(Object.keys(data.report.platforms) as Platform[])])];
-  type PRow = { label: string; m: PerformanceMetrics };
+  type PRow = { label: string; m: PerformanceMetrics; showCosts: boolean };
   addTable<PRow>(
     wb,
     names.platforms,
-    [{ header: t("Platform"), value: (r) => r.label }, ...metricCols<PRow>(t, money, (r) => r.m)],
-    platformKeys.map((p) => ({ label: platformLabel(p), m: data.report.platforms[p] ?? emptyMetrics() })),
-    { freezeFirstColumn: true, total: { label: t("Total (paid, matched)"), m: tot } },
+    [{ header: t("Platform"), value: (r) => r.label }, ...metricCols<PRow>(t, money, (r) => r.m, (r) => r.showCosts)],
+    platformKeys.map((p) => ({ label: platformLabel(p), m: data.report.platforms[p] ?? emptyMetrics(), showCosts: true })),
+    { freezeFirstColumn: true, total: { label: t("Total (paid, matched)"), m: tot, showCosts: !mixedCosts } },
   );
 
   // 4. Campaigns
@@ -380,8 +382,9 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     [t("Unique contacts"), t("Distinct people behind the enquiries; someone who enquires twice counts once.")],
     [t("Qualified|count"), t("Unique contacts a reviewer marked qualified.")],
     [t("Repeat contacts"), t("Unique contacts who had already enquired before.")],
-    [t("Cost per enquiry"), t("Spend ÷ enquiries matched to paid campaigns.")],
-    [t("Cost per qualified"), t("Spend ÷ unique qualified contacts matched to paid campaigns.")],
+    [t("Cost per enquiry"), t("Spend ÷ enquiries attributed to the same platform or campaign.")],
+    [t("Cost per qualified"), t("Spend ÷ unique qualified contacts attributed to the same platform or campaign.")],
+    [t("Paid vs all sources"), t("Acquisition costs are shown by platform and campaign.")],
     [t("Historical tracker reference"), t("Historical tracker reference. Campaign targets require separate approval.")],
     [t("Enquiry rate"), t("Enquiries ÷ clicks.")],
     [t("Qualification rate"), t("Qualified contacts ÷ unique contacts.")],
