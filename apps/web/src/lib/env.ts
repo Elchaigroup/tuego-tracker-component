@@ -31,7 +31,7 @@ export const env = {
   /** Claude API key for the campaign analyst and the Ask page. Without it both are off. */
   anthropicApiKey: () => (process.env.ANTHROPIC_API_KEY ?? "").trim(),
   /** Model the Analyst, Critic and Ask agents use. */
-  agentModel: () => (process.env.AGENT_MODEL ?? "claude-opus-5-5").trim(),
+  agentModel: () => (process.env.AGENT_MODEL ?? "claude-sonnet-5-5").trim(),
   /** Model that translates finished analyses and answers into the other interface language. */
   translateModel: () => (process.env.AGENT_TRANSLATE_MODEL ?? "claude-sonnet-5-5").trim(),
   /** Days the scheduled analysis covers, ending today. */
