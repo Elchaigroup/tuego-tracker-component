@@ -262,7 +262,7 @@ export async function ingestEnquiry(
       // A concurrent request stored this submission first: undo the contact change and replay.
       if (inserted.length === 0) throw new ReplayDetected();
 
-      return { submission_id: p.submission_id, contact_id: contact.id, duplicate: repeatContact };
+      return { submission_id: p.submission_id, contact_id: contact.id, duplicate: repeatContact, test: isTest };
     });
     return { result, created: true };
   } catch (err) {
@@ -275,11 +275,11 @@ export async function ingestEnquiry(
 
 async function findBySubmission(db: Db, submissionId: string): Promise<IngestResponse | null> {
   const [row] = await db
-    .select({ contactId: enquiries.contactId, repeatContact: enquiries.repeatContact })
+    .select({ contactId: enquiries.contactId, repeatContact: enquiries.repeatContact, isTest: enquiries.isTest })
     .from(enquiries)
     .where(eq(enquiries.submissionId, submissionId))
     .limit(1);
-  return row ? { submission_id: submissionId, contact_id: row.contactId, duplicate: row.repeatContact } : null;
+  return row ? { submission_id: submissionId, contact_id: row.contactId, duplicate: row.repeatContact, test: row.isTest } : null;
 }
 
 function isUniqueViolation(err: unknown): boolean {

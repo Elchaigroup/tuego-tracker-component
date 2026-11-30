@@ -26,7 +26,7 @@ describe("POST /api/ingest/enquiries: idempotency", () => {
     const first = await handleIngestPost(db, post(body));
     expect(first.status).toBe(201);
     const firstJson = await first.json();
-    expect(firstJson).toEqual({ submission_id: body.submission_id, contact_id: expect.any(String), duplicate: false });
+    expect(firstJson).toEqual({ submission_id: body.submission_id, contact_id: expect.any(String), duplicate: false, test: false });
 
     const before = await count(enquiries);
     const replay = await handleIngestPost(db, post(body));
@@ -124,7 +124,7 @@ describe("the marketing site's payload shape", () => {
     const res = await handleIngestPost(db, post(body, { Origin: "https://www.tuego.ai", Accept: "application/json" }));
     expect(res.status).toBe(201);
     const json = await res.json();
-    expect(Object.keys(json).sort()).toEqual(["contact_id", "duplicate", "submission_id"]);
+    expect(Object.keys(json).sort()).toEqual(["contact_id", "duplicate", "submission_id", "test"]);
     expect(res.headers.get("access-control-allow-origin")).toBe("https://www.tuego.ai");
     const [row] = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
     expect(row!.workEmail).toBe("Mixed.Case@Acme.AE");
@@ -211,7 +211,9 @@ describe("preview origins (wildcard pattern)", () => {
     expect(res.status).toBe(201);
     expect(res.headers.get("access-control-allow-origin")).toBe(preview);
     const json = await res.json();
-    expect(Object.keys(json).sort()).toEqual(["contact_id", "duplicate", "submission_id"]);
+    expect(Object.keys(json).sort()).toEqual(["contact_id", "duplicate", "submission_id", "test"]);
+    // The site is told it is a test, so it sends no advertising conversion.
+    expect(json.test).toBe(true);
     const [row] = await db.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
     expect(row!.isTest).toBe(true);
     expect(row!.origin).toBe(preview);
@@ -223,15 +225,21 @@ describe("preview origins (wildcard pattern)", () => {
     expect(await replay.json()).toEqual(json);
     // Production-origin submissions are not test records.
     const prod = payload({}, { work_email: "real.person@acme.ae" });
-    await handleIngestPost(db, post(prod, { "X-Forwarded-For": "192.0.2.51" }));
+    const prodRes = await handleIngestPost(db, post(prod, { "X-Forwarded-For": "192.0.2.51" }));
+    expect((await prodRes.json()).test).toBe(false);
     const [prodRow] = await db.select().from(enquiries).where(eq(enquiries.submissionId, prod.submission_id));
     expect(prodRow!.isTest).toBe(false);
     // A QA submission from the production site (reserved test domain, "QA Test" name) is a test record too.
     const qa = payload({}, { work_email: "tuego-qa-accepted@example.com", full_name: "TUEGO QA Test" });
     const qaRes = await handleIngestPost(db, post(qa, { "X-Forwarded-For": "192.0.2.52" }));
     expect(qaRes.status).toBe(201);
+    expect((await qaRes.json()).test).toBe(true);
     const [qaRow] = await db.select().from(enquiries).where(eq(enquiries.submissionId, qa.submission_id));
     expect(qaRow!.isTest).toBe(true);
+    // A replay reports the current flag, so a reviewer's later "Mark as test" is seen too.
+    await db.update(enquiries).set({ isTest: true }).where(eq(enquiries.submissionId, prod.submission_id));
+    const prodReplay = await handleIngestPost(db, post(prod, { "X-Forwarded-For": "192.0.2.51" }));
+    expect((await prodReplay.json()).test).toBe(true);
     const dash = await loadDashboard(db, { from: "2026-11-20", to: "2026-11-20" });
     expect(dash.allEnquiries).toBe((await db.select().from(enquiries).where(sql`${enquiries.isSpam} = false and ${enquiries.isTest} = false and ${enquiries.submittedAt}::date = '2026-11-20'`)).length);
   });
