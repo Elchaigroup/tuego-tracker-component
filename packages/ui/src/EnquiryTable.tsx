@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
+import { LABELS, type City, type CompanySize, type FollowUpState, type QualificationStatus, type Workflow } from "@tuego/core";
 import { formatDubaiDateTime } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
@@ -23,6 +23,8 @@ export interface EnquiryListItem {
   sample?: boolean;
   /** Automatic or manual test record. */
   test?: boolean;
+  /** The team's follow-up with the lead. Omit to hide the column. */
+  followUp?: FollowUpState;
   /** The synced campaign this enquiry's utm_campaign matched, with its platform status. */
   campaign?: { name: string; status: string | null } | null;
 }
@@ -44,6 +46,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
     return renderLink ? renderLink(href, children) : <a href={href}>{children}</a>;
   };
   if (enquiries.length === 0) return <p className="tt-empty">{emptyMessage ?? t("No enquiries match these filters.")}</p>;
+  const showFollowUp = enquiries.some((e) => e.followUp);
   return (
     <div className="tt-table-wrap">
       <table className="tt-table">
@@ -56,6 +59,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
             <th>{t("Workflow")}</th>
             <th>{t("Campaign / creative")}</th>
             <th>{t("Status")}</th>
+            {showFollowUp && <th>{t("Follow-up")}</th>}
             <th>{t("Reviewer")}</th>
           </tr>
         </thead>
@@ -98,6 +102,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
               <td>
                 <StatusBadge status={e.status} t={t} />
               </td>
+              {showFollowUp && <td>{e.followUp && <FollowUpBadge state={e.followUp} t={t} />}</td>}
               <td>{e.reviewer ?? <span className="tt-sub">—</span>}</td>
             </tr>
           ))}
@@ -105,4 +110,9 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
       </table>
     </div>
   );
+}
+
+/** Not contacted / Contacted / Completed. */
+export function FollowUpBadge({ state, t = englishT }: { state: FollowUpState; t?: Translate }) {
+  return <span className={`tt-badge tt-followup-${state}`}>{t(LABELS.followUp[state])}</span>;
 }

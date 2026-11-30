@@ -9,7 +9,7 @@ export async function generateMetadata() {
   return { title: t("Enquiries") };
 }
 
-const KEYS = ["q", "from", "to", "campaign", "status", "city", "size", "workflow", "spam", "test"] as const;
+const KEYS = ["q", "from", "to", "campaign", "status", "followUp", "city", "size", "workflow", "spam", "test"] as const;
 
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;

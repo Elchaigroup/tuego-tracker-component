@@ -260,4 +260,17 @@ export const UI: Dictionary = {
   "Platform credentials are not configured": "Credenziali della piattaforma non configurate",
   "Platform is switched off": "Piattaforma disattivata",
   "No ad account chosen": "Nessun account pubblicitario scelto",
+
+  // Follow-up with the lead (enquiry page, list and filter)
+  "Not contacted": "Non contattato",
+  Contacted: "Contattato",
+  Completed: "Completato",
+  "Follow-up": "Follow-up",
+  "Follow-up note": "Nota di follow-up",
+  "Where the team is with this lead. Who changed it and when is recorded.": "A che punto è il team con questo contatto. Viene registrato chi lo ha modificato e quando.",
+  "{when} by {who}": "{when} da {who}",
+  Note: "Nota",
+  "e.g. Called on 30 Nov, walkthrough booked for 3 Dec; contract sent": "es. Chiamato il 30 nov, demo fissata per il 3 dic; contratto inviato",
+  "Save follow-up": "Salva follow-up",
+  "Follow-up saved.": "Follow-up salvato.",
 };

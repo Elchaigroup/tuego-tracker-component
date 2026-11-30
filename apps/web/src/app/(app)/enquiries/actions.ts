@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
 import { requireUser } from "@/lib/session";
-import { reviewInputFromForm, saveReview, setEnquiryTestStatus, testStatusInputFromForm } from "@/server/enquiries";
+import { followUpInputFromForm, reviewInputFromForm, saveReview, setEnquiryTestStatus, setFollowUp, testStatusInputFromForm } from "@/server/enquiries";
 
 export async function saveReviewAction(formData: FormData) {
   const user = await requireUser();
@@ -34,4 +34,16 @@ export async function setEnquiryTestStatusAction(formData: FormData) {
     revalidatePath("/report");
   }
   redirect(`${detailPath}?notice=${notice}`);
+}
+
+export async function saveFollowUpAction(formData: FormData) {
+  const user = await requireUser();
+  const parsed = followUpInputFromForm(formData);
+  if (!parsed.success) redirect("/enquiries");
+  const { db } = await brandDb();
+  const changed = await setFollowUp(db, parsed.data, user.email);
+  const detailPath = `/enquiries/${parsed.data.enquiryId}`;
+  revalidatePath(detailPath);
+  revalidatePath("/enquiries");
+  redirect(`${detailPath}?notice=${changed.length ? "follow_up_saved" : "unchanged"}#follow-up`);
 }

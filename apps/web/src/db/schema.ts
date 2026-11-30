@@ -16,6 +16,7 @@ import type {
   City,
   CompanySize,
   DecisionRole,
+  FollowUpState,
   JobKind,
   JobStatus,
   JobTrigger,
@@ -111,6 +112,14 @@ export const enquiries = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     isSample: boolean("is_sample").notNull().default(false),
 
+    /** The team's follow-up with the lead (Enquiry → Follow-up). Who and when are stamped on each change. */
+    followUp: text("follow_up").notNull().default("open").$type<FollowUpState>(),
+    followUpNote: text("follow_up_note"),
+    contactedAt: ts("contacted_at"),
+    contactedBy: text("contacted_by"),
+    completedAt: ts("completed_at"),
+    completedBy: text("completed_by"),
+
     /** Set when the team's mail system reports it has emailed the client (POST /api/v1/enquiries/{id}/replied). */
     repliedAt: ts("replied_at"),
     repliedBy: text("replied_by"),
@@ -120,6 +129,7 @@ export const enquiries = pgTable(
     index("enquiries_contact_idx").on(t.contactId),
     index("enquiries_utm_campaign_idx").on(t.utmCampaign),
     index("enquiries_status_idx").on(t.status),
+    index("enquiries_follow_up_idx").on(t.followUp),
   ],
 );
 

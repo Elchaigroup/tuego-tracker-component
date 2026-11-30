@@ -1,5 +1,6 @@
 import {
   DECISION_ROLES,
+  FOLLOW_UP_STATES,
   LABELS,
   QUALIFICATION_STATUSES,
   WORKFLOW_FITS,
@@ -27,6 +28,8 @@ export interface EnquiryReviewProps {
   action?: (formData: FormData) => void | Promise<void>;
   /** Optional action that changes whether this record is included in reporting. */
   testStatusAction?: (formData: FormData) => void | Promise<void>;
+  /** Optional action that saves the follow-up. Field names: enquiryId, followUpState, followUpNote. */
+  followUpAction?: (formData: FormData) => void | Promise<void>;
   readOnly?: boolean;
   /** Shown after a save. */
   notice?: string | null;
@@ -36,9 +39,10 @@ export interface EnquiryReviewProps {
 }
 
 /** The detail view for one enquiry with the reviewer's qualification fields. */
-export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, testStatusAction, readOnly, notice, campaign, t = englishT }: EnquiryReviewProps) {
+export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, testStatusAction, followUpAction, readOnly, notice, campaign, t = englishT }: EnquiryReviewProps) {
   const r = e.review;
   const a = e.attribution;
+  const f = e.followUp;
   return (
     <div className="tt-review">
       <section className="tt-card">
@@ -113,6 +117,60 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
           </form>
         )}
       </section>
+
+      {f && (
+        <section className="tt-card" id="follow-up">
+          <div className="tt-panel-head">
+            <h3 className="tt-h3">{t("Follow-up")}</h3>
+            <span className={`tt-badge tt-followup-${f.state}`}>{t(LABELS.followUp[f.state])}</span>
+          </div>
+          <p className="tt-sub">{t("Where the team is with this lead. Who changed it and when is recorded.")}</p>
+          {(f.contactedAt || f.completedAt) && (
+            <dl className="tt-dl tt-followup-stamps">
+              {f.contactedAt && (
+                <>
+                  <dt>{t("Contacted")}</dt>
+                  <dd>{t("{when} by {who}", { when: formatDubaiDateTime(f.contactedAt), who: f.contactedBy ?? "—" })}</dd>
+                </>
+              )}
+              {f.completedAt && (
+                <>
+                  <dt>{t("Completed")}</dt>
+                  <dd>{t("{when} by {who}", { when: formatDubaiDateTime(f.completedAt), who: f.completedBy ?? "—" })}</dd>
+                </>
+              )}
+            </dl>
+          )}
+          <form action={followUpAction} className="tt-form">
+            <input type="hidden" name="enquiryId" value={e.id} />
+            <fieldset disabled={readOnly || !followUpAction}>
+              <div className="tt-followup-choices" role="radiogroup" aria-label={t("Follow-up")}>
+                {FOLLOW_UP_STATES.map((s) => (
+                  <label key={s} className="tt-followup-choice">
+                    <input type="radio" name="followUpState" value={s} defaultChecked={f.state === s} />
+                    <span>{t(LABELS.followUp[s])}</span>
+                  </label>
+                ))}
+              </div>
+              <label>
+                {t("Note")}
+                <textarea
+                  name="followUpNote"
+                  rows={3}
+                  maxLength={2000}
+                  defaultValue={f.note ?? ""}
+                  placeholder={t("e.g. Called on 30 Nov, walkthrough booked for 3 Dec; contract sent")}
+                />
+              </label>
+              {!readOnly && followUpAction && (
+                <button type="submit" className="tt-button">
+                  {t("Save follow-up")}
+                </button>
+              )}
+            </fieldset>
+          </form>
+        </section>
+      )}
 
       <section className="tt-card">
         <h3 className="tt-h3">{t("Qualification")}</h3>

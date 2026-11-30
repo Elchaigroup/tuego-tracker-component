@@ -304,3 +304,13 @@
 /* Keep KPI cards readable with 4 columns on tablets and 2 on phones. */
 @media (max-width: 1320px) { .tt-kpis { grid-template-columns: repeat(min(var(--n, 6), 4), minmax(0, 1fr)); } }
 @media (max-width: 640px) { .tt-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Follow-up: where the team is with a lead. */
+.tt-followup-contacted { color: var(--tt-tint-text); border-color: currentColor; }
+.tt-followup-completed { color: var(--tt-ok); border-color: currentColor; }
+.tt-followup-completed::before { content: "✓ "; }
+.tt-followup-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-followup-choice { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--tt-border); border-radius: 999px; cursor: pointer; color: var(--tt-text); font-size: 0.88rem; }
+.tt-followup-choice:has(input:checked) { border-color: var(--tt-tint-text); background: var(--tt-surface-2); }
+.tt-followup-choice:has(input:focus-visible) { outline: 2px solid var(--tt-tint-text); outline-offset: 2px; }
+.tt-followup-stamps { margin: 10px 0 4px; }

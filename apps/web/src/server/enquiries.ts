@@ -4,6 +4,7 @@ import {
   CITIES,
   COMPANY_SIZES,
   DECISION_ROLES,
+  FOLLOW_UP_STATES,
   QUALIFICATION_STATUSES,
   WORKFLOWS,
   WORKFLOW_FITS,
@@ -39,6 +40,8 @@ export function filterConditions(f: EnquiryFilterValues): SQL[] {
   if (size) where.push(eq(enquiries.companySize, size));
   const workflow = oneOf(WORKFLOWS, f.workflow);
   if (workflow) where.push(eq(enquiries.workflow, workflow));
+  const followUp = oneOf(FOLLOW_UP_STATES, f.followUp);
+  if (followUp) where.push(eq(enquiries.followUp, followUp));
   const q = f.q?.trim().slice(0, 100);
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
@@ -79,6 +82,7 @@ export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500)
     contactEnquiryCount,
     sample: e.isSample,
     test: e.isTest,
+    followUp: e.followUp,
   }));
 }
 
@@ -128,6 +132,14 @@ export function toEnquiry(e: Row): Enquiry {
     sample: e.isSample,
     test: e.isTest,
     origin: e.origin,
+    followUp: {
+      state: e.followUp,
+      note: e.followUpNote,
+      contactedAt: e.contactedAt,
+      contactedBy: e.contactedBy,
+      completedAt: e.completedAt,
+      completedBy: e.completedBy,
+    },
     review: {
       reviewer: e.reviewer,
       status: e.status,
@@ -224,6 +236,58 @@ const text = (max: number) =>
     .trim()
     .max(max)
     .transform((v) => (v === "" ? null : v));
+
+// ---------- Follow-up ----------
+
+const followUpInputSchema = z.object({
+  enquiryId: z.uuid(),
+  state: z.enum(FOLLOW_UP_STATES),
+  note: text(2000),
+});
+export type FollowUpInput = z.infer<typeof followUpInputSchema>;
+
+export function followUpInputFromForm(fd: FormData) {
+  return followUpInputSchema.safeParse({ enquiryId: fd.get("enquiryId"), state: fd.get("followUpState"), note: fd.get("followUpNote") ?? "" });
+}
+
+/**
+ * Records where the team is with the lead. Contacted is stamped the first time (and kept when it moves on to completed);
+ * completed is stamped when it is completed; back to "not contacted" clears both. One audit entry per changed field.
+ * Returns the changed fields.
+ */
+export async function setFollowUp(db: Db, input: FollowUpInput, actor: string): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(enquiries).where(eq(enquiries.id, input.enquiryId)).for("update").limit(1);
+    if (!cur) throw new Error("Enquiry not found");
+    const now = new Date().toISOString();
+    const open = input.state === "open";
+    const next = {
+      followUp: input.state,
+      followUpNote: input.note,
+      contactedAt: open ? null : (cur.contactedAt ?? now),
+      contactedBy: open ? null : (cur.contactedBy ?? actor),
+      completedAt: input.state === "completed" ? (cur.followUp === "completed" ? cur.completedAt : now) : null,
+      completedBy: input.state === "completed" ? (cur.followUp === "completed" ? cur.completedBy : actor) : null,
+    };
+    const changed: string[] = [];
+    if (cur.followUp !== next.followUp) changed.push("followUp");
+    if ((cur.followUpNote ?? null) !== next.followUpNote) changed.push("followUpNote");
+    if (changed.length === 0) return [];
+    await tx.update(enquiries).set({ ...next, updatedAt: now }).where(eq(enquiries.id, cur.id));
+    await tx.insert(auditLog).values(
+      changed.map((field) => ({
+        at: now,
+        actor,
+        entity: "enquiry",
+        entityId: cur.id,
+        field,
+        fromValue: field === "followUp" ? cur.followUp : cur.followUpNote,
+        toValue: field === "followUp" ? next.followUp : next.followUpNote,
+      })),
+    );
+    return changed;
+  });
+}
 
 export const reviewInputSchema = z.object({
   enquiryId: z.uuid(),

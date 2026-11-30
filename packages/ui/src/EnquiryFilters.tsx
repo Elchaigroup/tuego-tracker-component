@@ -1,4 +1,4 @@
-import { CITIES, COMPANY_SIZES, LABELS, QUALIFICATION_STATUSES, WORKFLOWS } from "@tuego/core";
+import { CITIES, COMPANY_SIZES, FOLLOW_UP_STATES, LABELS, QUALIFICATION_STATUSES, WORKFLOWS } from "@tuego/core";
 import { englishT, type Translate } from "./i18n";
 
 export interface EnquiryFilterValues {
@@ -8,6 +8,7 @@ export interface EnquiryFilterValues {
   to?: string;
   campaign?: string;
   status?: string;
+  followUp?: string;
   city?: string;
   size?: string;
   workflow?: string;
@@ -42,6 +43,7 @@ export function EnquiryFilters({ values, campaigns, action = "", t = englishT }:
       </label>
       <Select name="campaign" label={t("Campaign")} value={values.campaign} options={campaigns.map((c) => [c, c])} extra={[["__none", t("(no campaign)")]]} allLabel={t("All")} />
       <Select name="status" label={t("Status")} value={values.status} options={QUALIFICATION_STATUSES.map((s) => [s, t(LABELS.status[s])])} allLabel={t("All")} />
+      <Select name="followUp" label={t("Follow-up")} value={values.followUp} options={FOLLOW_UP_STATES.map((s) => [s, t(LABELS.followUp[s])])} allLabel={t("All")} />
       <Select name="city" label={t("City")} value={values.city} options={CITIES.map((c) => [c, t(LABELS.city[c])])} allLabel={t("All")} />
       <Select name="size" label={t("Company size")} value={values.size} options={COMPANY_SIZES.map((s) => [s, s])} allLabel={t("All")} />
       <Select name="workflow" label={t("Workflow")} value={values.workflow} options={WORKFLOWS.map((w) => [w, t(LABELS.workflow[w])])} allLabel={t("All")} />

@@ -15,10 +15,12 @@ const FIELD_LABELS: Record<string, string> = {
   decisionRole: "Role in the decision",
   workflowFit: "Workflow fit",
   isTest: "Test record",
+  followUp: "Follow-up",
+  followUpNote: "Follow-up note",
   account_id: "Ad account",
   disconnected: "Disconnected",
 };
-const VALUE_LABELS: Record<string, Record<string, string>> = { status: LABELS.status, decisionRole: LABELS.decisionRole, workflowFit: LABELS.workflowFit };
+const VALUE_LABELS: Record<string, Record<string, string>> = { followUp: LABELS.followUp, status: LABELS.status, decisionRole: LABELS.decisionRole, workflowFit: LABELS.workflowFit };
 
 function showValue(field: string, v: unknown, t: Translate): string {
   if (typeof v === "boolean") return t(v ? "Yes" : "No");

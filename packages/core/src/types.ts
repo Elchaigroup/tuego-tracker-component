@@ -12,6 +12,10 @@ export type Workflow = (typeof WORKFLOWS)[number];
 export const QUALIFICATION_STATUSES = ["new", "qualified", "not_qualified"] as const;
 export type QualificationStatus = (typeof QUALIFICATION_STATUSES)[number];
 
+/** Where the team is with a lead after the enquiry: not contacted yet, contacted, or completed (handled). */
+export const FOLLOW_UP_STATES = ["open", "contacted", "completed"] as const;
+export type FollowUpState = (typeof FOLLOW_UP_STATES)[number];
+
 export const PLATFORMS = ["linkedin", "google_ads", "meta"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
@@ -25,6 +29,7 @@ export const LABELS = {
     other: "Other",
   } satisfies Record<Workflow, string>,
   status: { new: "New", qualified: "Qualified", not_qualified: "Not qualified" } satisfies Record<QualificationStatus, string>,
+  followUp: { open: "Not contacted", contacted: "Contacted", completed: "Completed" } satisfies Record<FollowUpState, string>,
   platform: { linkedin: "LinkedIn", google_ads: "Google Ads", meta: "Meta" } satisfies Record<Platform, string>,
   decisionRole: {
     decision_maker: "Decision maker",
@@ -109,6 +114,18 @@ export interface Enquiry {
   /** An automatic or manual test record, excluded from reporting. */
   test?: boolean;
   origin?: string | null;
+  /** The team's follow-up with the lead. */
+  followUp?: FollowUp;
+}
+
+export interface FollowUp {
+  state: FollowUpState;
+  note: string | null;
+  /** When and by whom the lead was first marked contacted (also set when it goes straight to completed). */
+  contactedAt: string | null;
+  contactedBy: string | null;
+  completedAt: string | null;
+  completedBy: string | null;
 }
 
 export interface AuditEntry {

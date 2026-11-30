@@ -9,7 +9,7 @@ import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { getEnquiry } from "@/server/enquiries";
 import { listReviewers } from "@/server/reviewers";
-import { saveReviewAction, setEnquiryTestStatusAction } from "../actions";
+import { saveFollowUpAction, saveReviewAction, setEnquiryTestStatusAction } from "../actions";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -18,6 +18,7 @@ export async function generateMetadata() {
 
 const NOTICES: Record<string, string> = {
   saved: "Review saved.",
+  follow_up_saved: "Follow-up saved.",
   unchanged: "Nothing changed.",
   invalid: "Some fields were not valid. Nothing was saved.",
   test_marked: "Enquiry marked as a test and excluded from reporting.",
@@ -46,6 +47,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         reviewers={reviewers.filter((r) => r.active || r.email === enquiry.review.reviewer).map((r) => ({ email: r.email, name: r.name }))}
         defaultReviewer={user.email}
         action={saveReviewAction}
+        followUpAction={saveFollowUpAction}
         testStatusAction={!enquiry.test || canRestoreTest ? setEnquiryTestStatusAction : undefined}
         notice={notice && NOTICES[notice] ? t(NOTICES[notice]) : null}
         campaign={campaign}
