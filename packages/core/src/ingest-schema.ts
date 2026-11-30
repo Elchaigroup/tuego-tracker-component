@@ -54,6 +54,11 @@ export interface IngestResponse {
   submission_id: string;
   contact_id: string;
   duplicate: boolean;
+  /**
+   * The tracker classed this submission as a test (preview origin, test email domain, "QA test" name, or marked by a
+   * reviewer). The site must not send advertising conversions (Meta Lead, Google Ads) for it.
+   */
+  test: boolean;
 }
 
 /** A filled honeypot field means a bot. The submission is accepted silently and flagged as spam. */

@@ -44,7 +44,7 @@ The site key is public. It identifies the site; the tracker only accepts browser
 
 | Status | Body | Meaning |
 |---|---|---|
-| 201 | `{ submission_id, contact_id, duplicate }` | New enquiry stored. |
+| 201 | `{ submission_id, contact_id, duplicate, test }` | New enquiry stored. |
 | 200 | same body as the first response | Replay of a `submission_id` already stored. Nothing new is written. |
 | 400 | `{ error: "invalid_payload", issues: [{ path, message }] }` or `{ error: "invalid_json" }` | Fix the payload. |
 | 401 | `{ error: "missing_site_key" \| "unknown_site_key" }` | Wrong or missing `X-Site-Key`. |
@@ -54,6 +54,8 @@ The site key is public. It identifies the site; the tracker only accepts browser
 | 500 | `{ error: "server_error" }` | Retry with the same `submission_id`; it is safe. |
 
 `duplicate` is `true` when the contact already existed: an earlier real enquiry came from the same normalised work email (lower-cased, `+tag` removed, dots ignored for Gmail). The enquiry is still stored and linked to that contact; a contact counts once in reporting.
+
+`test` is `true` when the tracker classed the submission as a test: it came from a preview origin (a `*` pattern in the site's allowed origins), uses a test email domain (`example.com`, `.test`, …) or "QA test" as the name, or a reviewer has since marked it as a test (a replay returns the current flag). Test records stay out of reporting. **The site must not send advertising conversions (Meta Lead, Google Ads conversion) when `test` is `true`.** Until the response arrives, the site cannot know, so it sends advertising conversions only after a successful response.
 
 A filled `honeypot` returns a normal 201, and the enquiry is stored flagged as spam. Spam never updates a real contact's details and is left out of reporting.
 
