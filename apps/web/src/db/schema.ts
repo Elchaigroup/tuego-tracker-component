@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
+  AdPreview,
   City,
   CompanySize,
   DecisionRole,
@@ -237,6 +238,8 @@ export const adCreatives = pgTable(
     utmContent: text("utm_content"),
     /** utm_content values read from the ad's landing URL at each sync. */
     detectedUtmContent: text("detected_utm_content").array(),
+    /** Thumbnail and links to see the ad (YouTube video, Meta preview and posts, LinkedIn post), refreshed at each sync. */
+    preview: jsonb("preview").$type<AdPreview>(),
     isSample: boolean("is_sample").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },

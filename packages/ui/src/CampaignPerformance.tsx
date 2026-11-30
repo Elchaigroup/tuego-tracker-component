@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { LABELS, ctr, type CampaignPerformance as CampaignRow, type PerformanceReport } from "@tuego/core";
 import { cx, formatInt, formatMoney, formatPct } from "./format";
 import { englishT, type Translate } from "./i18n";
+import { AdName } from "./AdPreview";
 import { CampaignStatusBadge } from "./StatusBadge";
 
 export interface CampaignPerformanceProps {
@@ -73,7 +74,7 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                     nested
                     name={
                       <>
-                        {cr.creativeName}
+                        <AdName name={cr.creativeName} preview={cr.preview} platform={c.platform} t={t} />
                         {cr.utmContent && <div className="tt-sub">utm_content={cr.utmContent}</div>}
                       </>
                     }

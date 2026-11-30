@@ -128,6 +128,14 @@ export interface FollowUp {
   completedBy: string | null;
 }
 
+/** Where to see an ad: a thumbnail and links to the video, post or platform preview. Read from the platform at each sync. */
+export interface AdPreview {
+  /** Small image of the ad (YouTube or Meta thumbnail). Meta's URLs expire, so they are refreshed at every sync. */
+  thumbnailUrl?: string | null;
+  links: { kind: AdPreviewKind; url: string }[];
+}
+export type AdPreviewKind = "video" | "preview" | "facebook" | "instagram" | "linkedin" | "manage";
+
 export interface AuditEntry {
   id: string;
   at: string;

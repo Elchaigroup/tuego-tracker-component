@@ -273,4 +273,16 @@ export const UI: Dictionary = {
   "e.g. Called on 30 Nov, walkthrough booked for 3 Dec; contract sent": "es. Chiamato il 30 nov, demo fissata per il 3 dic; contratto inviato",
   "Save follow-up": "Salva follow-up",
   "Follow-up saved.": "Follow-up salvato.",
+
+  // Ad previews (Paid ads and Overview)
+  "Watch video": "Guarda il video",
+  "Preview ad": "Anteprima annuncio",
+  "Facebook post": "Post Facebook",
+  "Instagram post": "Post Instagram",
+  "LinkedIn post": "Post LinkedIn",
+  "Open in Ads Manager": "Apri in Gestione inserzioni",
+  "Open in Campaign Manager": "Apri in Campaign Manager",
+  "Open in Google Ads": "Apri in Google Ads",
+  "Open in the ad platform": "Apri nella piattaforma pubblicitaria",
+  "Video {n}": "Video {n}",
 };

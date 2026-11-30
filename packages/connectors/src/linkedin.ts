@@ -1,4 +1,4 @@
-import type { DailyInsight, DateRange } from "@tuego/core";
+import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
 import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
 
@@ -27,6 +27,19 @@ const liDate = (iso: string) => {
 const isoFromLi = (d: LiDate) =>
   `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
 
+type LinkedInCreative = { id: string; campaign: string; name?: string; content?: { reference?: string } };
+
+/** The sponsored post on LinkedIn, and the creative in Campaign Manager. */
+export function creativePreview(cr: LinkedInCreative, accountId: string, campaignId: string): AdPreview | undefined {
+  const links: AdPreview["links"] = [];
+  const ref = cr.content?.reference;
+  if (ref && /^urn:li:(share|ugcPost):\d+$/.test(ref)) links.push({ kind: "linkedin", url: `https://www.linkedin.com/feed/update/${ref}` });
+  if (/^\d+$/.test(accountId) && /^\d+$/.test(campaignId)) {
+    links.push({ kind: "manage", url: `https://www.linkedin.com/campaignmanager/accounts/${accountId}/campaigns/${campaignId}/creatives` });
+  }
+  return links.length ? { thumbnailUrl: null, links } : undefined;
+}
+
 export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConnector {
   const f = config.fetch ?? fetch;
   const version = config.apiVersion ?? "202610";
@@ -54,7 +67,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const [campaigns, creatives] = await Promise.all([
       getAll<{ id: number | string; name: string; status: string }>(ctx.accessToken, `/adAccounts/${ctx.accountId}/adCampaigns?q=search`),
-      getAll<{ id: string; campaign: string; name?: string }>(ctx.accessToken, `/adAccounts/${ctx.accountId}/creatives?q=criteria`),
+      getAll<LinkedInCreative>(ctx.accessToken, `/adAccounts/${ctx.accountId}/creatives?q=criteria`),
     ]);
     return campaigns.map((c) => {
       const id = String(c.id);
@@ -64,7 +77,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
         status: c.status,
         creatives: creatives
           .filter((cr) => idFromUrn(cr.campaign) === id)
-          .map((cr) => ({ id: idFromUrn(cr.id), name: cr.name ?? null })),
+          .map((cr) => ({ id: idFromUrn(cr.id), name: cr.name ?? null, preview: creativePreview(cr, ctx.accountId, id) })),
       };
     });
   }

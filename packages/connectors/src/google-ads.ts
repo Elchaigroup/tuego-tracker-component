@@ -1,4 +1,4 @@
-import type { DailyInsight, DateRange } from "@tuego/core";
+import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
 import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
@@ -43,6 +43,45 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
     return batches.flatMap((b) => b.results ?? []);
   }
 
+  /**
+   * YouTube videos behind video ads (video responsive and in-stream): a thumbnail and a link to each video.
+   * Optional: if Google refuses these fields, the sync carries on without previews.
+   */
+  async function videoPreviews(ctx: ConnectionContext): Promise<Map<string, AdPreview>> {
+    type VideoAdRow = {
+      adGroupAd: { ad: { id: string; videoAd?: { video?: { asset?: string } }; videoResponsiveAd?: { videos?: { asset?: string }[] } } };
+    };
+    type AssetRow = { asset: { resourceName: string; youtubeVideoAsset?: { youtubeVideoId?: string } } };
+    const out = new Map<string, AdPreview>();
+    try {
+      const [ads, assets] = await Promise.all([
+        gaql<VideoAdRow>(
+          ctx,
+          "SELECT ad_group_ad.ad.id, ad_group_ad.ad.video_ad.video.asset, ad_group_ad.ad.video_responsive_ad.videos " +
+            "FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'",
+        ),
+        gaql<AssetRow>(ctx, "SELECT asset.resource_name, asset.youtube_video_asset.youtube_video_id FROM asset WHERE asset.type = 'YOUTUBE_VIDEO'"),
+      ]);
+      const videoId = new Map(assets.map((a) => [a.asset.resourceName, a.asset.youtubeVideoAsset?.youtubeVideoId]));
+      for (const row of ads) {
+        const ad = row.adGroupAd.ad;
+        const ids = [ad.videoAd?.video?.asset, ...(ad.videoResponsiveAd?.videos ?? []).map((v) => v.asset)]
+          .map((r) => (r ? videoId.get(r) : undefined))
+          .filter((v): v is string => Boolean(v && /^[\w-]{6,20}$/.test(v)));
+        const unique = [...new Set(ids)];
+        if (unique.length) {
+          out.set(String(ad.id), {
+            thumbnailUrl: `https://i.ytimg.com/vi/${unique[0]}/mqdefault.jpg`,
+            links: unique.map((v) => ({ kind: "video", url: `https://www.youtube.com/watch?v=${v}` })),
+          });
+        }
+      }
+    } catch {
+      // Previews are a convenience; spend and clicks still sync.
+    }
+    return out;
+  }
+
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     type Row = { campaign: { id: string; name: string; status: string; finalUrlSuffix?: string } };
     type AdRow = {
@@ -62,6 +101,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
       gaql<CustomerRow>(ctx, "SELECT customer.final_url_suffix FROM customer"),
     ]);
     const accountSuffix = customer[0]?.customer.finalUrlSuffix;
+    const previews = await videoPreviews(ctx);
     const adTags = (a: AdRow) =>
       utmFrom(...(a.adGroupAd.ad.finalUrls ?? []), a.adGroupAd.ad.finalUrlSuffix, a.adGroup?.finalUrlSuffix, a.campaign.finalUrlSuffix, accountSuffix);
     return campaigns.map((r) => {
@@ -72,7 +112,12 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
         name: r.campaign.name,
         status: r.campaign.status,
         utmCampaigns: tags.campaign,
-        creatives: own.map((a) => ({ id: String(a.adGroupAd.ad.id), name: a.adGroupAd.ad.name || null, utmContent: adTags(a).content })),
+        creatives: own.map((a) => ({
+          id: String(a.adGroupAd.ad.id),
+          name: a.adGroupAd.ad.name || null,
+          utmContent: adTags(a).content,
+          preview: previews.get(String(a.adGroupAd.ad.id)),
+        })),
       };
     });
   }

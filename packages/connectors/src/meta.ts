@@ -1,4 +1,4 @@
-import type { DailyInsight, DateRange } from "@tuego/core";
+import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
 import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
@@ -27,12 +27,37 @@ type MetaAd = {
   id: string;
   name: string;
   campaign_id: string;
+  /** A fb.me link that shows the ad as people see it, without signing in. */
+  preview_shareable_link?: string;
   creative?: {
+    thumbnail_url?: string;
+    effective_object_story_id?: string;
+    instagram_permalink_url?: string;
     url_tags?: string;
     object_story_spec?: { link_data?: { link?: string }; video_data?: { call_to_action?: { value?: { link?: string } } } };
     asset_feed_spec?: { link_urls?: { website_url?: string; url_tags?: string }[] };
   };
 };
+
+const httpsUrl = (v: string | undefined) => (v && /^https:\/\//.test(v) ? v : undefined);
+
+/** The ad's preview link, its Facebook and Instagram posts, and the ad in Ads Manager. */
+export function adPreview(a: MetaAd, accountId: string): AdPreview | undefined {
+  const cr = a.creative ?? {};
+  const story = cr.effective_object_story_id?.match(/^\d+_\d+$/) ? cr.effective_object_story_id : undefined;
+  const links: AdPreview["links"] = [];
+  const preview = httpsUrl(a.preview_shareable_link);
+  if (preview) links.push({ kind: "preview", url: preview });
+  if (story) links.push({ kind: "facebook", url: `https://www.facebook.com/${story}` });
+  const ig = httpsUrl(cr.instagram_permalink_url);
+  if (ig) links.push({ kind: "instagram", url: ig });
+  const act = accountId.replace(/^act_/, "");
+  if (/^\d+$/.test(act) && /^\d+$/.test(a.id)) {
+    links.push({ kind: "manage", url: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${act}&selected_ad_ids=${a.id}` });
+  }
+  const thumbnailUrl = httpsUrl(cr.thumbnail_url) ?? null;
+  return links.length || thumbnailUrl ? { thumbnailUrl, links } : undefined;
+}
 
 export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
   const f = config.fetch ?? fetch;
@@ -57,7 +82,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const [campaigns, ads] = await Promise.all([
       getAll<{ id: string; name: string; status: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/campaigns?fields=id,name,status&limit=200`),
-      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,creative{url_tags,object_story_spec,asset_feed_spec}&limit=200`),
+      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,preview_shareable_link,creative{url_tags,object_story_spec,asset_feed_spec,thumbnail_url,effective_object_story_id,instagram_permalink_url}&limit=200`),
     ]);
     // UTM tags come from the creative's url_tags and its landing links.
     const adTags = (a: MetaAd) => {
@@ -77,7 +102,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         name: c.name,
         status: c.status,
         utmCampaigns: mergeUtm(...own.map(adTags)).campaign,
-        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content })),
+        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content, preview: adPreview(a, ctx.accountId) })),
       };
     });
   }

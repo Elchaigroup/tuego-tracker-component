@@ -90,10 +90,10 @@ export class DbSyncService implements SyncService {
           for (const cr of c.creatives) {
             await tx
               .insert(adCreatives)
-              .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, detectedUtmContent: cr.utmContent ?? null, updatedAt: now })
+              .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, updatedAt: now })
               .onConflictDoUpdate({
                 target: [adCreatives.platform, adCreatives.id],
-                set: { name: cr.name, campaignId: c.id, detectedUtmContent: cr.utmContent ?? null, updatedAt: now, isSample: false },
+                set: { name: cr.name, campaignId: c.id, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, updatedAt: now, isSample: false },
               });
           }
         }

@@ -1,0 +1,1 @@
+ALTER TABLE "ad_creatives" ADD COLUMN "preview" jsonb;
