@@ -16,7 +16,7 @@ if (!isBrandId(brand)) throw new Error(`Unknown brand ${brand}`);
 const days = Number(values.days ?? process.env.SYNC_LOOKBACK_DAYS ?? 7);
 const range = trailingRange(days);
 const db = getDb(brand);
-const service = new DbSyncService(db);
+const service = new DbSyncService(db, undefined, brand);
 const only = values.platform as Platform | "ga4" | undefined;
 
 const jobs = [];
