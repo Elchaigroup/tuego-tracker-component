@@ -30,6 +30,9 @@ export const UI: Dictionary = {
   "Technology & AI": "Tecnologia e IA",
   Operations: "Operazioni",
   "Risk & governance": "Rischio e governance",
+  // orgType (Center AI Vision GPU capacity form; "Company" and "Other" are above)
+  University: "Università",
+  "Research lab": "Laboratorio di ricerca",
   // status
   New: "Nuovo",
   Qualified: "Qualificato",
@@ -91,6 +94,14 @@ export const UI: Dictionary = {
   "Sync now": "Sincronizza ora",
   "{n} rows": "{n} righe",
   "Repeat contact": "Contatto ricorrente",
+  // Center AI Vision GPU capacity request
+  "GPU request": "Richiesta GPU",
+  Request: "Richiesta",
+  "Organisation type": "Tipo di organizzazione",
+  Notes: "Note",
+  "from|start month": "da",
+  GPU: "GPU",
+  Duration: "Durata",
   "Sample data": "Dati di esempio",
   Spam: "Spam",
   Unassigned: "Non assegnato",

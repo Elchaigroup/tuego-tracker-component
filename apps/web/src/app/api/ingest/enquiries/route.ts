@@ -4,7 +4,8 @@ import { handleIngestOptions, handleIngestPost } from "@/server/ingest";
 
 const brandDbs = () => BRANDS.map((b) => getDb(b.id));
 
-// Public endpoint the marketing site posts "Book a walkthrough" enquiries to. Contract: docs/ingest-contract.md.
+// Public endpoint the brands' websites post enquiries to: TUEGO's "Book a walkthrough" and Center AI Vision's GPU capacity
+// request. Contract: docs/ingest-contract.md.
 export const dynamic = "force-dynamic";
 
 export async function OPTIONS(req: Request) {

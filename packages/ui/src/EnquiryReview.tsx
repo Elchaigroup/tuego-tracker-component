@@ -4,6 +4,7 @@ import {
   LABELS,
   QUALIFICATION_STATUSES,
   WORKFLOW_FITS,
+  formatGpuRequest,
   type Enquiry,
 } from "@tuego/core";
 import { formatDubaiDateTime } from "./format";
@@ -49,9 +50,7 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
         <header className="tt-card-head">
           <div>
             <h2 className="tt-h2">{e.fullName}</h2>
-            <div className="tt-sub">
-              {e.role} · {e.company}
-            </div>
+            <div className="tt-sub">{[e.role, e.company].filter(Boolean).join(" · ")}</div>
           </div>
           <StatusBadge status={r.status} t={t} />
         </header>
@@ -64,12 +63,29 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
               <dd>{e.phone}</dd>
             </>
           )}
-          <dt>{t("City")}</dt>
-          <dd>{t(LABELS.city[e.city])}</dd>
-          <dt>{t("Company size")}</dt>
-          <dd>{e.companySize}</dd>
-          <dt>{t("Workflow")}</dt>
-          <dd>{t(LABELS.workflow[e.workflow])}</dd>
+          {e.details ? (
+            <>
+              <dt>{t("GPU request")}</dt>
+              <dd>{formatGpuRequest(e.details, t("from|start month"))}</dd>
+              <dt>{t("Organisation type")}</dt>
+              <dd>{t(LABELS.orgType[e.details.org_type])}</dd>
+              {e.details.notes && (
+                <>
+                  <dt>{t("Notes")}</dt>
+                  <dd className="tt-prewrap">{e.details.notes}</dd>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <dt>{t("City")}</dt>
+              <dd>{e.city ? t(LABELS.city[e.city]) : "—"}</dd>
+              <dt>{t("Company size")}</dt>
+              <dd>{e.companySize ?? "—"}</dd>
+              <dt>{t("Workflow")}</dt>
+              <dd>{e.workflow ? t(LABELS.workflow[e.workflow]) : "—"}</dd>
+            </>
+          )}
           {e.improve && (
             <>
               <dt>{t("What they want to improve")}</dt>

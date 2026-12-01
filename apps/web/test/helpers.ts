@@ -68,3 +68,69 @@ export function post(body: unknown, headers: Record<string, string> = {}) {
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
+
+/**
+ * A fresh in-memory Postgres with the migrations applied in a brand schema (e.g. `cav`), the way scripts/migrate.ts
+ * does it on deploy: foreign keys re-pointed from "public" to the schema, its own drizzle_<schema> history.
+ */
+export async function testBrandDb(schemaName: string): Promise<{ db: Db; client: PGlite; close: () => Promise<void> }> {
+  const { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const folder = fileURLToPath(new URL("../drizzle", import.meta.url));
+  const dir = mkdtempSync(path.join(tmpdir(), `migrations-${schemaName}-`));
+  cpSync(folder, dir, { recursive: true });
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql"))) {
+    const file = path.join(dir, f);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll('"public".', `"${schemaName}".`));
+  }
+  const client = new PGlite();
+  await client.exec(`create schema "${schemaName}"; set search_path to "${schemaName}"`);
+  const db = drizzle(client, { schema });
+  await migrate(db, { migrationsFolder: dir, migrationsSchema: `drizzle_${schemaName}` });
+  rmSync(dir, { recursive: true, force: true });
+  return { db: db as unknown as Db, client, close: () => client.close() };
+}
+
+export const CAV_SITE_KEY = "tsk_cav_test_key";
+export const CAV_ORIGIN = "https://centeraivision.com";
+
+export async function seedCavSite(db: Db) {
+  const [site] = await db
+    .insert(schema.sites)
+    .values({ slug: "centeraivision.com", name: "Center AI Vision", siteKey: CAV_SITE_KEY, allowedOrigins: [CAV_ORIGIN] })
+    .returning();
+  return site!;
+}
+
+/** Center AI Vision's GPU capacity request. */
+export function gpuPayload(over: Record<string, unknown> = {}, fields: Record<string, unknown> = {}) {
+  return {
+    submission_id: crypto.randomUUID(),
+    submitted_at: "2026-11-21T08:00:00.000Z",
+    site: "centeraivision.com",
+    form: "gpu_capacity",
+    fields: {
+      full_name: "Omar Nasser",
+      work_email: "omar.nasser@uni.ac.ae",
+      company: "Khalifa University",
+      org_type: "university",
+      gpu: "H200",
+      gpu_count: 100,
+      duration: "1–3 months",
+      start: "2027-01",
+      notes: "Fine-tuning a 70B model",
+      phone: "",
+      ...fields,
+    },
+    attribution: {
+      utm_source: "google",
+      utm_medium: "cpc",
+      utm_campaign: "cav_gpu_capacity",
+      landing_url: "https://centeraivision.com/gpu?utm_campaign=cav_gpu_capacity",
+    },
+    consent: { analytics: true, marketing: false },
+    honeypot: "",
+    ...over,
+  };
+}

@@ -67,6 +67,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
               city: s.city,
               companySize: s.companySize,
               workflow: s.workflow,
+              details: s.details,
               utmCampaign: s.attribution.utm_campaign ?? null,
               utmContent: s.attribution.utm_content ?? null,
               status: s.review.status,

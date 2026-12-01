@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LABELS, type City, type CompanySize, type QualificationStatus, type Workflow } from "@tuego/core";
+import { LABELS, formatGpuRequest, type City, type CompanySize, type EnquiryDetails, type QualificationStatus, type Workflow } from "@tuego/core";
 import { cx, formatDubaiDateTime, formatInt } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
@@ -527,11 +527,13 @@ export interface LeadItem {
   submittedAt: string;
   fullName: string;
   company: string;
-  role: string;
+  role: string | null;
   workEmail: string;
-  city: City;
-  companySize: CompanySize;
-  workflow: Workflow;
+  city: City | null;
+  companySize: CompanySize | null;
+  workflow: Workflow | null;
+  /** The GPU capacity request (Center AI Vision form); null or omitted for walkthroughs. */
+  details?: EnquiryDetails | null;
   improve?: string | null;
   utmSource: string | null;
   utmCampaign: string | null;
@@ -618,18 +620,33 @@ export function LeadQualityList({
                 <span>
                   <StatusBadge status={l.status} t={t} />
                 </span>
-                <span>{t(LABELS.city[l.city])}</span>
+                <span>{l.city ? t(LABELS.city[l.city]) : l.details ? t(LABELS.orgType[l.details.org_type]) : "—"}</span>
               </summary>
               <div className="tt-lead-body">
                 <dl className="tt-dl">
                   <dt>{t("Contact")}</dt>
-                  <dd>
-                    {l.fullName} · {l.role}
-                  </dd>
-                  <dt>{t("Company size")}</dt>
-                  <dd>{l.companySize}</dd>
-                  <dt>{t("Workflow")}</dt>
-                  <dd>{t(LABELS.workflow[l.workflow])}</dd>
+                  <dd>{[l.fullName, l.role].filter(Boolean).join(" · ")}</dd>
+                  {l.details ? (
+                    <>
+                      <dt>{t("GPU request")}</dt>
+                      <dd>{formatGpuRequest(l.details, t("from|start month"))}</dd>
+                      <dt>{t("Organisation type")}</dt>
+                      <dd>{t(LABELS.orgType[l.details.org_type])}</dd>
+                      {l.details.notes && (
+                        <>
+                          <dt>{t("Notes")}</dt>
+                          <dd className="tt-prewrap">{l.details.notes}</dd>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <dt>{t("Company size")}</dt>
+                      <dd>{l.companySize ?? "—"}</dd>
+                      <dt>{t("Workflow")}</dt>
+                      <dd>{l.workflow ? t(LABELS.workflow[l.workflow]) : "—"}</dd>
+                    </>
+                  )}
                   <dt>{t("Campaign")}</dt>
                   <dd>
                     {l.campaign && (

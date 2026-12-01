@@ -73,6 +73,7 @@ export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500)
     city: e.city,
     companySize: e.companySize,
     workflow: e.workflow,
+    details: e.details,
     utmCampaign: e.utmCampaign,
     utmContent: e.utmContent,
     status: e.status,
@@ -111,6 +112,7 @@ export function toEnquiry(e: Row): Enquiry {
     city: e.city,
     companySize: e.companySize,
     workflow: e.workflow,
+    details: e.details,
     improve: e.improve,
     phone: e.phone,
     attribution: {
@@ -378,6 +380,7 @@ export async function listRecentLeads(db: Db, range: { from: string; to: string 
       city: e.city,
       companySize: e.companySize,
       workflow: e.workflow,
+      details: e.details,
       improve: e.improve,
       utmSource: e.utmSource,
       utmCampaign: e.utmCampaign,

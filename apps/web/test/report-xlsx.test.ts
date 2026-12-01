@@ -80,6 +80,9 @@ const data: ReportData = {
     workflow: [{ key: "hr_hiring", enquiries: 8, uniqueContacts: 7, qualifiedContacts: 3 }],
     companySize: [{ key: "51-200", enquiries: 8, uniqueContacts: 7, qualifiedContacts: 3 }],
     city: [{ key: "dubai", enquiries: 8, uniqueContacts: 7, qualifiedContacts: 3 }],
+    orgType: [{ key: "university", enquiries: 2, uniqueContacts: 2, qualifiedContacts: 1 }],
+    gpu: [{ key: "H200", enquiries: 2, uniqueContacts: 2, qualifiedContacts: 1 }],
+    duration: [{ key: "1–3 months", enquiries: 2, uniqueContacts: 2, qualifiedContacts: 1 }],
     decisionRole: [{ key: "decision_maker", enquiries: 8, uniqueContacts: 7, qualifiedContacts: 3 }],
     workflowFit: [{ key: "fits", enquiries: 8, uniqueContacts: 7, qualifiedContacts: 3 }],
     source: [{ key: "(direct)", enquiries: 2, uniqueContacts: 2, qualifiedContacts: 0 }],
@@ -163,7 +166,7 @@ describe("Excel workbook export", () => {
     expect(ads.getRow(2).getCell(7).value).toBe("");
 
     const quality = (wb.getWorksheet("Enquiry quality")!.getSheetValues() as unknown[][]).map((r) => r?.[2]);
-    expect(quality).toEqual(expect.arrayContaining(["Qualified", "HR & hiring", "51-200", "(direct)", "(no campaign tag)", "(unmatched) spring"]));
+    expect(quality).toEqual(expect.arrayContaining(["Qualified", "HR & hiring", "51-200", "University", "H200", "1–3 months", "(direct)", "(no campaign tag)", "(unmatched) spring"]));
   });
 
   it("uses spend and enquiries from the same platform or campaign", async () => {
@@ -208,7 +211,7 @@ describe("Excel workbook export", () => {
     expect(h).toEqual(expect.arrayContaining(["Piattaforma", "Spesa (AED)", "Clic", "Tasso di qualificazione"]));
     expect(wb.getWorksheet("Campagne")!.getRow(2).getCell(h.indexOf("Stato") + 1).value).toBe("Attiva");
     const quality = (wb.getWorksheet("Qualità delle richieste")!.getSheetValues() as unknown[][]).map((r) => r?.[2]);
-    expect(quality).toEqual(expect.arrayContaining(["(diretto)", "(non abbinata) spring", "Risorse umane e selezione"]));
+    expect(quality).toEqual(expect.arrayContaining(["(diretto)", "(non abbinata) spring", "Risorse umane e selezione", "Università"]));
   });
 
   it("contains no personal data fields", async () => {

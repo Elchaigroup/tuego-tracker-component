@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LABELS, type City, type CompanySize, type FollowUpState, type QualificationStatus, type Workflow } from "@tuego/core";
+import { LABELS, formatGpuRequest, type City, type CompanySize, type EnquiryDetails, type FollowUpState, type QualificationStatus, type Workflow } from "@tuego/core";
 import { formatDubaiDateTime } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
@@ -9,10 +9,12 @@ export interface EnquiryListItem {
   submittedAt: string;
   fullName: string;
   company: string;
-  role: string;
-  city: City;
-  companySize: CompanySize;
-  workflow: Workflow;
+  role: string | null;
+  city: City | null;
+  companySize: CompanySize | null;
+  workflow: Workflow | null;
+  /** The GPU capacity request (Center AI Vision form); null or omitted for walkthroughs. */
+  details?: EnquiryDetails | null;
   utmCampaign: string | null;
   utmContent: string | null;
   status: QualificationStatus;
@@ -47,6 +49,9 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
   };
   if (enquiries.length === 0) return <p className="tt-empty">{emptyMessage ?? t("No enquiries match these filters.")}</p>;
   const showFollowUp = enquiries.some((e) => e.followUp);
+  // City, size and workflow come from TUEGO's walkthrough form; the request from Center AI Vision's GPU form.
+  const showWalkthrough = enquiries.some((e) => !e.details);
+  const showRequest = enquiries.some((e) => e.details);
   return (
     <div className="tt-table-wrap">
       <table className="tt-table">
@@ -54,9 +59,14 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
           <tr>
             <th>{t("Submitted")}</th>
             <th>{t("Contact")}</th>
-            <th>{t("City")}</th>
-            <th>{t("Size")}</th>
-            <th>{t("Workflow")}</th>
+            {showRequest && <th>{t("Request")}</th>}
+            {showWalkthrough && (
+              <>
+                <th>{t("City")}</th>
+                <th>{t("Size")}</th>
+                <th>{t("Workflow")}</th>
+              </>
+            )}
             <th>{t("Campaign / creative")}</th>
             <th>{t("Status")}</th>
             {showFollowUp && <th>{t("Follow-up")}</th>}
@@ -69,9 +79,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
               <td className="tt-nowrap">{formatDubaiDateTime(e.submittedAt)}</td>
               <td>
                 {link(e, <strong>{e.fullName}</strong>)}
-                <div className="tt-sub">
-                  {e.role} · {e.company}
-                </div>
+                <div className="tt-sub">{[e.role, e.company].filter(Boolean).join(" · ")}</div>
                 <div className="tt-tags">
                   {e.repeatContact && <span className="tt-tag">{t("Repeat contact")}</span>}
                   {e.isSpam && <span className="tt-tag tt-tag-warn">{t("Spam")}</span>}
@@ -79,9 +87,25 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
                   {e.test && <span className="tt-tag tt-tag-warn">{t("Test record")}</span>}
                 </div>
               </td>
-              <td>{t(LABELS.city[e.city])}</td>
-              <td>{e.companySize}</td>
-              <td>{t(LABELS.workflow[e.workflow])}</td>
+              {showRequest && (
+                <td>
+                  {e.details ? (
+                    <>
+                      {formatGpuRequest(e.details, t("from|start month"))}
+                      <div className="tt-sub">{t(LABELS.orgType[e.details.org_type])}</div>
+                    </>
+                  ) : (
+                    <span className="tt-sub">—</span>
+                  )}
+                </td>
+              )}
+              {showWalkthrough && (
+                <>
+                  <td>{e.city ? t(LABELS.city[e.city]) : <span className="tt-sub">—</span>}</td>
+                  <td>{e.companySize ?? <span className="tt-sub">—</span>}</td>
+                  <td>{e.workflow ? t(LABELS.workflow[e.workflow]) : <span className="tt-sub">—</span>}</td>
+                </>
+              )}
               <td>
                 {e.campaign ? (
                   <>
