@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EnquiryFilters, EnquiryTable, type EnquiryFilterValues } from "@tuego/ui";
-import { brandDb } from "@/lib/brand";
+import { commercialBrandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { listCampaignValues, listEnquiries } from "@/server/enquiries";
 
@@ -14,7 +14,7 @@ const KEYS = ["q", "from", "to", "campaign", "status", "followUp", "city", "size
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const values: EnquiryFilterValues = Object.fromEntries(KEYS.map((k) => [k, typeof sp[k] === "string" && sp[k] ? sp[k] : undefined]));
-  const { db } = await brandDb();
+  const { db } = await commercialBrandDb();
   const [rows, campaigns, { t }] = await Promise.all([listEnquiries(db, values), listCampaignValues(db), getT()]);
   return (
     <div>

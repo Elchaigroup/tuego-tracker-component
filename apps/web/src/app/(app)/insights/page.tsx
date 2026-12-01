@@ -2,7 +2,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import type { ReactNode } from "react";
 import { type Locale, type Translate } from "@tuego/ui";
-import { brandDb } from "@/lib/brand";
+import { commercialBrandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { agentConfigured } from "@/server/agent/engine";
@@ -49,7 +49,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   await requireUser();
   const { locale, t } = await getT();
-  const { db } = await brandDb();
+  const { db } = await commercialBrandDb();
   const runs = await listAnalyses(db, 12);
   const picked = sp.run ? await getAnalysis(db, sp.run) : null;
   const run = picked ?? runs.find((r) => r.status === "succeeded") ?? runs[0] ?? null;

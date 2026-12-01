@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { AuditLog, EnquiryTable, EnquiryReview, formatDateTime } from "@tuego/ui";
 import { enquiries } from "@/db/schema";
 import { getDb } from "@/db/client";
-import { brandDb } from "@/lib/brand";
+import { commercialBrandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { getEnquiry } from "@/server/enquiries";
@@ -29,7 +29,7 @@ const NOTICES: Record<string, string> = {
 export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const user = await requireUser();
-  const { db } = await brandDb();
+  const { db } = await commercialBrandDb();
   const [data, reviewers, { t }] = await Promise.all([getEnquiry(db, id), listReviewers(getDb()), getT()]);
   if (!data) notFound();
   const { enquiry, siblings, audit, campaign, canRestoreTest } = data;

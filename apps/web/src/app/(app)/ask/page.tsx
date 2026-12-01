@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { after } from "next/server";
 import type { Locale } from "@tuego/ui";
-import { brandDb } from "@/lib/brand";
+import { commercialBrandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { lastDays } from "@/server/reporting";
@@ -58,7 +58,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   await requireUser();
   const { locale, t } = await getT();
   const range = isDate(sp.from) && isDate(sp.to) && sp.from! <= sp.to! ? { from: sp.from!, to: sp.to! } : lastDays(30);
-  const { db } = await brandDb();
+  const { db } = await commercialBrandDb();
   const questions = await listQuestions(db, 30);
   const running = questions.some((q) => q.status === "running");
   // Answers in the reader's language; any not yet translated are translated in the background meanwhile.

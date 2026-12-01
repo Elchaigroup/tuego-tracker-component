@@ -3,7 +3,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 import { LABELS, type Workflow } from "@tuego/core";
 import { formatDateTime } from "@tuego/ui";
 import { apiKeys, enquiries } from "@/db/schema";
-import { brandDb } from "@/lib/brand";
+import { commercialBrandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
@@ -25,7 +25,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const isAdmin = user.role === "admin";
   const { t } = await getT();
-  const { db, brand } = await brandDb();
+  const { db, brand } = await commercialBrandDb();
   const [templates, keys, [waiting], signature] = await Promise.all([
     listTemplates(db),
     db.select().from(apiKeys).orderBy(apiKeys.createdAt),

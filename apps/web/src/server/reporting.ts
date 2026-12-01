@@ -1,5 +1,5 @@
 import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
-import { buildPerformanceReport, isoDate, type DateRange, type InsightRow, type PerformanceReport, type Platform } from "@tuego/core";
+import { buildPerformanceReport, isoDate, type DateRange, type InsightRow, type PerformanceReport, type Platform, type TrafficInput } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, enquiries, siteTrafficDaily } from "@/db/schema";
 import { DEFAULT_BRAND, includesReportSource, reportCampaignAliases, type BrandId } from "@/lib/brands";
@@ -11,6 +11,9 @@ export interface DashboardData {
   currencies: string[];
   hasSampleData: boolean;
   allEnquiries: number;
+  /** The joined ad rows and site sessions the report was built from, for views with their own counts (Recruiting). */
+  insights: InsightRow[];
+  sessions: TrafficInput[];
   /** GA4 sessions by campaign, source and medium. */
   traffic: { utmCampaign: string | null; utmSource: string | null; utmMedium: string | null; sessions: number; engagedSessions: number; totalUsers: number; keyEvents: number }[];
 }
@@ -158,15 +161,13 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     grouped.set(key, g);
   }
 
+  const sessions = trafficRows.map((t) => ({ utmSource: t.utmSource, utmMedium: t.utmMedium, utmCampaign: t.utmCampaign, utmContent: t.utmContent, sessions: t.sessions }));
   return {
     range,
     traffic: [...grouped.values()].sort((a, b) => b.sessions - a.sessions),
-    report: buildPerformanceReport(
-      insights,
-      enquiryRows,
-      undefined,
-      trafficRows.map((t) => ({ utmSource: t.utmSource, utmMedium: t.utmMedium, utmCampaign: t.utmCampaign, utmContent: t.utmContent, sessions: t.sessions })),
-    ),
+    report: buildPerformanceReport(insights, enquiryRows, undefined, sessions),
+    insights,
+    sessions,
     currencies: [...new Set(insightRows.map((r) => r.currency))],
     hasSampleData: insightRows.some((r) => r.isSample) || enquiryRows.some((r) => r.isSample) || trafficRows.some((r) => r.isSample),
     allEnquiries: enquiryRows.filter((e) => !e.isSpam).length,

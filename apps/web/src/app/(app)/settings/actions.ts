@@ -51,7 +51,7 @@ export async function syncNowAction(fd: FormData) {
 }
 
 /** Sync every enabled ad platform and GA4 now (the same work as the daily cron). */
-const SYNC_RETURN = new Set(["/", "/ads"]);
+const SYNC_RETURN = new Set(["/", "/ads", "/recruiting"]);
 
 export async function syncAllAction(fd?: FormData) {
   const admin = await requireAdmin();

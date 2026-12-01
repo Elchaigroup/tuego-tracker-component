@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
 import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
 import { includesReportSource } from "@/lib/brands";
-import { brandDb } from "@/lib/brand";
+import { commercialBrandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
@@ -106,7 +106,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const range = custom ? { from: sp.from!, to: sp.to! } : lastDays(days);
   const prev = previousRange(range);
 
-  const { db, brandId: brand } = await brandDb();
+  const { db, brandId: brand } = await commercialBrandDb();
   const [data, before, series, jobs] = await Promise.all([
     loadDashboard(db, range, { includeUndeliveredAds: true, brand }),
     loadDashboard(db, prev, { brand }),
