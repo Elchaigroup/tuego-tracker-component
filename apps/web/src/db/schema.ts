@@ -13,9 +13,12 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
+  AdPreview,
   City,
   CompanySize,
   DecisionRole,
+  EnquiryDetails,
+  EnquiryForm,
   FollowUpState,
   JobKind,
   JobStatus,
@@ -63,19 +66,22 @@ export const enquiries = pgTable(
     siteId: uuid("site_id").notNull().references(() => sites.id),
     siteLabel: text("site_label").notNull(),
     contactId: uuid("contact_id").notNull().references(() => contacts.id),
-    form: text("form").notNull().$type<"walkthrough">(),
+    form: text("form").notNull().$type<EnquiryForm>(),
     submittedAt: ts("submitted_at").notNull(),
     receivedAt: ts("received_at").notNull().defaultNow(),
 
     fullName: text("full_name").notNull(),
     workEmail: text("work_email").notNull(),
     company: text("company").notNull(),
-    role: text("role").notNull(),
-    city: text("city").notNull().$type<City>(),
-    companySize: text("company_size").notNull().$type<CompanySize>(),
-    workflow: text("workflow").notNull().$type<Workflow>(),
+    /** TUEGO's walkthrough form always sets role, city, company size and workflow; other forms may leave them null. */
+    role: text("role"),
+    city: text("city").$type<City>(),
+    companySize: text("company_size").$type<CompanySize>(),
+    workflow: text("workflow").$type<Workflow>(),
     improve: text("improve"),
     phone: text("phone"),
+    /** The request on a form other than the walkthrough, e.g. Center AI Vision's GPU capacity request. Null for walkthroughs. */
+    details: jsonb("details").$type<EnquiryDetails>(),
 
     utmSource: text("utm_source"),
     utmMedium: text("utm_medium"),
@@ -237,6 +243,8 @@ export const adCreatives = pgTable(
     utmContent: text("utm_content"),
     /** utm_content values read from the ad's landing URL at each sync. */
     detectedUtmContent: text("detected_utm_content").array(),
+    /** Thumbnail and links to see the ad (YouTube video, Meta preview and posts, LinkedIn post), refreshed at each sync. */
+    preview: jsonb("preview").$type<AdPreview>(),
     isSample: boolean("is_sample").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },

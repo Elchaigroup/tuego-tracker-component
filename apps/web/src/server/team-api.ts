@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, isNotNull, isNull, type SQL } from "drizzle-orm";
-import { LABELS, WORKFLOWS, type Workflow } from "@tuego/core";
+import { LABELS, WORKFLOWS, formatGpuRequest, type Workflow } from "@tuego/core";
 import { getDb, type Db } from "@/db/client";
 import { apiKeys, auditLog, enquiries, replyTemplates } from "@/db/schema";
 import { BRANDS, type Brand } from "@/lib/brands";
@@ -13,7 +13,11 @@ import { getSignature } from "./reply-signature";
 
 export const REPLY_TOPICS = [...WORKFLOWS, "default"] as const;
 export type ReplyTopic = (typeof REPLY_TOPICS)[number];
-export const PLACEHOLDERS = ["first_name", "full_name", "company", "role", "topic", "city", "brand"] as const;
+export const PLACEHOLDERS = ["first_name", "full_name", "company", "role", "topic", "city", "request", "brand"] as const;
+
+/** Topic of a GPU capacity request (Center AI Vision), which has no workflow. Its reply is the fallback one. */
+const GPU_CAPACITY_TOPIC = "gpu_capacity";
+const GPU_CAPACITY_LABEL = "GPU capacity request";
 
 type Enquiry = typeof enquiries.$inferSelect;
 type Template = typeof replyTemplates.$inferSelect;
@@ -101,17 +105,26 @@ export function fillTemplate(text: string, vars: Record<string, string>): string
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? vars[name]! : whole));
 }
 
-export function templateVars(e: Pick<Enquiry, "fullName" | "company" | "role" | "workflow" | "city">, brand: Pick<Brand, "name">): Record<string, string> {
+export function templateVars(
+  e: Pick<Enquiry, "fullName" | "company" | "role" | "workflow" | "city"> & Partial<Pick<Enquiry, "details">>,
+  brand: Pick<Brand, "name">,
+): Record<string, string> {
   const full = e.fullName.trim();
   return {
     first_name: full.split(/\s+/)[0] ?? full,
     full_name: full,
     company: e.company,
-    role: e.role,
-    topic: LABELS.workflow[e.workflow as Workflow] ?? e.workflow,
-    city: LABELS.city[e.city as keyof typeof LABELS.city] ?? e.city,
+    role: e.role ?? "",
+    topic: e.workflow ? (LABELS.workflow[e.workflow as Workflow] ?? e.workflow) : e.details ? GPU_CAPACITY_LABEL : "",
+    city: e.city ? (LABELS.city[e.city as keyof typeof LABELS.city] ?? e.city) : "",
+    request: e.details ? formatGpuRequest(e.details) : "",
     brand: brand.name,
   };
+}
+
+/** The enquiry's topic: the walkthrough's workflow, or "gpu_capacity" for a GPU capacity request. */
+export function enquiryTopic(e: Pick<Enquiry, "workflow" | "form">): string {
+  return e.workflow ?? (e.form === "gpu_capacity" ? GPU_CAPACITY_TOPIC : "default");
 }
 
 /** The topic's template, else the default one, else null. */
@@ -131,7 +144,8 @@ export function isoUtc(v: string | null): string | null {
 /** One enquiry as the team API returns it. */
 export function toApiEnquiry(e: Enquiry, templates: Template[], brand: Brand, signature: ReplySignature | null = null) {
   const vars = templateVars(e, brand);
-  const tpl = pickTemplate(templates, e.workflow);
+  const topic = enquiryTopic(e);
+  const tpl = pickTemplate(templates, topic);
   return {
     id: e.id,
     brand: brand.id,
@@ -143,13 +157,16 @@ export function toApiEnquiry(e: Enquiry, templates: Template[], brand: Brand, si
       company: e.company,
       role: e.role,
       phone: e.phone,
-      city: vars.city,
+      city: vars.city || null,
       company_size: e.companySize,
     },
     enquiry: {
-      topic: e.workflow,
+      topic,
       topic_label: vars.topic,
-      message: e.improve,
+      message: e.improve ?? e.details?.notes ?? null,
+      /** The GPU capacity request (Center AI Vision); null for walkthroughs. */
+      request: vars.request || null,
+      details: e.details ?? null,
       form: e.form,
       page: e.landingUrl,
       utm_campaign: e.utmCampaign,

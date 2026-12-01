@@ -112,6 +112,22 @@ describe("sync service and dashboard", () => {
     expect(c.overBenchmark).toBe(false);
   });
 
+  it("remembers every tag an ad has used, so a republished ad's old tag stays shared", async () => {
+    const range = { from: "2026-11-20", to: "2026-11-21" };
+    const withTags = (original: string[], republished: string[]): AdPlatformConnector => ({
+      ...fake,
+      fetchCampaigns: async () => [{ id: "222", name: "General Reel", status: "ACTIVE", creatives: [{ id: "801", name: "Original", utmContent: original }, { id: "802", name: "Republished", utmContent: republished }] }],
+    });
+    await new DbSyncService(db, () => withTags(["general_42s"], ["general_42s"])).syncPlatform({ platform: "linkedin", range }, "cron");
+    // The republished ad gets its own tag; the original keeps the old one.
+    await new DbSyncService(db, () => withTags(["general_42s"], ["general_42s_r2"])).syncPlatform({ platform: "linkedin", range }, "cron");
+    const { adCreatives } = await import("@/db/schema");
+    const rows = await db.select({ id: adCreatives.id, tags: adCreatives.detectedUtmContent }).from(adCreatives).where(eq(adCreatives.campaignId, "222"));
+    const tags = Object.fromEntries(rows.map((r) => [r.id, r.tags]));
+    expect(tags["801"]).toEqual(["general_42s"]);
+    expect(tags["802"]).toEqual(["general_42s", "general_42s_r2"]);
+  });
+
   it("matches enquiries to a campaign by the tags read from its ads, with no manual tag", async () => {
     const { setCampaignUtm } = await import("@/server/reporting");
     await setCampaignUtm(db, "linkedin", "111", null);

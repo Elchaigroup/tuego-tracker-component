@@ -330,6 +330,9 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     workflow: t("Workflow"),
     companySize: t("Company size"),
     city: t("City"),
+    orgType: t("Organisation type"),
+    gpu: t("GPU"),
+    duration: t("Duration"),
     decisionRole: t("Role in the decision"),
     workflowFit: t("Workflow fit"),
     source: t("Source"),
@@ -339,6 +342,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     status: LABELS.status,
     workflow: LABELS.workflow,
     city: LABELS.city,
+    orgType: LABELS.orgType,
     decisionRole: LABELS.decisionRole,
     workflowFit: LABELS.workflowFit,
   };
@@ -439,7 +443,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     t("One row per day, with spend per platform."),
     t("Every ad row synced from the platforms: date × platform × campaign × creative. Use this sheet for pivot tables."),
     t("Every GA4 row: date × utm_campaign × utm_source × utm_medium × utm_content."),
-    t("Enquiries, unique contacts and qualified contacts by status, workflow, company size, city, role, fit, source and campaign (every source)."),
+    t("Enquiries, unique contacts and qualified contacts by status, workflow, company size, city, organisation type, GPU, duration, role, fit, source and campaign (every source)."),
     t("How each figure is computed."),
   ];
   contents.forEach((text, i) => {

@@ -1,4 +1,4 @@
-import type { DailyInsight, DateRange, Platform } from "@tuego/core";
+import type { AdPreview, DailyInsight, DateRange, Platform } from "@tuego/core";
 
 export type FetchLike = typeof fetch;
 
@@ -23,7 +23,14 @@ export interface CampaignInfo {
   status: string;
   /** utm_campaign values read from the campaign's ads (landing URLs, URL suffixes). Undefined when the platform does not expose them. */
   utmCampaigns?: string[];
-  creatives: { id: string; name: string | null; /** utm_content values read from the ad's landing URL. */ utmContent?: string[] }[];
+  creatives: {
+    id: string;
+    name: string | null;
+    /** utm_content values read from the ad's landing URL. */
+    utmContent?: string[];
+    /** Thumbnail and links to see the ad itself. Undefined when the platform gave none. */
+    preview?: AdPreview;
+  }[];
 }
 
 /** What a connector needs to read one ad account. */

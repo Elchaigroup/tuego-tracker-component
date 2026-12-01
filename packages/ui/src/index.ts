@@ -40,3 +40,4 @@ export { CampaignStatusBadge, campaignState, type CampaignState } from "./Status
 export { StatusBadge } from "./StatusBadge";
 export * from "./format";
 export { makeTranslate, englishT, translatorFor, DICTIONARIES, LOCALES, type Locale, type Translate, type Dictionary } from "./i18n";
+export { AdName } from "./AdPreview";

@@ -1,4 +1,4 @@
-import type { Platform, QualificationStatus } from "./types";
+import type { AdPreview, Platform, QualificationStatus } from "./types";
 
 /** Historical value displayed by the tracker, in AED. */
 const HISTORICAL_TRACKER_REFERENCE_AED = 200;
@@ -86,6 +86,8 @@ export interface InsightRow {
   creativeName?: string | null;
   /** The utm_content value(s) that identify this creative, e.g. an explicit tag and the creative ID. */
   utmContent: string | string[] | null;
+  /** Thumbnail and links to see the ad, when the platform gave them. */
+  preview?: AdPreview | null;
   spend: number;
   impressions: number;
   clicks: number;
@@ -136,6 +138,7 @@ export interface CreativePerformance extends PerformanceMetrics {
   creativeId: string | null;
   creativeName: string;
   utmContent: string | null;
+  preview?: AdPreview | null;
 }
 
 export interface CampaignPerformance extends PerformanceMetrics {
@@ -251,7 +254,7 @@ export function buildPerformanceReport(
   type CampaignAcc = {
     meta: Omit<CampaignPerformance, keyof PerformanceMetrics | "creatives">;
     bucket: Bucket;
-    creatives: Map<string, { name: string; creativeId: string | null; utmContent: string | null; bucket: Bucket }>;
+    creatives: Map<string, { name: string; creativeId: string | null; utmContent: string | null; preview?: AdPreview | null; bucket: Bucket }>;
     creativeByUtm: Map<string, string | null>;
   };
   const campaigns = new Map<string, CampaignAcc>();
@@ -285,10 +288,12 @@ export function buildPerformanceReport(
         name: row.creativeName ?? row.creativeId ?? "(campaign level)",
         creativeId: row.creativeId,
         utmContent: firstKey(row.utmContent),
+        preview: row.preview ?? null,
         bucket: emptyBucket(),
       };
       acc.creatives.set(creativeKey, creative);
     }
+    if (!creative.preview && row.preview) creative.preview = row.preview;
     for (const utm of keysOf(row.utmContent)) indexAttribution(acc.creativeByUtm, utm, creativeKey);
     addInsight(creative.bucket, row);
   }
@@ -371,6 +376,7 @@ export function buildPerformanceReport(
           creativeId: c.creativeId,
           creativeName: c.name,
           utmContent: c.utmContent,
+          preview: c.preview ?? null,
           ...finish(c.bucket),
         }))
         .sort((a, b) => b.spend - a.spend),

@@ -38,7 +38,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
   const endpoint = `${env.appUrl()}/api/v1/enquiries`;
   const topicLabel = (topic: string) => (topic === "default" ? t("Any other topic (fallback)") : t(LABELS.workflow[topic as Workflow]));
   // Preview with made-up details, never a real client's.
-  const sample = { first_name: "Sara", full_name: "Sara Khan", company: "Acme Trading", role: "HR Director", city: t("Dubai"), brand: brand.name };
+  const sample = { first_name: "Sara", full_name: "Sara Khan", company: "Acme Trading", role: "HR Director", city: t("Dubai"), request: "8 × H200 · 1–3 months · from 2027-01", brand: brand.name };
 
   return (
     <div className="stack">

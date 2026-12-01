@@ -314,3 +314,13 @@
 .tt-followup-choice:has(input:checked) { border-color: var(--tt-tint-text); background: var(--tt-surface-2); }
 .tt-followup-choice:has(input:focus-visible) { outline: 2px solid var(--tt-tint-text); outline-offset: 2px; }
 .tt-followup-stamps { margin: 10px 0 4px; }
+
+/* An ad's thumbnail and links to see it on the platform. */
+.tt-ad { display: flex; align-items: flex-start; gap: 10px; }
+.tt-ad-thumb { position: relative; flex: none; display: block; width: 64px; height: 36px; border-radius: 6px; overflow: hidden; background: var(--tt-surface-2); border: 1px solid var(--tt-border); }
+.tt-ad-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tt-ad-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 0.8rem; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+a.tt-ad-thumb:focus-visible { outline: 2px solid var(--tt-tint-text); outline-offset: 2px; }
+.tt-ad-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font-size: 0.78rem; }
+.tt-ad-links a { color: var(--tt-tint-text); text-decoration: none; white-space: nowrap; }
+.tt-ad-links a:hover { text-decoration: underline; }

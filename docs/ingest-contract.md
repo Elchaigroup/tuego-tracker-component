@@ -1,6 +1,7 @@
 # Enquiry ingest contract
 
 The marketing site posts each "Book a walkthrough" submission here. This contract is fixed: the site depends on it.
+Center AI Vision's website posts its GPU capacity requests to the same endpoint with `"form": "gpu_capacity"` and its own site key; see [GPU capacity (Center AI Vision)](#gpu-capacity-center-ai-vision).
 
 ```
 POST {NEXT_PUBLIC_TRACKER_URL}/api/ingest/enquiries
@@ -39,6 +40,50 @@ The site key is public. It identifies the site; the tracker only accepts browser
 ```
 
 `null` or empty strings in `attribution`, `improve`, `phone` and `honeypot` are accepted and stored as null. `work_email` is stored as typed (trimmed) and normalised separately for contact matching. Unknown extra keys are ignored.
+
+## GPU capacity (Center AI Vision)
+
+Center AI Vision's "Request GPU capacity" form uses the same endpoint, headers, envelope (`submission_id`, `submitted_at`, `site`, `attribution`, `consent`, `honeypot`), responses, CORS, rate limits, test and spam rules as the walkthrough. Only `form` and `fields` differ. Its site key belongs to a site in the `cav` brand, so the enquiry is stored with Center AI Vision's data; the walkthrough contract above is unchanged.
+
+```json
+{
+  "submission_id": "uuid, generated once per form submission",
+  "submitted_at": "2026-12-01T08:15:00.000Z",
+  "site": "centeraivision.com",
+  "form": "gpu_capacity",
+  "fields": {
+    "full_name": "…, 1–200 characters",
+    "work_email": "…, a valid email, up to 320 characters",
+    "company": "…, 1–200 characters",
+    "org_type": "university | research_lab | company | other",
+    "gpu": "e.g. H100, H200, Not sure yet (1–60 characters)",
+    "gpu_count": 100,
+    "duration": "e.g. 1–3 months (1–60 characters)",
+    "start": "YYYY-MM, optional",
+    "notes": "optional, up to 5000 characters",
+    "phone": "optional, up to 50 characters",
+    "role": "optional, up to 200 characters"
+  },
+  "attribution": { "utm_source": "", "utm_medium": "", "utm_campaign": "", "utm_content": "", "utm_term": "", "gclid": "", "fbclid": "", "li_fat_id": "", "referrer": "", "landing_url": "" },
+  "consent": { "analytics": true, "marketing": false },
+  "honeypot": ""
+}
+```
+
+- `gpu_count` is a JSON integer from 1 to 100000 (not a string).
+- `start` is a month as `YYYY-MM` (e.g. `2027-01`); `null`, an empty string or no key means not given.
+- `null` or empty `notes`, `phone` and `role` are stored as null. The walkthrough's `city`, `company_size` and `workflow` are not sent and are stored as null; `org_type`, `gpu`, `gpu_count`, `duration`, `start` and `notes` are stored together as the enquiry's request.
+- A missing or invalid field returns 400 `invalid_payload` with paths such as `fields.gpu_count` or `fields.org_type`.
+
+Example:
+
+```bash
+curl -i -X POST "$TRACKER_URL/api/ingest/enquiries" \
+  -H "Origin: https://centeraivision.com" -H "Content-Type: application/json" -H "X-Site-Key: $CAV_SITE_KEY" \
+  --data '{"submission_id":"'"$(uuidgen | tr A-Z a-z)"'","submitted_at":"2026-12-01T08:15:00.000Z","site":"centeraivision.com","form":"gpu_capacity","fields":{"full_name":"Test Person","work_email":"test@example.com","company":"Test Lab","org_type":"research_lab","gpu":"H200","gpu_count":8,"duration":"1–3 months","start":"2027-01","notes":"Fine-tuning"},"attribution":{"utm_campaign":"cav_gpu"},"consent":{"analytics":true,"marketing":false},"honeypot":""}'
+```
+
+(`test@example.com` makes this a test record, kept out of reporting.)
 
 ## Responses
 

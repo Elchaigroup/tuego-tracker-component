@@ -30,6 +30,9 @@ export const UI: Dictionary = {
   "Technology & AI": "Tecnologia e IA",
   Operations: "Operazioni",
   "Risk & governance": "Rischio e governance",
+  // orgType (Center AI Vision GPU capacity form; "Company" and "Other" are above)
+  University: "Università",
+  "Research lab": "Laboratorio di ricerca",
   // status
   New: "Nuovo",
   Qualified: "Qualificato",
@@ -91,6 +94,14 @@ export const UI: Dictionary = {
   "Sync now": "Sincronizza ora",
   "{n} rows": "{n} righe",
   "Repeat contact": "Contatto ricorrente",
+  // Center AI Vision GPU capacity request
+  "GPU request": "Richiesta GPU",
+  Request: "Richiesta",
+  "Organisation type": "Tipo di organizzazione",
+  Notes: "Note",
+  "from|start month": "da",
+  GPU: "GPU",
+  Duration: "Durata",
   "Sample data": "Dati di esempio",
   Spam: "Spam",
   Unassigned: "Non assegnato",
@@ -273,4 +284,16 @@ export const UI: Dictionary = {
   "e.g. Called on 30 Nov, walkthrough booked for 3 Dec; contract sent": "es. Chiamato il 30 nov, demo fissata per il 3 dic; contratto inviato",
   "Save follow-up": "Salva follow-up",
   "Follow-up saved.": "Follow-up salvato.",
+
+  // Ad previews (Paid ads and Overview)
+  "Watch video": "Guarda il video",
+  "Preview ad": "Anteprima annuncio",
+  "Facebook post": "Post Facebook",
+  "Instagram post": "Post Instagram",
+  "LinkedIn post": "Post LinkedIn",
+  "Open in Ads Manager": "Apri in Gestione inserzioni",
+  "Open in Campaign Manager": "Apri in Campaign Manager",
+  "Open in Google Ads": "Apri in Google Ads",
+  "Open in the ad platform": "Apri nella piattaforma pubblicitaria",
+  "Video {n}": "Video {n}",
 };

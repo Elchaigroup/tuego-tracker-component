@@ -4,6 +4,7 @@ import {
   isHoneypotFilled,
   looksLikeTestSubmission,
   normaliseEmail,
+  type EnquiryDetails,
   type EnquiryPayload,
   type IngestResponse,
 } from "@tuego/core";
@@ -179,6 +180,33 @@ export async function ingestEnquiry(
   // Spam and test records never change a real contact's details or its enquiry count.
   const isNoise = isSpam || isTest;
   const f = p.fields;
+  // The form-specific columns: TUEGO's walkthrough fills role/city/size/workflow; Center AI Vision's GPU capacity
+  // request leaves those null (role is optional) and stores what it asks for in `details`.
+  const formFields =
+    p.form === "walkthrough"
+      ? {
+          role: p.fields.role,
+          city: p.fields.city,
+          companySize: p.fields.company_size,
+          workflow: p.fields.workflow,
+          improve: p.fields.improve,
+          details: null,
+        }
+      : {
+          role: p.fields.role,
+          city: null,
+          companySize: null,
+          workflow: null,
+          improve: null,
+          details: {
+            org_type: p.fields.org_type,
+            gpu: p.fields.gpu,
+            gpu_count: p.fields.gpu_count,
+            duration: p.fields.duration,
+            start: p.fields.start,
+            notes: p.fields.notes,
+          } satisfies EnquiryDetails,
+        };
   const now = (meta.now ?? new Date()).toISOString();
   const emailNormalized = normaliseEmail(f.work_email);
 
@@ -191,7 +219,8 @@ export async function ingestEnquiry(
           email: f.work_email.trim(),
           fullName: f.full_name,
           company: f.company,
-          role: f.role,
+          // contacts.role is required; a GPU capacity request may come without one.
+          role: formFields.role ?? "",
           phone: f.phone,
           firstSeenAt: now,
           lastSeenAt: now,
@@ -206,7 +235,8 @@ export async function ingestEnquiry(
                 email: sql`excluded.email`,
                 fullName: sql`excluded.full_name`,
                 company: sql`excluded.company`,
-                role: sql`excluded.role`,
+                // Keep the known role when this submission has none (walkthroughs always have one).
+                role: sql`coalesce(nullif(excluded.role, ''), ${contacts.role})`,
                 phone: sql`coalesce(excluded.phone, ${contacts.phone})`,
                 lastSeenAt: sql`greatest(${contacts.lastSeenAt}, excluded.last_seen_at)`,
                 enquiryCount: sql`${contacts.enquiryCount} + 1`,
@@ -232,11 +262,7 @@ export async function ingestEnquiry(
           fullName: f.full_name,
           workEmail: f.work_email.trim(),
           company: f.company,
-          role: f.role,
-          city: f.city,
-          companySize: f.company_size,
-          workflow: f.workflow,
-          improve: f.improve,
+          ...formFields,
           phone: f.phone,
           utmSource: a.utm_source ?? null,
           utmMedium: a.utm_medium ?? null,

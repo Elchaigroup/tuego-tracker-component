@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { CITIES, COMPANY_SIZES, WORKFLOWS } from "./types";
+import { CITIES, COMPANY_SIZES, ORG_TYPES, WORKFLOWS } from "./types";
 
-// The wire contract the marketing site posts to POST /api/ingest/enquiries. Keep it stable: the site depends on it.
+// The wire contract the brands' sites post to POST /api/ingest/enquiries. Keep it stable: the sites depend on it.
+// One form per `form` value: TUEGO's "walkthrough" and Center AI Vision's "gpu_capacity".
 
 const optionalText = (max: number) =>
   z
@@ -27,10 +28,20 @@ export const attributionSchema = z
   .partial()
   .default({});
 
-export const enquiryPayloadSchema = z.object({
+const envelope = {
   submission_id: z.uuid(),
   submitted_at: z.iso.datetime({ offset: true }),
   site: z.string().trim().min(1).max(200),
+  attribution: attributionSchema,
+  consent: z.object({ analytics: z.boolean(), marketing: z.boolean() }),
+  honeypot: z.string().max(2000).nullish(),
+};
+
+/** TUEGO's "Book a walkthrough" form. */
+export const walkthroughPayloadSchema = z.object({
+  submission_id: envelope.submission_id,
+  submitted_at: envelope.submitted_at,
+  site: envelope.site,
   form: z.literal("walkthrough"),
   fields: z.object({
     full_name: z.string().trim().min(1).max(200),
@@ -43,11 +54,45 @@ export const enquiryPayloadSchema = z.object({
     improve: optionalText(5000),
     phone: optionalText(50),
   }),
-  attribution: attributionSchema,
-  consent: z.object({ analytics: z.boolean(), marketing: z.boolean() }),
-  honeypot: z.string().max(2000).nullish(),
+  attribution: envelope.attribution,
+  consent: envelope.consent,
+  honeypot: envelope.honeypot,
 });
 
+/** Center AI Vision's GPU capacity request. */
+export const gpuCapacityPayloadSchema = z.object({
+  submission_id: envelope.submission_id,
+  submitted_at: envelope.submitted_at,
+  site: envelope.site,
+  form: z.literal("gpu_capacity"),
+  fields: z.object({
+    full_name: z.string().trim().min(1).max(200),
+    work_email: z.string().trim().max(320).pipe(z.email()),
+    company: z.string().trim().min(1).max(200),
+    org_type: z.enum(ORG_TYPES),
+    gpu: z.string().trim().min(1).max(60),
+    gpu_count: z.number().int().min(1).max(100000),
+    duration: z.string().trim().min(1).max(60),
+    /** Wanted start month, "YYYY-MM". Empty or null means not given. */
+    start: z
+      .string()
+      .trim()
+      .nullish()
+      .transform((v) => (v ? v : null))
+      .pipe(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Expected YYYY-MM").nullable()),
+    notes: optionalText(5000),
+    phone: optionalText(50),
+    role: optionalText(200),
+  }),
+  attribution: envelope.attribution,
+  consent: envelope.consent,
+  honeypot: envelope.honeypot,
+});
+
+export const enquiryPayloadSchema = z.discriminatedUnion("form", [walkthroughPayloadSchema, gpuCapacityPayloadSchema]);
+
+export type WalkthroughPayload = z.infer<typeof walkthroughPayloadSchema>;
+export type GpuCapacityPayload = z.infer<typeof gpuCapacityPayloadSchema>;
 export type EnquiryPayload = z.infer<typeof enquiryPayloadSchema>;
 
 export interface IngestResponse {

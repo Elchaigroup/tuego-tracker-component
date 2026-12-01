@@ -53,7 +53,21 @@ export interface BreakdownRow {
   qualifiedContacts: number;
 }
 
-export type BreakdownDimension = "status" | "workflow" | "companySize" | "city" | "decisionRole" | "workflowFit" | "source" | "campaign";
+export type BreakdownDimension =
+  | "status"
+  | "workflow"
+  | "companySize"
+  | "city"
+  | "orgType"
+  | "gpu"
+  | "duration"
+  | "decisionRole"
+  | "workflowFit"
+  | "source"
+  | "campaign";
+
+/** Dimensions only one form fills: TUEGO's walkthrough (workflow, size, city) or Center AI Vision's GPU capacity request (the rest). */
+export const FORM_ONLY_DIMENSIONS: readonly BreakdownDimension[] = ["workflow", "companySize", "city", "orgType", "gpu", "duration"];
 
 export interface ReportTotalsAllSources {
   /** All GA4 sessions in the period, any source. */
@@ -186,10 +200,12 @@ export async function loadReportData(db: Db, range: DateRange): Promise<ReportDa
   };
 
   const real = enquiryRows.filter((r) => !r.isSpam);
-  const breakdown = (keyOf: (r: EnquiryFact) => string): BreakdownRow[] => {
+  // A null key leaves the row out: TUEGO's walkthrough breakdowns (city, size, workflow) skip GPU capacity requests.
+  const breakdown = (keyOf: (r: EnquiryFact) => string | null): BreakdownRow[] => {
     const groups = new Map<string, EnquiryFact[]>();
     for (const r of real) {
       const k = keyOf(r);
+      if (k === null) continue;
       groups.set(k, [...(groups.get(k) ?? []), r]);
     }
     return [...groups]
@@ -226,6 +242,9 @@ export async function loadReportData(db: Db, range: DateRange): Promise<ReportDa
       workflow: breakdown((r) => r.workflow),
       companySize: breakdown((r) => r.companySize),
       city: breakdown((r) => r.city),
+      orgType: breakdown((r) => r.orgType),
+      gpu: breakdown((r) => r.gpu),
+      duration: breakdown((r) => r.duration),
       decisionRole: breakdown((r) => r.decisionRole),
       workflowFit: breakdown((r) => r.workflowFit),
       source: breakdown((r) => (r.utmSource?.trim() || "(direct)").toLowerCase()),
@@ -270,6 +289,10 @@ function enquiryFacts(db: Db, range: DateRange) {
       workflow: enquiries.workflow,
       companySize: enquiries.companySize,
       city: enquiries.city,
+      // GPU capacity request (Center AI Vision): organisation type, GPU model and duration only; never the notes.
+      orgType: sql<string | null>`${enquiries.details}->>'org_type'`,
+      gpu: sql<string | null>`${enquiries.details}->>'gpu'`,
+      duration: sql<string | null>`${enquiries.details}->>'duration'`,
       decisionRole: enquiries.decisionRole,
       workflowFit: enquiries.workflowFit,
       utmSource: enquiries.utmSource,

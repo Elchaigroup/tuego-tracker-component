@@ -9,6 +9,34 @@ export type CompanySize = (typeof COMPANY_SIZES)[number];
 export const WORKFLOWS = ["hr_hiring", "technology_ai", "operations", "risk_governance", "other"] as const;
 export type Workflow = (typeof WORKFLOWS)[number];
 
+/** The forms that post enquiries: TUEGO's "Book a walkthrough" and Center AI Vision's GPU capacity request. */
+export const ENQUIRY_FORMS = ["walkthrough", "gpu_capacity"] as const;
+export type EnquiryForm = (typeof ENQUIRY_FORMS)[number];
+
+/** Who is asking for GPU capacity (Center AI Vision form). */
+export const ORG_TYPES = ["university", "research_lab", "company", "other"] as const;
+export type OrgType = (typeof ORG_TYPES)[number];
+
+/** What a GPU capacity request asks for. Stored as `details` on the enquiry; null on walkthroughs. */
+export interface GpuCapacityDetails {
+  org_type: OrgType;
+  /** GPU model as the visitor chose it, e.g. "H100", "H200", "Not sure yet". */
+  gpu: string;
+  gpu_count: number;
+  /** e.g. "1–3 months". */
+  duration: string;
+  /** Wanted start month, "YYYY-MM", or null. */
+  start: string | null;
+  notes: string | null;
+}
+
+export type EnquiryDetails = GpuCapacityDetails;
+
+/** One line for a GPU capacity request: "100 × H200 · 1–3 months · from 2027-01". */
+export function formatGpuRequest(d: Pick<GpuCapacityDetails, "gpu" | "gpu_count" | "duration" | "start">, fromWord = "from"): string {
+  return [`${d.gpu_count} × ${d.gpu}`, d.duration, d.start ? `${fromWord} ${d.start}` : null].filter(Boolean).join(" · ");
+}
+
 export const QUALIFICATION_STATUSES = ["new", "qualified", "not_qualified"] as const;
 export type QualificationStatus = (typeof QUALIFICATION_STATUSES)[number];
 
@@ -28,6 +56,7 @@ export const LABELS = {
     risk_governance: "Risk & governance",
     other: "Other",
   } satisfies Record<Workflow, string>,
+  orgType: { university: "University", research_lab: "Research lab", company: "Company", other: "Other" } satisfies Record<OrgType, string>,
   status: { new: "New", qualified: "Qualified", not_qualified: "Not qualified" } satisfies Record<QualificationStatus, string>,
   followUp: { open: "Not contacted", contacted: "Contacted", completed: "Completed" } satisfies Record<FollowUpState, string>,
   platform: { linkedin: "LinkedIn", google_ads: "Google Ads", meta: "Meta" } satisfies Record<Platform, string>,
@@ -93,14 +122,18 @@ export interface Enquiry {
   submittedAt: string;
   receivedAt: string;
   site: string;
-  form: "walkthrough";
+  form: EnquiryForm;
   fullName: string;
   workEmail: string;
   company: string;
-  role: string;
-  city: City;
-  companySize: CompanySize;
-  workflow: Workflow;
+  /** Always set on walkthroughs; optional on other forms. */
+  role: string | null;
+  /** TUEGO walkthrough fields; null on other forms. */
+  city: City | null;
+  companySize: CompanySize | null;
+  workflow: Workflow | null;
+  /** The GPU capacity request (Center AI Vision); null on walkthroughs. */
+  details?: EnquiryDetails | null;
   improve?: string | null;
   phone?: string | null;
   attribution: Attribution;
@@ -127,6 +160,14 @@ export interface FollowUp {
   completedAt: string | null;
   completedBy: string | null;
 }
+
+/** Where to see an ad: a thumbnail and links to the video, post or platform preview. Read from the platform at each sync. */
+export interface AdPreview {
+  /** Small image of the ad (YouTube or Meta thumbnail). Meta's URLs expire, so they are refreshed at every sync. */
+  thumbnailUrl?: string | null;
+  links: { kind: AdPreviewKind; url: string }[];
+}
+export type AdPreviewKind = "video" | "preview" | "facebook" | "instagram" | "linkedin" | "manage";
 
 export interface AuditEntry {
   id: string;
