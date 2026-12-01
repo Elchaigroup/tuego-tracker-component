@@ -28,10 +28,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           actions={
             <>
               <LanguageSwitch locale={locale} label={t("Language")} />
-              <form action="/enquiries" method="get" className="search" role="search">
-                <Icon name="search" size={16} />
-                <input type="search" name="q" placeholder={t("Search enquiries")} aria-label={t("Search enquiries")} />
-              </form>
+              {brandId !== "recruiting" && (
+                <form action="/enquiries" method="get" className="search" role="search">
+                  <Icon name="search" size={16} />
+                  <input type="search" name="q" placeholder={t("Search enquiries")} aria-label={t("Search enquiries")} />
+                </form>
+              )}
               <div className="who">
                 {env.authDisabled() ? (
                   <span className="muted">{t("Sign-in off")}</span>
