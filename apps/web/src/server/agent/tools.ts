@@ -156,16 +156,17 @@ export function dataTools(db: Db): AgentTool[] {
       name: "get_enquiry_breakdown",
       description:
         "Counts of enquiries (all sources, spam and test excluded), unique contacts and qualified contacts by one dimension: " +
-        "status, workflow, companySize, city, decisionRole, workflowFit, source (utm_source) or campaign. Counts only, no personal data.",
+        "status, workflow, companySize, city (TUEGO walkthrough form), orgType, gpu, duration (Center AI Vision GPU capacity request), " +
+        "decisionRole, workflowFit, source (utm_source) or campaign. Counts only, no personal data.",
       inputSchema: {
         type: "object",
         properties: {
           ...rangeProps,
-          dimension: { type: "string", enum: ["status", "workflow", "companySize", "city", "decisionRole", "workflowFit", "source", "campaign"] },
+          dimension: { type: "string", enum: ["status", "workflow", "companySize", "city", "orgType", "gpu", "duration", "decisionRole", "workflowFit", "source", "campaign"] },
         },
         required: ["from", "to", "dimension"],
       },
-      schema: z.object({ from: day, to: day, dimension: z.enum(["status", "workflow", "companySize", "city", "decisionRole", "workflowFit", "source", "campaign"]) }),
+      schema: z.object({ from: day, to: day, dimension: z.enum(["status", "workflow", "companySize", "city", "orgType", "gpu", "duration", "decisionRole", "workflowFit", "source", "campaign"]) }),
       run: async ({ from, to, dimension }) => (await load({ from, to })).breakdowns[dimension as BreakdownDimension],
     }),
     defineTool({

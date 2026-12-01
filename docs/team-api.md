@@ -91,7 +91,12 @@ curl -s https://tuego-tracker.200-141-4-102.sslip.io/api/v1/enquiries \
   omitted when no signature is set. Enquiry text is escaped in the HTML version; signature HTML is authored by
   an administrator. Signature changes apply to future reads and never resend past replies.
 - `phone`, `message`, `page` and `utm_campaign` can be `null`.
-- `topic` is one of `hr_hiring`, `technology_ai`, `operations`, `risk_governance`, `other`.
+- `topic` is one of `hr_hiring`, `technology_ai`, `operations`, `risk_governance`, `other` for TUEGO walkthroughs,
+  and `gpu_capacity` for Center AI Vision's GPU capacity requests (which use the fallback reply).
+- For a GPU capacity request, `enquiry.request` is one line such as `"100 × H200 · 1–3 months · from 2027-01"`,
+  `enquiry.details` holds `org_type`, `gpu`, `gpu_count`, `duration`, `start` and `notes`, `enquiry.message` is the
+  notes, and `client.role`, `client.city` and `client.company_size` can be `null`. Both are `null` for walkthroughs.
+  Replies can use the `{request}` placeholder.
 - `consent_marketing` says whether the client agreed to marketing email. Replying to their enquiry is fine either
   way; add them to newsletters only when it is `true`.
 - `has_more: true` means there are more than `limit`; read again after marking these as replied, or use a larger

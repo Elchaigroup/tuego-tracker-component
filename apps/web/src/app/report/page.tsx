@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { getBrandId } from "@/lib/brand";
 import { brandById, isBrandId, type Brand } from "@/lib/brands";
 import { authorizeReport, parseReportParams } from "@/lib/report-access";
-import { derive, hasMixedOutcomeCosts, loadReportData, type BreakdownDimension, type BreakdownRow, type ReportData, type ReportTotalsAllSources } from "@/server/report-data";
+import { FORM_ONLY_DIMENSIONS, derive, hasMixedOutcomeCosts, loadReportData, type BreakdownDimension, type BreakdownRow, type ReportData, type ReportTotalsAllSources } from "@/server/report-data";
 import { lastDays } from "@/server/reporting";
 import { PrintButton } from "./PrintButton";
 import "./report.css";
@@ -998,11 +998,14 @@ function Traffic({ data, t, f }: SectionProps) {
 function Quality({ data, t, f }: SectionProps) {
   const fromLabels = (group: Record<string, string>) => (k: string) => (k in group ? t(group[k]!) : k || t("(none)"));
   const asIs = (k: string) => k || t("(none)");
-  const dims: { key: BreakdownDimension; title: string; label: (k: string) => string; long?: boolean }[] = [
+  const allDims: { key: BreakdownDimension; title: string; label: (k: string) => string; long?: boolean }[] = [
     { key: "status", title: t("Status"), label: fromLabels(LABELS.status) },
     { key: "workflow", title: t("Workflow"), label: fromLabels(LABELS.workflow) },
     { key: "companySize", title: t("Company size"), label: asIs },
     { key: "city", title: t("City"), label: fromLabels(LABELS.city) },
+    { key: "orgType", title: t("Organisation type"), label: fromLabels(LABELS.orgType) },
+    { key: "gpu", title: t("GPU"), label: asIs },
+    { key: "duration", title: t("Duration"), label: asIs },
     { key: "decisionRole", title: t("Role in the decision"), label: fromLabels(LABELS.decisionRole) },
     { key: "workflowFit", title: t("Workflow fit"), label: fromLabels(LABELS.workflowFit) },
     { key: "source", title: t("Source"), label: (k) => (k === "(direct)" ? t("(direct)") : asIs(k)), long: true },
@@ -1013,6 +1016,8 @@ function Quality({ data, t, f }: SectionProps) {
       long: true,
     },
   ];
+  // A form-specific dimension with no rows belongs to the other brand's form (e.g. city on a GPU capacity report).
+  const dims = allDims.filter((d) => !FORM_ONLY_DIMENSIONS.includes(d.key) || (data.breakdowns[d.key]?.length ?? 0) > 0);
   const total = data.all.enquiries;
   return (
     <Section

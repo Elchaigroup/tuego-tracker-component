@@ -64,8 +64,8 @@ export const EXPORT: Dictionary = {
   "Every ad row synced from the platforms: date × platform × campaign × creative. Use this sheet for pivot tables.":
     "Ogni riga degli annunci sincronizzata dalle piattaforme: data × piattaforma × campagna × creatività. Usa questo foglio per le tabelle pivot.",
   "Every GA4 row: date × utm_campaign × utm_source × utm_medium × utm_content.": "Ogni riga GA4: data × utm_campaign × utm_source × utm_medium × utm_content.",
-  "Enquiries, unique contacts and qualified contacts by status, workflow, company size, city, role, fit, source and campaign (every source).":
-    "Richieste, contatti unici e contatti qualificati per stato, flusso di lavoro, dimensione aziendale, città, ruolo, adeguatezza, fonte e campagna (tutte le fonti).",
+  "Enquiries, unique contacts and qualified contacts by status, workflow, company size, city, organisation type, GPU, duration, role, fit, source and campaign (every source).":
+    "Richieste, contatti unici e contatti qualificati per stato, flusso di lavoro, dimensione aziendale, città, tipo di organizzazione, GPU, durata, ruolo, adeguatezza, fonte e campagna (tutte le fonti).",
   "How each figure is computed.": "Come viene calcolato ogni dato.",
 
   // Definitions sheet

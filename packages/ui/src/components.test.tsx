@@ -80,6 +80,25 @@ describe("EnquiryTable", () => {
     expect(screen.getByText("Sample Person").closest("a")?.getAttribute("href")).toBe("/enquiries/e1");
     expect(screen.getByText("Repeat contact")).toBeTruthy();
   });
+
+  it("shows a GPU capacity request and hides the walkthrough columns when there are only GPU requests", () => {
+    render(
+      <EnquiryTable
+        enquiries={[
+          {
+            id: "g1", submittedAt: "2026-11-21T08:00:00Z", fullName: "Omar Nasser", company: "Khalifa University", role: null,
+            city: null, companySize: null, workflow: null, utmCampaign: null, utmContent: null, status: "new", reviewer: null, isSpam: false, repeatContact: false,
+            details: { org_type: "university", gpu: "H200", gpu_count: 100, duration: "1–3 months", start: "2027-01", notes: null },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("100 × H200 · 1–3 months · from 2027-01")).toBeTruthy();
+    expect(screen.getByText("University")).toBeTruthy();
+    expect(screen.getByText("Khalifa University", { selector: ".tt-sub" })).toBeTruthy();
+    expect(screen.queryByText("City")).toBeNull();
+    expect(screen.getByText("Request")).toBeTruthy();
+  });
 });
 
 describe("EnquiryReview", () => {
@@ -102,6 +121,22 @@ describe("EnquiryReview", () => {
     expect(screen.getByText("Richiesta di prova esclusa dai report")).toBeTruthy();
     rerender(<EnquiryReview enquiry={{ ...enquiry, test: true }} reviewers={[]} t={t} />);
     expect(screen.queryByRole("button", { name: "Ripristina nei report" })).toBeNull();
+  });
+
+  it("shows a GPU capacity request in Italian instead of city, size and workflow", () => {
+    const enquiry: Enquiry = {
+      id: "g1", submissionId: "s2", contactId: "c2", submittedAt: "2026-11-21T08:00:00Z", receivedAt: "2026-11-21T08:00:00Z",
+      site: "centeraivision.com", form: "gpu_capacity", fullName: "Omar Nasser", workEmail: "omar@uni.ac.ae", company: "Khalifa University", role: null,
+      city: null, companySize: null, workflow: null, attribution: {}, consentAnalytics: false, consentMarketing: false, isSpam: false, repeatContact: false,
+      details: { org_type: "research_lab", gpu: "H100", gpu_count: 8, duration: "Ongoing", start: "2027-02", notes: "Inference cluster" },
+      review: { status: "new", reviewer: null, reason: null, salesConversationHeld: false, agreedNextStep: null, decisionRole: "unknown", workflowFit: "unknown" },
+    };
+    render(<EnquiryReview enquiry={enquiry} reviewers={[]} t={translatorFor("it")} />);
+    expect(screen.getByText("Richiesta GPU")).toBeTruthy();
+    expect(screen.getByText("8 × H100 · Ongoing · da 2027-02")).toBeTruthy();
+    expect(screen.getByText("Laboratorio di ricerca")).toBeTruthy();
+    expect(screen.getByText("Inference cluster")).toBeTruthy();
+    expect(screen.queryByText("Città")).toBeNull();
   });
 });
 
