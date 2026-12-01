@@ -17,6 +17,7 @@ export interface MetaConfig {
   apiVersion?: string;
   /** Explicit conversion action types. The default uses Meta's aggregate lead count with a website fallback. */
   conversionActionTypes?: string[];
+  trackWebsiteRegistrations?: boolean;
   fetch?: FetchLike;
 }
 
@@ -163,6 +164,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         time_range: JSON.stringify({ since: range.from, until: range.to }),
         fields: "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,outbound_clicks,actions,account_currency,date_start",
         limit: "500",
+        ...(config.trackWebsiteRegistrations && { use_unified_attribution_setting: "true", action_report_time: "impression" }),
       });
       const rows = await getAll<{
         campaign_id: string;
@@ -197,6 +199,9 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
           clicks: num(r.clicks),
           outboundClicks: actionCount(r.outbound_clicks, "outbound_click"),
           landingPageViews: actionCount(actions, "landing_page_view"),
+          ...(config.trackWebsiteRegistrations && {
+            metaWebsiteRegistrations: actionCount(actions, "offsite_conversion.fb_pixel_complete_registration") ?? 0,
+          }),
           videoViews: actions.filter((a) => a.action_type === "video_view").reduce((s, a) => s + num(a.value), 0),
           conversions,
         };

@@ -3,6 +3,8 @@ import { alias } from "drizzle-orm/pg-core";
 import { PLATFORMS, type DateRange, type PerformanceMetrics, type PerformanceReport, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, enquiries, jobs, siteTrafficDaily } from "@/db/schema";
+import { DEFAULT_BRAND, includesReportSource, type BrandId } from "@/lib/brands";
+import { loadCavRegistrations, type CavRegistrations } from "./cav-registrations";
 import { env } from "@/lib/env";
 import { loadCampaignIndex, resolveCampaign } from "./campaigns";
 import { loadDailySeries, loadDashboard, previousRange, type DashboardData, type DailySeries } from "./reporting";
@@ -82,6 +84,11 @@ export interface ReportTotalsAllSources {
 }
 
 export interface ReportData {
+  brand?: BrandId;
+  registrations?: CavRegistrations | null;
+  previousRegistrations?: CavRegistrations | null;
+  metaWebsiteRegistrations?: Record<string, number | null>;
+  clickDefinitionMismatch?: boolean;
   range: DateRange;
   previousRange: DateRange;
   generatedAt: string;
@@ -140,12 +147,12 @@ export interface ReportData {
   }[];
 }
 
-export async function loadReportData(db: Db, range: DateRange): Promise<ReportData> {
+export async function loadReportData(db: Db, range: DateRange, brand: BrandId = DEFAULT_BRAND): Promise<ReportData> {
   const prev = previousRange(range);
   const [data, before, daily, lastSyncRows, rawAds, rawTraffic, enquiryRows, prevEnquiryRows, index] = await Promise.all([
-    loadDashboard(db, range),
-    loadDashboard(db, prev),
-    loadDailySeries(db, range),
+    loadDashboard(db, range, { brand }),
+    loadDashboard(db, prev, { brand }),
+    loadDailySeries(db, range, brand),
     db
       .select({ src: sql<string>`coalesce(${jobs.params}->>'platform', ${jobs.params}->>'source')`, at: sql<string | null>`max(${jobs.finishedAt})` })
       .from(jobs)
@@ -166,6 +173,7 @@ export async function loadReportData(db: Db, range: DateRange): Promise<ReportDa
         clicks: adInsightsDaily.clicks,
         videoViews: adInsightsDaily.videoViews,
         conversions: adInsightsDaily.conversions,
+        metaWebsiteRegistrations: adInsightsDaily.metaWebsiteRegistrations,
       })
       .from(adInsightsDaily)
       .leftJoin(adCampaigns, and(eq(adCampaigns.platform, adInsightsDaily.platform), eq(adCampaigns.id, adInsightsDaily.campaignId)))
@@ -179,11 +187,25 @@ export async function loadReportData(db: Db, range: DateRange): Promise<ReportDa
       .orderBy(asc(siteTrafficDaily.date)),
     enquiryFacts(db, range),
     enquiryFacts(db, prev),
-    loadCampaignIndex(db),
+    loadCampaignIndex(db, brand),
   ]);
 
+  const [registrations, previousRegistrations] = brand === "cav"
+    ? await Promise.all([loadCavRegistrations(range, index), loadCavRegistrations(prev, index)])
+    : [null, null];
+  const metaWebsiteRegistrations: Record<string, number | null> = {};
+  if (brand === "cav") {
+    for (const row of rawAds.filter((r) => r.platform === "meta")) {
+      const key = "meta:" + row.campaignId;
+      const previous = metaWebsiteRegistrations[key];
+      metaWebsiteRegistrations[key] = previous === null || row.metaWebsiteRegistrations === null
+        ? null
+        : (previous ?? 0) + row.metaWebsiteRegistrations;
+    }
+  }
+
   const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
-  const platforms = PLATFORMS.filter((p) => env.platformEnabled(p) || data.report.platforms[p]);
+  const platforms = PLATFORMS.filter((p) => includesReportSource(brand, p) && (env.platformEnabled(p) || data.report.platforms[p]));
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
   const totalsAll = (d: DashboardData, rows: EnquiryFact[]): ReportTotalsAllSources => {
@@ -219,9 +241,14 @@ export async function loadReportData(db: Db, range: DateRange): Promise<ReportDa
   };
 
   const lastSync: Record<string, string | null> = {};
-  for (const r of lastSyncRows) if (r.src) lastSync[r.src] = r.at;
+  for (const r of lastSyncRows) if (r.src && includesReportSource(brand, r.src)) lastSync[r.src] = r.at;
 
   return {
+    brand,
+    registrations,
+    previousRegistrations,
+    metaWebsiteRegistrations,
+    clickDefinitionMismatch: brand === "cav" && data.report.campaigns.some((c) => c.platform === "meta" && (c.outboundClicks ?? 0) > c.clicks),
     range,
     previousRange: prev,
     generatedAt: new Date().toISOString(),
@@ -250,7 +277,7 @@ export async function loadReportData(db: Db, range: DateRange): Promise<ReportDa
       source: breakdown((r) => (r.utmSource?.trim() || "(direct)").toLowerCase()),
       campaign: breakdown((r) => resolveCampaign(index, r)?.name ?? (r.utmCampaign ? `(unmatched) ${r.utmCampaign}` : "(no campaign tag)")),
     },
-    rawAds: rawAds.map((r) => ({
+    rawAds: rawAds.filter((r) => includesReportSource(brand, r.platform)).map(({ metaWebsiteRegistrations: _registrations, ...r }) => ({
       ...r,
       campaignName: r.campaignName ?? r.campaignId,
       spend: Number(r.spend),

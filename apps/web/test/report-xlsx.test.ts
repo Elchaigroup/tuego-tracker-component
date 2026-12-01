@@ -226,3 +226,28 @@ describe("Excel workbook export", () => {
     }
   });
 });
+
+it("shows CAV registrations independently of Meta and keeps unavailable metrics blank", async () => {
+  const old = data.report.campaigns[0]!;
+  const campaign = { ...old, key: "meta:gcc", platform: "meta" as const, campaignId: "gcc" };
+  const cav: ReportData = {
+    ...data,
+    brand: "cav",
+    registrations: { total: 5, unmatched: 2, byCampaign: { "meta:gcc": 3 }, byPlatform: { meta: 3 }, talkToSales: 1, stripeTopUps: 2 },
+    previousRegistrations: null,
+    metaWebsiteRegistrations: { "meta:gcc": 8 },
+    platforms: ["meta"],
+    report: { ...data.report, campaigns: [campaign], platforms: { meta: campaign } },
+  };
+  const wb = await load(await buildWorkbook(cav, englishT, "en", "Center AI Vision"));
+  const campaigns = wb.getWorksheet("Campaigns")!;
+  const h = headers(campaigns);
+  expect(campaigns.getRow(2).getCell(h.indexOf("Unique registrations") + 1).value).toBe(3);
+  expect(campaigns.getRow(2).getCell(h.indexOf("Meta website registrations") + 1).value).toBe(8);
+  const summary = wb.getWorksheet("Summary")!.getSheetValues().slice(2) as unknown[][];
+  expect(summary.find((r) => r[1] === "Unique registrations")?.[2]).toBe(5);
+  expect(summary.find((r) => r[1] === "Talk to sales (console)")?.[2]).toBe(1);
+  expect(summary.find((r) => r[1] === "Confirmed Stripe top-ups")?.[2]).toBe(2);
+  expect(summary.find((r) => r[1] === "Delivered GPU orders")?.[2] ?? null).toBeNull();
+  expect(wb.getWorksheet("About")!.getSheetValues().flat()).not.toContain("LinkedIn");
+});

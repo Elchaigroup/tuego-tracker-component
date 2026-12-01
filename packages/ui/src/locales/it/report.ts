@@ -142,4 +142,13 @@ export const REPORT: Dictionary = {
   Privacy: "Privacy",
   "This report holds aggregates only: no names, emails, phone numbers or free text from enquiries.":
     "Questo report contiene solo dati aggregati: nessun nome, email, numero di telefono o testo libero dalle richieste.",
+  "Unique registrations": "Registrazioni uniche",
+  "Meta website registrations": "Registrazioni sito attribuite da Meta",
+  "Meta returned more outbound clicks than clicks (all). Those metrics are shown as supplied.": "Meta riporta più clic in uscita che clic (tutti). Le due metriche sono riportate come fornite da Meta.",
+  "Console accounts are unique by Dubai day and attributed by their captured first-touch tags. Meta website registrations are reported separately and use Meta attribution.": "Gli account unici della console sono conteggiati per giorno di Dubai e attribuiti con i tag di primo contatto disponibili. Le registrazioni attribuite da Meta sono esposte separatamente.",
+  "Ad spend reported by Google Ads and Meta for the period, in the account currency.": "Spesa comunicata da Google Ads e Meta per il periodo, nella valuta dell’account.",
+  "Talk to sales (console)": "Talk to sales (console)",
+  "Confirmed Stripe top-ups": "Ricariche Stripe confermate",
+  "Delivered GPU orders": "Ordini GPU consegnati",
+  "Campaign planning currency: USD. The historical reference is not an approved target.": "Valuta del piano campagna: USD. Il riferimento storico non è una soglia approvata.",
 };

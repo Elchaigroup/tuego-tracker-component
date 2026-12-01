@@ -200,3 +200,20 @@ describe("GA4 connector", () => {
     expect(parseServiceAccountKey(Buffer.from(json).toString("base64")).client_email).toBe(key.client_email);
   });
 });
+
+it("CAV imports only the canonical Meta website registration while keeping Lead separate", async () => {
+  const { impl, calls } = mockFetch([[() => true, { data: [
+    { campaign_id: "gcc", ad_id: "one", date_start: "2026-11-20", actions: [
+      { action_type: "offsite_conversion.fb_pixel_complete_registration", value: "4" },
+      { action_type: "omni_complete_registration", value: "4" },
+      { action_type: "offsite_conversion.fb_pixel_lead", value: "1" },
+    ] },
+    { campaign_id: "gcc", ad_id: "two", date_start: "2026-11-21" },
+  ] }]]);
+  const meta = createMetaConnector({ appId: "a", appSecret: "s", fetch: impl, trackWebsiteRegistrations: true });
+  const rows = await meta.fetchDailyInsights({ accessToken: "t", accountId: "1" }, range);
+  expect(rows.map((row) => [row.metaWebsiteRegistrations, row.conversions])).toEqual([[4, 1], [0, 0]]);
+  const params = new URL(calls[0]!.url).searchParams;
+  expect(params.get("use_unified_attribution_setting")).toBe("true");
+  expect(params.get("action_report_time")).toBe("impression");
+});

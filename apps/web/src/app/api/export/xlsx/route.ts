@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   if (!(await currentUser())) return new Response("Sign in to export reports.", { status: 401 });
   const { range, lang } = parseReportParams(Object.fromEntries(new URL(req.url).searchParams), () => lastDays(30));
   const brand = await getBrandId();
-  const data = await loadReportData(getDb(brand), range);
+  const data = await loadReportData(getDb(brand), range, brand);
   const xlsx = await buildWorkbook(data, translatorFor(lang), lang, brandById(brand).name);
   return new Response(new Uint8Array(xlsx), {
     headers: {

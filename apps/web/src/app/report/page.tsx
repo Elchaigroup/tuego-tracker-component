@@ -95,7 +95,7 @@ export default async function ReportPage({ searchParams }: Props) {
   const { range, lang, brand: brandId, exp, token } = await readParams(searchParams);
   await authorizeReport(range, lang, exp, token, brandId);
   const brand = brandById(brandId);
-  const data = await loadReportData(getDb(brandId), range);
+  const data = await loadReportData(getDb(brandId), range, brandId);
   const t = translatorFor(lang);
   const f = formatters(data, lang, t);
 
@@ -175,12 +175,12 @@ function CostPerQualified({ m, t, f }: { m: PerformanceMetrics; t: Translate; f:
 // ---------- 1. Cover ----------
 
 function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
-  const sources: { key: string; label: string }[] = [
+  const sources = [
     { key: "linkedin", label: t(LABELS.platform.linkedin) },
     { key: "google_ads", label: t(LABELS.platform.google_ads) },
     { key: "meta", label: t(LABELS.platform.meta) },
     { key: "ga4", label: "Google Analytics 4" },
-  ];
+  ].filter(({ key }) => brand.id !== "cav" || key !== "linkedin");
   return (
     <section className="rp-cover" aria-labelledby="rp-title">
       <div className="rp-brand">
@@ -217,6 +217,7 @@ function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
         <div>
           <dt>{t("Historical tracker reference")}</dt>
           <dd>{t("{amount} / qualified", { amount: f.int(data.benchmark) + " AED" })}</dd>
+          {brand.id === "cav" && <dd>{t("Campaign planning currency: USD. The historical reference is not an approved target.")}</dd>}
         </div>
       </dl>
 
@@ -300,6 +301,12 @@ function Summary({ data, t, f }: SectionProps) {
   const kpis: KpiDef[] = [
     { label: t("Spend"), scope: paid, cur: tot.spend, prev: ptot.spend, fmt: f.money, tone: "neutral" },
     { label: t("Impressions"), scope: paid, cur: tot.impressions, prev: ptot.impressions, fmt: f.int, tone: "up" },
+    ...(data.brand === "cav" ? ([
+      { label: t("Unique registrations"), scope: all, cur: data.registrations?.total ?? null, prev: data.previousRegistrations?.total ?? null, fmt: f.int, tone: "neutral" },
+      { label: t("Talk to sales (console)"), scope: all, cur: data.registrations?.talkToSales ?? null, prev: data.previousRegistrations?.talkToSales ?? null, fmt: f.int, tone: "neutral" },
+      { label: t("Confirmed Stripe top-ups"), scope: all, cur: data.registrations?.stripeTopUps ?? null, prev: data.previousRegistrations?.stripeTopUps ?? null, fmt: f.int, tone: "neutral" },
+      { label: t("Delivered GPU orders"), scope: all, cur: null, prev: null, fmt: f.int, tone: "neutral" },
+    ] satisfies KpiDef[]) : []),
     { label: t("Clicks"), scope: paid, cur: tot.clicks, prev: ptot.clicks, fmt: f.int, tone: "up" },
     { label: t("CTR"), scope: paid, cur: d.ctr, prev: pd.ctr, fmt: f.pct, tone: "up" },
     { label: t("CPC"), scope: paid, cur: d.cpc, prev: pd.cpc, fmt: f.money, tone: "down" },
@@ -526,7 +533,7 @@ function DeliveryCells({ m, f }: { m: PerformanceMetrics; f: Fmt }) {
   );
 }
 
-function OutcomeHead({ t, first }: { t: Translate; first: string }) {
+function OutcomeHead({ t, first, registrations }: { t: Translate; first: string; registrations?: boolean }) {
   return (
     <thead>
       <tr>
@@ -534,6 +541,7 @@ function OutcomeHead({ t, first }: { t: Translate; first: string }) {
         <th>{t("Outbound clicks")}</th>
         <th>{t("Landing page views")}</th>
         <th>{t("GA4 sessions")}</th>
+        {registrations && <><th>{t("Unique registrations")}</th><th>{t("Meta website registrations")}</th></>}
         <th>{t("Enquiries")}</th>
         <th>{t("Enquiry rate")}</th>
         <th>{t("Unique contacts")}</th>
@@ -547,13 +555,14 @@ function OutcomeHead({ t, first }: { t: Translate; first: string }) {
   );
 }
 
-function OutcomeCells({ m, t, f, showCosts = true }: { m: PerformanceMetrics; t: Translate; f: Fmt; showCosts?: boolean }) {
+function OutcomeCells({ m, t, f, showCosts = true, registrations, metaRegistrations }: { m: PerformanceMetrics; t: Translate; f: Fmt; showCosts?: boolean; registrations?: number | null; metaRegistrations?: number | null }) {
   const d = derive(m);
   return (
     <>
       <td>{f.int(m.outboundClicks ?? null)}</td>
       <td>{f.int(m.landingPageViews ?? null)}</td>
       <td>{f.int(m.measuredSessions ?? null)}</td>
+      {registrations !== undefined && <><td>{f.int(registrations)}</td><td>{f.int(metaRegistrations ?? null)}</td></>}
       <td>{f.int(m.enquiries)}</td>
       <td>{f.pct1(d.enquiryRate)}</td>
       <td>{f.int(m.uniqueContacts)}</td>
@@ -627,6 +636,7 @@ function Platforms({ data, t, f }: SectionProps) {
               </tr>
             </tfoot>
           </table>
+          {data.brand === "cav" && <p className="rp-caption">{t("Console accounts are unique by Dubai day and attributed by their captured first-touch tags. Meta website registrations are reported separately and use Meta attribution.")}</p>}
           <p className="rp-caption">{t("Cost per qualified contact is unavailable when there are no qualified contacts.")}</p>
         </>
       )}
@@ -646,6 +656,7 @@ function Campaigns({ data, t, f }: SectionProps) {
       ) : (
         <>
           <h3>{t("Delivery")}</h3>
+          {data.clickDefinitionMismatch && <p className="rp-caption">{t("Meta returned more outbound clicks than clicks (all). Those metrics are shown as supplied.")}</p>}
           <table className="rp-table rp-wide">
             <DeliveryHead t={t} first={t("Campaign")} />
             <tbody>
@@ -673,7 +684,7 @@ function Campaigns({ data, t, f }: SectionProps) {
 
           <h3>{t("Outcomes")}</h3>
           <table className="rp-table rp-wide">
-            <OutcomeHead t={t} first={t("Campaign")} />
+            <OutcomeHead t={t} first={t("Campaign")} registrations={data.brand === "cav"} />
             <tbody>
               {campaigns.map((c) => (
                 <tr key={c.key}>
@@ -681,7 +692,9 @@ function Campaigns({ data, t, f }: SectionProps) {
                     <strong>{c.campaignName}</strong>
                     <div className="rp-sub">{platformLabel(t, c.platform)}</div>
                   </td>
-                  <OutcomeCells m={c} t={t} f={f} />
+                  <OutcomeCells m={c} t={t} f={f}
+                    registrations={data.brand === "cav" ? data.registrations ? data.registrations.byCampaign[c.key] ?? 0 : null : undefined}
+                    metaRegistrations={data.brand === "cav" ? data.metaWebsiteRegistrations?.[c.key] ?? null : undefined} />
                 </tr>
               ))}
             </tbody>
@@ -690,10 +703,13 @@ function Campaigns({ data, t, f }: SectionProps) {
                 <th scope="row" className="rp-left">
                   {t("Total (paid, matched)")}
                 </th>
-                <OutcomeCells m={tot} t={t} f={f} showCosts={!hasMixedOutcomeCosts(data.report)} />
+                <OutcomeCells m={tot} t={t} f={f} showCosts={!hasMixedOutcomeCosts(data.report)}
+                  registrations={data.brand === "cav" && data.registrations ? data.registrations.total - data.registrations.unmatched : data.brand === "cav" ? null : undefined}
+                  metaRegistrations={data.brand === "cav" ? null : undefined} />
               </tr>
             </tfoot>
           </table>
+          {data.brand === "cav" && <p className="rp-caption">{t("Console accounts are unique by Dubai day and attributed by their captured first-touch tags. Meta website registrations are reported separately and use Meta attribution.")}</p>}
           <p className="rp-caption">{t("Cost per qualified contact is unavailable when there are no qualified contacts.")}</p>
           {data.report.unattributed.enquiries > 0 && (
             <p className="rp-caption">

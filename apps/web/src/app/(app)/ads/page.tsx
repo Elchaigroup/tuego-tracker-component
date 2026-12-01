@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
 import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
+import { includesReportSource } from "@/lib/brands";
 import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
@@ -105,16 +106,16 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const range = custom ? { from: sp.from!, to: sp.to! } : lastDays(days);
   const prev = previousRange(range);
 
-  const { db } = await brandDb();
+  const { db, brandId: brand } = await brandDb();
   const [data, before, series, jobs] = await Promise.all([
-    loadDashboard(db, range, { includeUndeliveredAds: true }),
-    loadDashboard(db, prev),
-    loadDailySeries(db, range),
+    loadDashboard(db, range, { includeUndeliveredAds: true, brand }),
+    loadDashboard(db, prev, { brand }),
+    loadDailySeries(db, range, brand),
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
   const { report } = data;
-  const shownPlatforms = PLATFORMS.filter((pl) => env.platformEnabled(pl) || report.platforms[pl]);
+  const shownPlatforms = PLATFORMS.filter((pl) => includesReportSource(brand, pl) && (env.platformEnabled(pl) || report.platforms[pl]));
   const platform = shownPlatforms.find((pl) => pl === sp.platform) ?? null;
 
   const m = platform ? (report.platforms[platform] ?? NO_DATA) : report.totals;
