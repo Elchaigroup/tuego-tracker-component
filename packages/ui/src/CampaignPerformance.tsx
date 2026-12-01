@@ -3,7 +3,7 @@ import { LABELS, ctr, type CampaignPerformance as CampaignRow, type PerformanceR
 import { cx, formatInt, formatMoney, formatPct } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { AdName } from "./AdPreview";
-import { CampaignStatusBadge } from "./StatusBadge";
+import { AdStatusBadge, CampaignStatusBadge } from "./StatusBadge";
 
 export interface CampaignPerformanceProps {
   report: PerformanceReport;
@@ -74,7 +74,7 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                     nested
                     name={
                       <>
-                        <AdName name={cr.creativeName} preview={cr.preview} platform={c.platform} t={t} />
+                        <AdName name={<>{cr.creativeName} <AdStatusBadge status={cr.status} t={t} /></>} preview={cr.preview} platform={c.platform} t={t} />
                         {cr.utmContent && <div className="tt-sub">utm_content={cr.utmContent}</div>}
                       </>
                     }

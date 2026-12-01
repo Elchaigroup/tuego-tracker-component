@@ -245,6 +245,8 @@ export const adCreatives = pgTable(
     detectedUtmContent: text("detected_utm_content").array(),
     /** Thumbnail and links to see the ad (YouTube video, Meta preview and posts, LinkedIn post), refreshed at each sync. */
     preview: jsonb("preview").$type<AdPreview>(),
+    /** The ad's own status on the platform. REMOVED when the platform stopped returning it (archived or deleted). */
+    status: text("status"),
     isSample: boolean("is_sample").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },

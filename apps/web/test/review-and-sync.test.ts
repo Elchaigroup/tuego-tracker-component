@@ -192,3 +192,24 @@ it("includes synced ads without delivery in the Paid ads view", async () => {
     await close();
   }
 });
+
+describe("ad status", () => {
+  it("stores each ad's own status and marks an ad the platform stopped returning as removed", async () => {
+    const range = { from: "2026-11-20", to: "2026-11-21" };
+    const listing = (ads: { id: string; status: string }[]): AdPlatformConnector => ({
+      platform: "linkedin",
+      scopes: [],
+      authorizationUrl: () => "",
+      exchangeCode: async () => ({ accessToken: "a" }),
+      refresh: async () => ({ accessToken: "a" }),
+      listAccounts: async () => [],
+      fetchDailyInsights: async () => [],
+      fetchCampaigns: async () => [{ id: "333", name: "General Reel", status: "ACTIVE", creatives: ads.map((a) => ({ id: a.id, name: a.id, status: a.status })) }],
+    });
+    await new DbSyncService(db, () => listing([{ id: "a1", status: "ACTIVE" }, { id: "a2", status: "ACTIVE" }])).syncPlatform({ platform: "linkedin", range }, "cron");
+    // a1 is paused, a2 archived (no longer listed).
+    await new DbSyncService(db, () => listing([{ id: "a1", status: "PAUSED" }])).syncPlatform({ platform: "linkedin", range }, "cron");
+    const rows = await db.select({ id: adCreatives.id, status: adCreatives.status }).from(adCreatives).where(eq(adCreatives.campaignId, "333"));
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.status]))).toEqual({ a1: "PAUSED", a2: "REMOVED" });
+  });
+});

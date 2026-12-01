@@ -41,6 +41,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
       creativeUtm: adCreatives.utmContent,
       creativeDetected: adCreatives.detectedUtmContent,
       creativePreview: adCreatives.preview,
+      creativeStatus: adCreatives.status,
     })
     .from(adInsightsDaily)
     .leftJoin(adCampaigns, and(eq(adCampaigns.platform, adInsightsDaily.platform), eq(adCampaigns.id, adInsightsDaily.campaignId)))
@@ -58,6 +59,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     creativeName: r.creativeName ?? (r.creativeId || null),
     utmContent: r.creativeId ? compact(r.creativeUtm, ...(r.creativeDetected ?? []), r.creativeId) : null,
     preview: r.creativeId ? r.creativePreview : null,
+    creativeStatus: r.creativeId ? r.creativeStatus : null,
     spend: Number(r.spend),
     impressions: r.impressions,
     clicks: r.clicks,
@@ -101,6 +103,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
         creativeId: ad.id,
         creativeName: ad.name ?? ad.id,
         preview: ad.preview,
+        creativeStatus: ad.status,
         utmContent: compact(ad.utmContent, ...(ad.detectedUtmContent ?? []), ad.id),
       });
     }

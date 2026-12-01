@@ -29,6 +29,8 @@ type MetaAd = {
   campaign_id: string;
   /** A fb.me link that shows the ad as people see it, without signing in. */
   preview_shareable_link?: string;
+  /** Delivery status, which includes the ad set's and campaign's (ACTIVE, PAUSED, ADSET_PAUSED, ARCHIVED, …). */
+  effective_status?: string;
   creative?: {
     thumbnail_url?: string;
     effective_object_story_id?: string;
@@ -82,7 +84,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const [campaigns, ads] = await Promise.all([
       getAll<{ id: string; name: string; status: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/campaigns?fields=id,name,status&limit=200`),
-      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,preview_shareable_link,creative{url_tags,object_story_spec,asset_feed_spec,thumbnail_url,effective_object_story_id,instagram_permalink_url}&limit=200`),
+      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,effective_status,preview_shareable_link,creative{url_tags,object_story_spec,asset_feed_spec,thumbnail_url,effective_object_story_id,instagram_permalink_url}&limit=200`),
     ]);
     // UTM tags come from the creative's url_tags and its landing links.
     const adTags = (a: MetaAd) => {
@@ -102,7 +104,7 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         name: c.name,
         status: c.status,
         utmCampaigns: mergeUtm(...own.map(adTags)).campaign,
-        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content, preview: adPreview(a, ctx.accountId) })),
+        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content, preview: adPreview(a, ctx.accountId), status: a.effective_status ?? null })),
       };
     });
   }

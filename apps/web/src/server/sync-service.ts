@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, lte, notInArray, sql } from "drizzle-orm";
 import {
   addObservedCount,
   PLATFORMS,
@@ -90,11 +90,21 @@ export class DbSyncService implements SyncService {
           for (const cr of c.creatives) {
             await tx
               .insert(adCreatives)
-              .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, updatedAt: now })
+              .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, status: cr.status ?? null, updatedAt: now })
               .onConflictDoUpdate({
                 target: [adCreatives.platform, adCreatives.id],
-                set: { name: cr.name, campaignId: c.id, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, updatedAt: now, isSample: false },
+                set: { name: cr.name, campaignId: c.id, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, status: cr.status ?? null, updatedAt: now, isSample: false },
               });
+          }
+          // An ad the platform no longer returns for this campaign was archived or deleted there (Meta and Google leave
+          // them out). Keep it, with its history, but as closed. Only when the platform listed some of the campaign's ads,
+          // so an empty answer never closes everything.
+          const returned = c.creatives.map((cr) => cr.id);
+          if (returned.length) {
+            await tx
+              .update(adCreatives)
+              .set({ status: "REMOVED", updatedAt: now })
+              .where(and(eq(adCreatives.platform, platform), eq(adCreatives.campaignId, c.id), eq(adCreatives.isSample, false), notInArray(adCreatives.id, returned)));
           }
         }
         // Platforms restate recent days, so replace the whole window.

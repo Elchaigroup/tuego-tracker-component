@@ -88,6 +88,8 @@ export interface InsightRow {
   utmContent: string | string[] | null;
   /** Thumbnail and links to see the ad, when the platform gave them. */
   preview?: AdPreview | null;
+  /** The ad's own status on the platform; null for campaign-level rows. */
+  creativeStatus?: string | null;
   spend: number;
   impressions: number;
   clicks: number;
@@ -139,6 +141,8 @@ export interface CreativePerformance extends PerformanceMetrics {
   creativeName: string;
   utmContent: string | null;
   preview?: AdPreview | null;
+  /** The ad's own status on the platform (ACTIVE, PAUSED, REMOVED, …); null for campaign-level rows. */
+  status?: string | null;
 }
 
 export interface CampaignPerformance extends PerformanceMetrics {
@@ -254,7 +258,7 @@ export function buildPerformanceReport(
   type CampaignAcc = {
     meta: Omit<CampaignPerformance, keyof PerformanceMetrics | "creatives">;
     bucket: Bucket;
-    creatives: Map<string, { name: string; creativeId: string | null; utmContent: string | null; preview?: AdPreview | null; bucket: Bucket }>;
+    creatives: Map<string, { name: string; creativeId: string | null; utmContent: string | null; preview?: AdPreview | null; status?: string | null; bucket: Bucket }>;
     creativeByUtm: Map<string, string | null>;
   };
   const campaigns = new Map<string, CampaignAcc>();
@@ -289,6 +293,7 @@ export function buildPerformanceReport(
         creativeId: row.creativeId,
         utmContent: firstKey(row.utmContent),
         preview: row.preview ?? null,
+        status: row.creativeStatus ?? null,
         bucket: emptyBucket(),
       };
       acc.creatives.set(creativeKey, creative);
@@ -377,6 +382,7 @@ export function buildPerformanceReport(
           creativeName: c.name,
           utmContent: c.utmContent,
           preview: c.preview ?? null,
+          status: c.status ?? null,
           ...finish(c.bucket),
         }))
         .sort((a, b) => b.spend - a.spend),

@@ -27,7 +27,7 @@ const liDate = (iso: string) => {
 const isoFromLi = (d: LiDate) =>
   `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
 
-type LinkedInCreative = { id: string; campaign: string; name?: string; content?: { reference?: string } };
+type LinkedInCreative = { id: string; campaign: string; name?: string; intendedStatus?: string; content?: { reference?: string } };
 
 /** The sponsored post on LinkedIn, and the creative in Campaign Manager. */
 export function creativePreview(cr: LinkedInCreative, accountId: string, campaignId: string): AdPreview | undefined {
@@ -77,7 +77,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
         status: c.status,
         creatives: creatives
           .filter((cr) => idFromUrn(cr.campaign) === id)
-          .map((cr) => ({ id: idFromUrn(cr.id), name: cr.name ?? null, preview: creativePreview(cr, ctx.accountId, id) })),
+          .map((cr) => ({ id: idFromUrn(cr.id), name: cr.name ?? null, preview: creativePreview(cr, ctx.accountId, id), status: cr.intendedStatus ?? null })),
       };
     });
   }

@@ -86,8 +86,8 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
     type Row = { campaign: { id: string; name: string; status: string; finalUrlSuffix?: string } };
     type AdRow = {
       campaign: { id: string; finalUrlSuffix?: string };
-      adGroup?: { finalUrlSuffix?: string };
-      adGroupAd: { ad: { id: string; name?: string; finalUrls?: string[]; finalUrlSuffix?: string } };
+      adGroup?: { finalUrlSuffix?: string; status?: string };
+      adGroupAd: { status?: string; ad: { id: string; name?: string; finalUrls?: string[]; finalUrlSuffix?: string } };
     };
     type CustomerRow = { customer: { finalUrlSuffix?: string } };
     // UTM tags come from each ad's final URLs plus any URL suffix set on the ad, ad group, campaign or account.
@@ -95,7 +95,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
       gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status, campaign.final_url_suffix FROM campaign WHERE campaign.status != 'REMOVED'"),
       gaql<AdRow>(
         ctx,
-        "SELECT campaign.id, campaign.final_url_suffix, ad_group.final_url_suffix, ad_group_ad.ad.id, ad_group_ad.ad.name, " +
+        "SELECT campaign.id, campaign.final_url_suffix, ad_group.final_url_suffix, ad_group.status, ad_group_ad.status, ad_group_ad.ad.id, ad_group_ad.ad.name, " +
           "ad_group_ad.ad.final_urls, ad_group_ad.ad.final_url_suffix FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'",
       ),
       gaql<CustomerRow>(ctx, "SELECT customer.final_url_suffix FROM customer"),
@@ -117,6 +117,8 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
           name: a.adGroupAd.ad.name || null,
           utmContent: adTags(a).content,
           preview: previews.get(String(a.adGroupAd.ad.id)),
+          // An ad in a paused ad group doesn't run either.
+          status: a.adGroup?.status === "PAUSED" && a.adGroupAd.status === "ENABLED" ? "PAUSED" : (a.adGroupAd.status ?? null),
         })),
       };
     });

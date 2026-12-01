@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LABELS, PLATFORMS } from "@tuego/core";
 import {
   AdName,
+  AdStatusBadge,
   CampaignStatusBadge,
   ChannelBars,
   FunnelChart,
@@ -231,7 +232,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                       {ads.map((a) => (
                         <tr key={a.creativeId} className="tt-row-nested ov-ad-row">
                           <td>
-                            <AdName name={a.creativeName} preview={a.preview} platform={c.platform} t={t} />
+                            <AdName name={<>{a.creativeName} <AdStatusBadge status={a.status} t={t} /></>} preview={a.preview} platform={c.platform} t={t} />
                           </td>
                           <td>{money(a.spend)}</td>
                           <td>{formatInt(a.clicks)}</td>

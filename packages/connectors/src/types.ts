@@ -30,6 +30,8 @@ export interface CampaignInfo {
     utmContent?: string[];
     /** Thumbnail and links to see the ad itself. Undefined when the platform gave none. */
     preview?: AdPreview;
+    /** The ad's own status on the platform (ACTIVE, PAUSED, ARCHIVED, …), as opposed to its campaign's. */
+    status?: string | null;
   }[];
 }
 

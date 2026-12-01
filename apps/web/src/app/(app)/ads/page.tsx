@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { LABELS, PLATFORMS, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
-import { CampaignPerformance, KpiStrip, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
+import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
+import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
 import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
@@ -37,6 +37,65 @@ const isOpen = (c: CampaignRow) => {
   return s === "active" || s === "unknown";
 };
 
+type AdRow = CampaignRow["creatives"][number];
+
+/** The campaign row limited to some of its ads, with its figures added up from those ads. */
+function withAds(c: CampaignRow, ads: AdRow[]): CampaignRow {
+  const sum = (k: "spend" | "impressions" | "clicks" | "videoViews" | "platformConversions" | "sessions" | "enquiries" | "uniqueContacts" | "qualifiedContacts") =>
+    ads.reduce((n, a) => n + (a[k] ?? 0), 0);
+  const observed = (k: "outboundClicks" | "landingPageViews" | "measuredSessions") =>
+    ads.reduce<number | null | undefined>((n, a) => (n === undefined ? (a[k] ?? null) : addObservedCount(n, a[k])), undefined) ?? null;
+  const spend = Math.round(sum("spend") * 100) / 100;
+  const qualifiedContacts = sum("qualifiedContacts");
+  return {
+    ...c,
+    spend,
+    impressions: sum("impressions"),
+    clicks: sum("clicks"),
+    videoViews: sum("videoViews"),
+    platformConversions: sum("platformConversions"),
+    sessions: sum("sessions"),
+    enquiries: sum("enquiries"),
+    // A contact who came through two of these ads counts in both.
+    uniqueContacts: sum("uniqueContacts"),
+    qualifiedContacts,
+    walkthroughsHeld: ads.reduce((n, a) => n + (a.walkthroughsHeld ?? 0), 0),
+    outboundClicks: observed("outboundClicks"),
+    landingPageViews: observed("landingPageViews"),
+    measuredSessions: observed("measuredSessions"),
+    costPerQualified: costPerQualified(spend, qualifiedContacts),
+    overBenchmark: false,
+    creatives: ads,
+  };
+}
+
+const hasActivity = (a: AdRow) => a.spend > 0 || a.impressions > 0 || a.enquiries > 0 || a.sessions > 0;
+
+/**
+ * Splits campaigns between the tabs. A paused or ended campaign goes to "Paused or ended" whole. An active campaign
+ * stays in "Active" with its running ads (and its campaign-level rows); its paused, archived or removed ads go to
+ * "Paused or ended" under the same campaign, so a closed ad never sits among running ones.
+ */
+function splitByStatus(campaigns: CampaignRow[]): { open: CampaignRow[]; closed: CampaignRow[] } {
+  const open: CampaignRow[] = [];
+  const closed: CampaignRow[] = [];
+  for (const c of campaigns) {
+    if (!isOpen(c)) {
+      closed.push(c);
+      continue;
+    }
+    const closedAds = c.creatives.filter((a) => a.creativeId && !adIsOpen(a.status));
+    if (!closedAds.length) {
+      open.push(c);
+      continue;
+    }
+    const openAds = c.creatives.filter((a) => !closedAds.includes(a));
+    if (openAds.some((a) => a.creativeId || hasActivity(a))) open.push(withAds(c, openAds));
+    closed.push(withAds(c, closedAds));
+  }
+  return { open, closed };
+}
+
 /** The detail behind the Overview: every campaign and creative, by platform, with the period compared to the one before. */
 export default async function PaidAdsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -64,8 +123,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const money = (v: number) => formatMoney(v, currency);
   const campaigns = report.campaigns.filter((c) => !platform || c.platform === platform);
   const status = sp.status === "closed" ? "closed" : "open";
-  const openCampaigns = campaigns.filter(isOpen);
-  const closedCampaigns = campaigns.filter((c) => !isOpen(c));
+  const { open: openCampaigns, closed: closedCampaigns } = splitByStatus(campaigns);
   const tabCampaigns = status === "closed" ? closedCampaigns : openCampaigns;
   const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const rangeQuery: Record<string, string> = custom ? { from: range.from, to: range.to } : { days: String(days) };
@@ -190,7 +248,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
               : t("No paused or ended campaigns in this period.")}
           </p>
         ) : (
-          <CampaignPerformance report={{ ...report, campaigns: tabCampaigns, totals: m }} showTotals={tabCampaigns.length === campaigns.length} currency={currency} t={t} />
+          <CampaignPerformance report={{ ...report, campaigns: tabCampaigns, totals: m }} showTotals={(status === "closed" ? openCampaigns : closedCampaigns).length === 0} currency={currency} t={t} />
         )}
       </section>
 
