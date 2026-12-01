@@ -207,6 +207,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
       </section>
 
+      {/* Recruiting has no enquiry form, replies or site key: applications are saved in TUEGO. */}
+      {brandId !== "recruiting" && (<>
       <section className="tt-card">
         <div className="tt-panel-head">
           <h3 className="tt-h3">{t("Replies and team API")}</h3>
@@ -248,6 +250,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
       </section>
+      </>)}
 
       <section className="tt-card">
         <h3 className="tt-h3">{t("Recent sync jobs")}</h3>

@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getDb, type Db } from "@/db/client";
 import { brandById, DEFAULT_BRAND, isBrandId, type Brand, type BrandId } from "./brands";
 
@@ -14,4 +15,11 @@ export async function getBrandId(): Promise<BrandId> {
 export async function brandDb(): Promise<{ brand: Brand; brandId: BrandId; db: Db }> {
   const brandId = await getBrandId();
   return { brand: brandById(brandId), brandId, db: getDb(brandId) };
+}
+
+/** For the commercial pages: Recruiting has its own view and none of their forms, statuses or replies. */
+export async function commercialBrandDb() {
+  const current = await brandDb();
+  if (current.brandId === "recruiting") redirect("/recruiting");
+  return current;
 }

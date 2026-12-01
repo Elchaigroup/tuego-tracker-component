@@ -23,7 +23,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AppSidebar
           brand={<BrandSwitch current={brandId} brands={BRANDS.map((b) => ({ id: b.id, name: b.name }))} label={t("Switch brand")} />}
           logo={brand.logo ? <img className="brand-logo-img" src={brand.logo} alt="" width={30} height={32} /> : undefined}
-          labels={{ overview: t("Overview"), enquiries: t("Enquiries"), paidAds: t("Paid ads"), insights: t("Insights"), ask: t("Ask"), dataSources: t("Data sources"), settings: t("Settings") }}
+          labels={{ overview: t("Overview"), enquiries: t("Enquiries"), paidAds: t("Paid ads"), insights: t("Insights"), ask: t("Ask"), dataSources: t("Data sources"), settings: t("Settings"), recruiting: t("Recruiting") }}
+          recruiting={brandId === "recruiting"}
           actions={
             <>
               <LanguageSwitch locale={locale} label={t("Language")} />

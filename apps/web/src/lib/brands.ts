@@ -44,11 +44,26 @@ export const BRANDS = [
     website: "the Center AI Vision website form",
     logo: "/brands/cav.png",
   },
+  {
+    // Recruitment advertising. Its own schema, ad accounts and tags; it has no website form, replies or
+    // enquiries: applications are saved in TUEGO's HR Work Floor and only counts are read from there.
+    id: "recruiting",
+    name: "Recruiting",
+    short: "recruiting",
+    schema: "recruiting",
+    envPrefix: "RECRUITING_",
+    about: "Elchai Group recruitment advertising for open roles",
+    website: "the Elchai Careers page (applications are saved in TUEGO)",
+    logo: null,
+  },
 ] as const satisfies readonly Brand[];
 
 export type BrandId = (typeof BRANDS)[number]["id"];
 
 export const DEFAULT_BRAND: BrandId = "tuego";
+
+/** Brands with enquiries, replies, the analyst and the commercial benchmark. Recruiting has none of them. */
+export const COMMERCIAL_BRANDS = BRANDS.filter((b) => b.id !== "recruiting");
 
 export function isBrandId(v: unknown): v is BrandId {
   return typeof v === "string" && BRANDS.some((b) => b.id === v);

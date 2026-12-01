@@ -16,5 +16,6 @@ export async function setBrandAction(fd: FormData) {
   revalidatePath("/", "layout");
   // A record page (an enquiry, an analysis) belongs to the old brand, so go to the section's start.
   const section = String(fd.get("path") ?? "/").split("/")[1] ?? "";
+  if (brand === "recruiting") redirect("/recruiting");
   redirect(SECTIONS.has(section) ? `/${section}` : "/");
 }

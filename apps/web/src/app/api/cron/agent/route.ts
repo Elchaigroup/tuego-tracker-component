@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { getDb } from "@/db/client";
-import { BRANDS, isBrandId } from "@/lib/brands";
+import { COMMERCIAL_BRANDS, isBrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { executeAnalysis, startAnalysis } from "@/server/agent/analyst";
 import { translateRunEverywhere } from "@/server/agent/translate";
@@ -18,7 +18,8 @@ export async function GET(req: Request) {
   const lang = sp.get("lang") === "it" ? "it" : "en";
   // ?brand=cav for one brand; every brand otherwise. The analyses run one after another after the response.
   const wanted = sp.get("brand");
-  const brands = isBrandId(wanted) ? [wanted] : BRANDS.map((b) => b.id);
+  // Recruiting is left out: the analyst is written for enquiries and the commercial benchmark.
+  const brands = (isBrandId(wanted) ? [wanted] : COMMERCIAL_BRANDS.map((b) => b.id)).filter((b) => b !== "recruiting");
   const results = [];
   const started: { brand: (typeof brands)[number]; id: string }[] = [];
   for (const brand of brands) {
