@@ -16,7 +16,7 @@ export interface DashboardData {
 }
 
 const compact = (...values: (string | null | undefined)[]) => values.filter((v): v is string => Boolean(v));
-const noDelivery = { spend: 0, impressions: 0, clicks: 0, videoViews: 0, conversions: 0 };
+const noDelivery = { metadataOnly: true, spend: 0, impressions: 0, clicks: 0, videoViews: 0, conversions: 0 };
 
 /** Join enquiries by paid source and UTM tags. Provider date buckets keep the source timezone. */
 export async function loadDashboard(db: Db, range: DateRange, { includeUndeliveredAds = false, brand = DEFAULT_BRAND }: { includeUndeliveredAds?: boolean; brand?: BrandId } = {}): Promise<DashboardData> {
@@ -73,20 +73,18 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
 
   // Campaigns with no delivery in the range still appear (with zeros), so paused and ended ones stay visible.
   const withData = new Set(insights.map((i) => `${i.platform}:${i.campaignId}`));
-  const allCampaigns = await db.select().from(adCampaigns);
+  const [allCampaigns, ads] = await Promise.all([
+    db.select().from(adCampaigns),
+    db.select().from(adCreatives).orderBy(adCreatives.name, adCreatives.id),
+  ]);
   const adsByCampaign = new Map<string, (typeof adCreatives.$inferSelect)[]>();
-  if (includeUndeliveredAds) {
-    const ads = await db.select().from(adCreatives).orderBy(adCreatives.name, adCreatives.id);
-    for (const ad of ads) {
-      const key = `${ad.platform}:${ad.campaignId}`;
-      const own = adsByCampaign.get(key);
-      if (own) own.push(ad);
-      else adsByCampaign.set(key, [ad]);
-    }
+  for (const ad of ads) {
+    const key = `${ad.platform}:${ad.campaignId}`;
+    const own = adsByCampaign.get(key);
+    if (own) own.push(ad);
+    else adsByCampaign.set(key, [ad]);
   }
-  const deliveredAds = new Set(includeUndeliveredAds
-    ? insights.filter((i) => i.creativeId).map((i) => `${i.platform}:${i.campaignId}:${i.creativeId}`)
-    : []);
+  const deliveredAds = new Set(insights.filter((i) => i.creativeId).map((i) => `${i.platform}:${i.campaignId}:${i.creativeId}`));
   for (const c of allCampaigns) {
     if (!includesReportSource(brand, c.platform)) continue;
     const key = `${c.platform}:${c.id}`;
@@ -158,15 +156,18 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     grouped.set(key, g);
   }
 
+  const report = buildPerformanceReport(insights, enquiryRows, undefined, trafficRows);
+  if (!includeUndeliveredAds) {
+    for (const campaign of report.campaigns) {
+      campaign.creatives = campaign.creatives.filter((ad) =>
+        !ad.creativeId || deliveredAds.has(`${campaign.key}:${ad.creativeId}`) || ad.enquiries > 0 || ad.measuredSessions != null,
+      );
+    }
+  }
   return {
     range,
     traffic: [...grouped.values()].sort((a, b) => b.sessions - a.sessions),
-    report: buildPerformanceReport(
-      insights,
-      enquiryRows,
-      undefined,
-      trafficRows.map((t) => ({ utmSource: t.utmSource, utmMedium: t.utmMedium, utmCampaign: t.utmCampaign, utmContent: t.utmContent, sessions: t.sessions })),
-    ),
+    report,
     currencies: [...new Set(insightRows.map((r) => r.currency))],
     hasSampleData: insightRows.some((r) => r.isSample) || enquiryRows.some((r) => r.isSample) || trafficRows.some((r) => r.isSample),
     allEnquiries: enquiryRows.filter((e) => !e.isSpam).length,
