@@ -193,7 +193,7 @@ it("includes synced ads without delivery in the Paid ads view", async () => {
     await db.insert(adCampaigns).values(campaigns.map((id) => ({ platform, id, name: id, status: "ACTIVE" })));
     await db.insert(adCreatives).values(ads);
     await db.insert(adInsightsDaily).values(["2026-11-20", "2026-11-21"].map((date) => ({
-      platform, date, campaignId: "first", creativeId: "first-1", spend: 25,
+      platform, date, campaignId: "first", creativeId: "first-1", spend: 25, landingPageViews: 3,
     })));
 
     const range = { from: "2026-11-20", to: "2026-11-21" };
@@ -203,7 +203,60 @@ it("includes synced ads without delivery in the Paid ads view", async () => {
       ["second-1", "second-2", "second-3"],
     ]);
     expect(report.campaigns[0]!.creatives.map((ad) => ad.spend)).toEqual([50, 0, 0]);
+    expect(report.campaigns[0]!.landingPageViews).toBe(6);
     expect(report.totals.spend).toBe(50);
+  } finally {
+    await close();
+  }
+});
+
+it("matches a Sales A/B enquiry by a unique creative tag without reassigning a shared historical tag", async () => {
+  const { db, close } = await testDb();
+  try {
+    await seedSite(db);
+    const platform = "meta" as const;
+    const campaignTag = "tuego_uae_sales_outreach";
+    const originalTag = "human_approval_30s";
+    const reelTag = "human_approval_reel_gmail_b_v1";
+    const original = "sales-original";
+    const campaignA = "sales-a";
+    const campaignB = "sales-b";
+    const adA = "120253170125030389";
+    const adB = "120253170800600389";
+
+    await db.insert(adCampaigns).values([original, campaignA, campaignB].map((id) => ({
+      platform, id, name: id, detectedUtmCampaign: [campaignTag],
+    })));
+    await db.insert(adCreatives).values([
+      { platform, campaignId: original, id: "old-ad", detectedUtmContent: [originalTag] },
+      { platform, campaignId: campaignA, id: adA, detectedUtmContent: [originalTag] },
+      { platform, campaignId: campaignB, id: adB, detectedUtmContent: [reelTag] },
+    ]);
+    await db.insert(adInsightsDaily).values({
+      platform, date: "2026-11-20", campaignId: original, creativeId: "old-ad", spend: 20, conversions: 13,
+    });
+
+    const tag = (utmContent: string) => ({ utmSource: "meta", utmMedium: "paid_social", utmCampaign: campaignTag, utmContent });
+    for (const [index, utmContent] of [originalTag, reelTag, adA].entries()) {
+      const result = await handleIngestPost(db, post(payload({
+        attribution: { utm_source: "meta", utm_medium: "paid_social", utm_campaign: campaignTag, utm_content: utmContent },
+      }, { work_email: `sales-${index}@acme.ae` })));
+      expect(result.ok).toBe(true);
+      expect((await result.json()).test).toBe(false);
+    }
+
+    const { loadCampaignIndex, resolveCampaign } = await import("@/server/campaigns");
+    const index = await loadCampaignIndex(db);
+    expect(resolveCampaign(index, tag(originalTag))).toBeNull();
+    expect(resolveCampaign(index, tag(reelTag))?.id).toBe(campaignB);
+    expect(resolveCampaign(index, tag(adA))?.id).toBe(campaignA);
+
+    const { report } = await loadDashboard(db, { from: "2026-11-20", to: "2026-11-20" });
+    const byId = new Map(report.campaigns.map((campaign) => [campaign.campaignId, campaign]));
+    expect(byId.get(original)).toMatchObject({ platformConversions: 13, enquiries: 0 });
+    expect(byId.get(campaignA)?.creatives).toMatchObject([{ creativeId: adA, enquiries: 1 }]);
+    expect(byId.get(campaignB)?.creatives).toMatchObject([{ creativeId: adB, enquiries: 1 }]);
+    expect(report.unattributed.enquiries).toBe(1);
   } finally {
     await close();
   }
