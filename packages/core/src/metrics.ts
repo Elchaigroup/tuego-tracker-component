@@ -42,6 +42,37 @@ export function indexAttribution<T>(index: Map<string, T | null>, key: string, o
   }
 }
 
+export type PaidCampaignIndex<T> = Map<string, T | null>;
+
+export function indexPaidCampaign<T>(
+  index: PaidCampaignIndex<T>,
+  platform: Platform,
+  campaignTags: string | string[] | null,
+  creativeTags: string | string[] | null,
+  owner: T,
+) {
+  const creatives = keysOf(creativeTags);
+  for (const campaign of keysOf(campaignTags)) {
+    const key = platformCampaignKey(platform, campaign);
+    indexAttribution(index, key, owner);
+    for (const creative of creatives) {
+      indexAttribution(index, JSON.stringify([key, creative]), owner);
+    }
+  }
+}
+
+export function resolvePaidCampaign<T>(
+  index: PaidCampaignIndex<T>,
+  tag: { utmSource?: string | null; utmMedium?: string | null; utmCampaign?: string | null; utmContent?: string | null },
+): T | null {
+  const key = paidCampaignKey(tag.utmSource, tag.utmMedium, tag.utmCampaign);
+  if (!key) return null;
+  const campaign = index.get(key);
+  if (campaign != null) return campaign;
+  const creative = matchKey(tag.utmContent);
+  return creative ? index.get(JSON.stringify([key, creative])) ?? null : null;
+}
+
 /** An unavailable source value makes the aggregate unavailable. */
 export function addObservedCount(total: number | null | undefined, value: number | null | undefined): number | null {
   return total === null || value == null ? null : (total ?? 0) + value;
@@ -75,6 +106,8 @@ export function ctr(clicks: number, impressions: number): number | null {
 }
 
 export interface InsightRow {
+  /** Synced campaign/ad metadata without an insight in the reporting window. */
+  metadataOnly?: boolean;
   outboundClicks?: number | null;
   landingPageViews?: number | null;
   platform: Platform;
@@ -264,7 +297,7 @@ export function buildPerformanceReport(
     creativeByUtm: Map<string, string | null>;
   };
   const campaigns = new Map<string, CampaignAcc>();
-  const campaignByUtm = new Map<string, string | null>();
+  const campaignByUtm: PaidCampaignIndex<string> = new Map();
 
   for (const row of insights) {
     const key = `${row.platform}:${row.campaignId}`;
@@ -285,8 +318,8 @@ export function buildPerformanceReport(
       };
       campaigns.set(key, acc);
     }
-    for (const utm of keysOf(row.utmCampaign)) indexAttribution(campaignByUtm, platformCampaignKey(row.platform, utm), key);
-    addInsight(acc.bucket, row);
+    indexPaidCampaign(campaignByUtm, row.platform, row.utmCampaign, row.creativeId ? row.utmContent : null, key);
+    if (!row.metadataOnly) addInsight(acc.bucket, row);
     const creativeKey = row.creativeId ?? CAMPAIGN_LEVEL;
     let creative = acc.creatives.get(creativeKey);
     if (!creative) {
@@ -302,7 +335,7 @@ export function buildPerformanceReport(
     }
     if (!creative.preview && row.preview) creative.preview = row.preview;
     for (const utm of keysOf(row.utmContent)) indexAttribution(acc.creativeByUtm, utm, creativeKey);
-    addInsight(creative.bucket, row);
+    if (!row.metadataOnly) addInsight(creative.bucket, row);
   }
 
   const totals = emptyBucket();
@@ -314,9 +347,8 @@ export function buildPerformanceReport(
     return b;
   };
 
-  const findCampaign = (row: Pick<EnquiryRow, "utmSource" | "utmMedium" | "utmCampaign">) => {
-    const key = paidCampaignKey(row.utmSource, row.utmMedium, row.utmCampaign);
-    const campaign = key ? campaignByUtm.get(key) : null;
+  const findCampaign = (row: Pick<EnquiryRow, "utmSource" | "utmMedium" | "utmCampaign" | "utmContent">) => {
+    const campaign = resolvePaidCampaign(campaignByUtm, row);
     return campaign ? campaigns.get(campaign) : undefined;
   };
 
