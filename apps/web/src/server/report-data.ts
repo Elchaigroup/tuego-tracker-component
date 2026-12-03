@@ -325,6 +325,7 @@ function enquiryFacts(db: Db, range: DateRange) {
       utmSource: enquiries.utmSource,
       utmMedium: enquiries.utmMedium,
       utmCampaign: enquiries.utmCampaign,
+      utmContent: enquiries.utmContent,
       repeatContact: sql<boolean>`${exists(previousRealEnquiry)}`,
       isSpam: enquiries.isSpam,
     })
