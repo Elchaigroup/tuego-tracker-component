@@ -12,3 +12,4 @@ export {
   type SiteTrafficRow,
 } from "./ga4";
 export { createMetaConnector, META_SCOPES, type MetaConfig } from "./meta";
+export { createMicrosoftAdsConnector, MICROSOFT_ADS_SCOPES, type MicrosoftAdsConfig } from "./microsoft-ads";

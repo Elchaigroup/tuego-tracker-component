@@ -139,6 +139,24 @@ Token lifetime: Meta issues a long-lived user token (about 60 days) and no refre
 
 ---
 
+## 5. Microsoft Advertising: Azure app and developer token
+
+Read-only: campaigns, ad groups, ads (status and the utm tags in their final URLs and URL suffixes) and a daily
+ad performance report (spend, impressions, clicks, qualified conversions). TUEGO's account is ELCHAI WORLD FZCO
+(account ID 188534156).
+
+1. **Developer token:** https://developers.ads.microsoft.com/Account, signed in as a Super Admin of the account.
+2. **Azure app:** portal.azure.com → Microsoft Entra ID → App registrations. Supported account types: any
+   organisational directory and personal Microsoft accounts. Redirect URI (Web):
+   `{APP_URL}/api/connect/microsoft_ads/callback`. Create a client secret.
+3. **Server settings:** `MICROSOFT_ADS_CLIENT_ID`, `MICROSOFT_ADS_CLIENT_SECRET`, `MICROSOFT_ADS_DEVELOPER_TOKEN`,
+   `MICROSOFT_ADS_ENABLED=true`, and optionally `MICROSOFT_ADS_AD_ACCOUNT_ID=188534156` to pick the account.
+4. **Connect:** Settings → Microsoft Advertising → Connect, sign in, and choose the account. The customer ID is
+   looked up from the signed-in user; it does not need to be set.
+
+The sign-in scope is `https://ads.microsoft.com/msads.manage offline_access`. Access tokens last about an hour and
+are refreshed at each sync. Reports are built on Microsoft's side; a sync waits up to three minutes for one.
+
 ## Personal data
 
 - Scopes are read-only. The tracker does not create audiences, upload conversions or send any enquiry field to LinkedIn, Google or Meta.

@@ -3,6 +3,7 @@ import {
   createGoogleAdsConnector,
   createLinkedInConnector,
   createMetaConnector,
+  createMicrosoftAdsConnector,
   type AdAccount,
   type AdPlatformConnector,
   type TokenSet,
@@ -36,6 +37,14 @@ export const connectorFromEnv = (platform: Platform, brand: BrandId = DEFAULT_BR
     case "meta":
       if (!e.META_APP_ID || !e.META_APP_SECRET) return null;
       return createMetaConnector({ appId: e.META_APP_ID, appSecret: e.META_APP_SECRET, apiVersion: e.META_API_VERSION || undefined, trackWebsiteRegistrations: brand === "cav" });
+    case "microsoft_ads":
+      if (!e.MICROSOFT_ADS_CLIENT_ID || !e.MICROSOFT_ADS_CLIENT_SECRET || !e.MICROSOFT_ADS_DEVELOPER_TOKEN) return null;
+      return createMicrosoftAdsConnector({
+        clientId: e.MICROSOFT_ADS_CLIENT_ID,
+        clientSecret: e.MICROSOFT_ADS_CLIENT_SECRET,
+        developerToken: e.MICROSOFT_ADS_DEVELOPER_TOKEN,
+        tenant: e.MICROSOFT_ADS_TENANT || undefined,
+      });
   }
 };
 

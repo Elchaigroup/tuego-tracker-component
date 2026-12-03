@@ -46,6 +46,8 @@ export const env = {
       google_ads: bool(process.env.GOOGLE_ADS_ENABLED, true),
       // Meta tagging is off for this release.
       meta: bool(process.env.META_ENABLED, false),
+      // Off until the Microsoft Advertising keys are set and the connection has been tested.
+      microsoft_ads: bool(process.env.MICROSOFT_ADS_ENABLED, false),
     })[p],
 };
 

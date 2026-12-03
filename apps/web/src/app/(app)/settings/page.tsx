@@ -34,6 +34,7 @@ const NOTES: Record<string, string> = {
   linkedin: "Reads campaign and creative analytics (r_ads, r_ads_reporting).",
   google_ads: "Reads ad-level metrics with GAQL (adwords scope + developer token).",
   meta: "Built but switched off for this release (META_ENABLED=false). Meta tagging is off.",
+  microsoft_ads: "Reads campaigns, ads and a daily ad performance report (msads.manage scope + developer token).",
 };
 
 /** Translate a sentence, then show its {placeholders} as inline code (technical tokens stay untranslated). */

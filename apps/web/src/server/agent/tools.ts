@@ -178,12 +178,12 @@ export function dataTools(db: Db): AgentTool[] {
         type: "object",
         properties: {
           ...rangeProps,
-          platform: { type: "string", enum: ["linkedin", "google_ads", "meta"] },
+          platform: { type: "string", enum: ["linkedin", "google_ads", "meta", "microsoft_ads"] },
           campaign_id: { type: "string" },
         },
         required: ["from", "to"],
       },
-      schema: z.object({ from: day, to: day, platform: z.enum(["linkedin", "google_ads", "meta"]).optional(), campaign_id: z.string().optional() }),
+      schema: z.object({ from: day, to: day, platform: z.enum(["linkedin", "google_ads", "meta", "microsoft_ads"]).optional(), campaign_id: z.string().optional() }),
       run: async ({ from, to, platform, campaign_id }) => {
         const rows = (await load({ from, to })).rawAds.filter((r) => (!platform || r.platform === platform) && (!campaign_id || r.campaignId === campaign_id));
         const names = Object.fromEntries(rows.map((r) => [r.campaignId, r.campaignName]));

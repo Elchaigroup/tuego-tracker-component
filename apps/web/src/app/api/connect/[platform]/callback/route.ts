@@ -7,7 +7,7 @@ import { env, redirectUri } from "@/lib/env";
 import { currentUser } from "@/lib/session";
 import { connectorFromEnv, saveConnection } from "@/server/connections";
 
-// OAuth redirect URI: {APP_URL}/api/connect/{linkedin|google_ads|meta}/callback
+// OAuth redirect URI: {APP_URL}/api/connect/{linkedin|google_ads|meta|microsoft_ads}/callback
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ platform: string }> }) {

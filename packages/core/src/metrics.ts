@@ -17,6 +17,7 @@ const paidSources: Record<Platform, readonly string[]> = {
   meta: ["meta", "facebook", "instagram", "fb", "ig"],
   linkedin: ["linkedin"],
   google_ads: ["google", "google_ads", "googleads", "youtube"],
+  microsoft_ads: ["bing", "microsoft", "microsoft_ads", "microsoftads", "msads"],
 };
 const paidMedia = new Set(["paid", "paid_social", "paid-social", "paidsocial", "cpc", "ppc", "paid_search", "paid_video", "video"]);
 

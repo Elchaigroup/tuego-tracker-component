@@ -23,7 +23,7 @@ interface Col<R> {
 }
 
 const SOURCE_LABEL: Record<string, string> = { ...LABELS.platform, ga4: "GA4" };
-const SYNC_SOURCES = ["linkedin", "google_ads", "meta", "ga4"];
+const SYNC_SOURCES = ["linkedin", "google_ads", "meta", "microsoft_ads", "ga4"];
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
