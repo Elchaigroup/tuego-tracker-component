@@ -4,6 +4,7 @@ import {
   createLinkedInConnector,
   createMetaConnector,
   createMicrosoftAdsConnector,
+  createTikTokConnector,
   type AdAccount,
   type AdPlatformConnector,
   type TokenSet,
@@ -45,6 +46,9 @@ export const connectorFromEnv = (platform: Platform, brand: BrandId = DEFAULT_BR
         developerToken: e.MICROSOFT_ADS_DEVELOPER_TOKEN,
         tenant: e.MICROSOFT_ADS_TENANT || undefined,
       });
+    case "tiktok":
+      if (!e.TIKTOK_APP_ID || !e.TIKTOK_APP_SECRET) return null;
+      return createTikTokConnector({ appId: e.TIKTOK_APP_ID, appSecret: e.TIKTOK_APP_SECRET });
   }
 };
 

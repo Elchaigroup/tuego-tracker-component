@@ -180,8 +180,9 @@ function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
     { key: "google_ads", label: t(LABELS.platform.google_ads) },
     { key: "meta", label: t(LABELS.platform.meta) },
     { key: "microsoft_ads", label: t(LABELS.platform.microsoft_ads) },
+    { key: "tiktok", label: t(LABELS.platform.tiktok) },
     { key: "ga4", label: "Google Analytics 4" },
-  ].filter(({ key }) => (brand.id !== "cav" || key !== "linkedin") && (brand.id === "tuego" || key !== "microsoft_ads"));
+  ].filter(({ key }) => (brand.id !== "cav" || key !== "linkedin") && (brand.id === "tuego" || (key !== "microsoft_ads" && key !== "tiktok")));
   return (
     <section className="rp-cover" aria-labelledby="rp-title">
       <div className="rp-brand">

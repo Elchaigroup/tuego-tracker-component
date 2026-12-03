@@ -7,7 +7,7 @@ import { env, redirectUri } from "@/lib/env";
 import { currentUser } from "@/lib/session";
 import { connectorFromEnv, saveConnection } from "@/server/connections";
 
-// OAuth redirect URI: {APP_URL}/api/connect/{linkedin|google_ads|meta|microsoft_ads}/callback
+// OAuth redirect URI: {APP_URL}/api/connect/{linkedin|google_ads|meta|microsoft_ads|tiktok}/callback
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ platform: string }> }) {
@@ -24,7 +24,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
   jar.delete({ name: "tt_oauth_state", path: "/api/connect" });
   if (!isBrandId(brand) || rest.join(":") !== `${p}:${url.searchParams.get("state")}`) return back(`error=${p}_state_mismatch`);
   if (url.searchParams.get("error")) return back(`error=${p}_denied`);
-  const code = url.searchParams.get("code");
+  // TikTok names the code auth_code; every other platform calls it code.
+  const code = url.searchParams.get("code") ?? url.searchParams.get("auth_code");
   const connector = connectorFromEnv(p);
   if (!code || !connector) return back(`error=${p}_no_code`);
 

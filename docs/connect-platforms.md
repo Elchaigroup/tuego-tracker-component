@@ -157,6 +157,21 @@ ad performance report (spend, impressions, clicks, qualified conversions). TUEGO
 The sign-in scope is `https://ads.microsoft.com/msads.manage offline_access`. Access tokens last about an hour and
 are refreshed at each sync. Reports are built on Microsoft's side; a sync waits up to three minutes for one.
 
+## 6. TikTok: app in TikTok API for Business
+
+Read-only: campaigns and ads (status and the utm tags in their landing-page URLs) and a daily ad report (spend,
+impressions, clicks, conversions, video plays). TUEGO's advertiser is Elchai_kndp9n (7714243006689394740).
+
+1. **App:** https://business-api.tiktok.com/portal → My Apps → Create, as an admin of the advertiser. Permissions:
+   ad account management, ads management (read) and reporting only. Advertiser redirect URL:
+   `{APP_URL}/api/connect/tiktok/callback`. TikTok reviews new apps before they work.
+2. **Server settings:** `TIKTOK_APP_ID`, `TIKTOK_APP_SECRET`, `TIKTOK_ENABLED=true`, and optionally
+   `TIKTOK_AD_ACCOUNT_ID=7714243006689394740` to pick the advertiser.
+3. **Connect:** Settings → TikTok → Connect, authorise the advertiser in TikTok, and choose it.
+
+TikTok's access token does not expire; it lasts until the advertiser removes the app's access, after which Connect
+has to be done again. Daily reports are read in 30-day windows.
+
 ## Personal data
 
 - Scopes are read-only. The tracker does not create audiences, upload conversions or send any enquiry field to LinkedIn, Google or Meta.

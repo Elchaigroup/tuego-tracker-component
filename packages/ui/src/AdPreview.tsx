@@ -9,7 +9,7 @@ const LABEL: Record<Exclude<AdPreviewKind, "manage">, string> = {
   instagram: "Instagram post",
   linkedin: "LinkedIn post",
 };
-const MANAGE: Record<Platform, string> = { meta: "Open in Ads Manager", linkedin: "Open in Campaign Manager", google_ads: "Open in Google Ads", microsoft_ads: "Open in Microsoft Advertising" };
+const MANAGE: Record<Platform, string> = { meta: "Open in Ads Manager", linkedin: "Open in Campaign Manager", google_ads: "Open in Google Ads", microsoft_ads: "Open in Microsoft Advertising", tiktok: "Open in TikTok Ads Manager" };
 
 /**
  * An ad's name with a small thumbnail and links to see the ad itself (YouTube video, Meta preview and posts,

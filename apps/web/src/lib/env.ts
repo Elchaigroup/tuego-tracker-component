@@ -48,6 +48,7 @@ export const env = {
       meta: bool(process.env.META_ENABLED, false),
       // Off until the Microsoft Advertising keys are set and the connection has been tested.
       microsoft_ads: bool(process.env.MICROSOFT_ADS_ENABLED, false),
+      tiktok: bool(process.env.TIKTOK_ENABLED, false),
     })[p],
 };
 

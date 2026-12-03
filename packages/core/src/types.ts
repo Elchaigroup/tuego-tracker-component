@@ -44,7 +44,7 @@ export type QualificationStatus = (typeof QUALIFICATION_STATUSES)[number];
 export const FOLLOW_UP_STATES = ["open", "contacted", "completed"] as const;
 export type FollowUpState = (typeof FOLLOW_UP_STATES)[number];
 
-export const PLATFORMS = ["linkedin", "google_ads", "meta", "microsoft_ads"] as const;
+export const PLATFORMS = ["linkedin", "google_ads", "meta", "microsoft_ads", "tiktok"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const LABELS = {
@@ -59,7 +59,7 @@ export const LABELS = {
   orgType: { university: "University", research_lab: "Research lab", company: "Company", other: "Other" } satisfies Record<OrgType, string>,
   status: { new: "New", qualified: "Qualified", not_qualified: "Not qualified" } satisfies Record<QualificationStatus, string>,
   followUp: { open: "Not contacted", contacted: "Contacted", completed: "Completed" } satisfies Record<FollowUpState, string>,
-  platform: { linkedin: "LinkedIn", google_ads: "Google Ads", meta: "Meta", microsoft_ads: "Microsoft Advertising" } satisfies Record<Platform, string>,
+  platform: { linkedin: "LinkedIn", google_ads: "Google Ads", meta: "Meta", microsoft_ads: "Microsoft Advertising", tiktok: "TikTok" } satisfies Record<Platform, string>,
   decisionRole: {
     decision_maker: "Decision maker",
     influencer: "Influencer",
