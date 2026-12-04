@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { LABELS, buildRecruitingReport, recruitingCampaignTag, recruitingLink, type RecruitingCounts, type RecruitingMetrics } from "@tuego/core";
 import { CampaignStatusBadge, KpiStrip, formatInt, formatMoney, type Kpi } from "@tuego/ui";
 import { getDb } from "@/db/client";
+import { getBrandId } from "@/lib/brand";
 import { brandEnv } from "@/lib/brands";
 import { getT } from "@/lib/i18n";
 import { PRESETS } from "@/components/PeriodControls";
@@ -22,6 +24,7 @@ const isDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefin
  */
 export default async function RecruitingPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; days?: string }> }) {
   const sp = await searchParams;
+  if ((await getBrandId()) !== "recruiting") redirect(`/recruiting/enter?${new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"))}`);
   const { t } = await getT();
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;
   const custom = Boolean(isDate(sp.from) && isDate(sp.to));
