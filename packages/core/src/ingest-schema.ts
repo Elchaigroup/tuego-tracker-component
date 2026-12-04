@@ -22,6 +22,7 @@ export const attributionSchema = z
     li_fat_id: optionalText(500),
     gclid: optionalText(500),
     fbclid: optionalText(500),
+    msclkid: optionalText(500),
     referrer: optionalText(2000),
     landing_url: optionalText(2000),
   })

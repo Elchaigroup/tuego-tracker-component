@@ -91,6 +91,7 @@ export const enquiries = pgTable(
     liFatId: text("li_fat_id"),
     gclid: text("gclid"),
     fbclid: text("fbclid"),
+    msclkid: text("msclkid"),
     referrer: text("referrer"),
     landingUrl: text("landing_url"),
 

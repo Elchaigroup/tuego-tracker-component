@@ -131,6 +131,7 @@ export function toEnquiry(e: Row): Enquiry {
       li_fat_id: e.liFatId,
       gclid: e.gclid,
       fbclid: e.fbclid,
+      msclkid: e.msclkid,
       referrer: e.referrer,
       landing_url: e.landingUrl,
     },

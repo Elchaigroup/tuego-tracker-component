@@ -175,7 +175,7 @@ has to be done again. Daily reports are read in 30-day windows.
 ## Personal data
 
 - Scopes are read-only. The tracker does not create audiences, upload conversions or send any enquiry field to LinkedIn, Google or Meta.
-- Click IDs (`li_fat_id`, `gclid`, `fbclid`) are stored with the enquiry only as the site sends them (the site keeps `li_fat_id` only with marketing consent). They are not sent anywhere.
+- Click IDs (`li_fat_id`, `gclid`, `fbclid`, `msclkid`) are stored with the enquiry only as the site sends them (the site keeps `li_fat_id` only with marketing consent). They are not sent anywhere.
 - OAuth tokens are encrypted at rest with AES-256-GCM (`TOKEN_ENCRYPTION_KEY`).
 
 ---

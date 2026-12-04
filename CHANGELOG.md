@@ -45,3 +45,4 @@
 - 2026-12-03 UTC: TikTok connector (read-only, API for Business v1.3): campaigns and ads with their status and utm tags, and a daily ad report (spend, impressions, clicks, conversions, video plays). Shown next to the other ad platforms. Off until TIKTOK_ENABLED and its keys are set.
 - 2026-12-04 UTC: Enquiries list shows 10 enquiries per page with page numbers (Previous, 1 2 3 …, Next). Page links keep the filters; the count line says which enquiries are shown. Replaces the latest-500 cap.
 - 2026-12-04 UTC: Enquiries list: a Remove button on each row hides a test message from the list, counts and reports (it is marked as a test, kept and audited, not deleted), with Undo; tests shown with the Tests filter have a Restore button.
+- 2026-12-04 UTC: Enquiries keep Microsoft Advertising's click id (`msclkid`) when a site sends it in `attribution`, like `gclid` and `fbclid`. Optional field; sites that do not send it are unaffected. Migration 0015.

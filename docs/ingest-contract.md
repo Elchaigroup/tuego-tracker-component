@@ -32,7 +32,7 @@ The site key is public. It identifies the site; the tracker only accepts browser
   },
   "attribution": {
     "utm_source": "", "utm_medium": "", "utm_campaign": "", "utm_content": "", "utm_term": "",
-    "li_fat_id": "", "gclid": "", "fbclid": "", "referrer": "", "landing_url": ""
+    "li_fat_id": "", "gclid": "", "fbclid": "", "msclkid": "", "referrer": "", "landing_url": ""
   },
   "consent": { "analytics": true, "marketing": false },
   "honeypot": ""
@@ -64,7 +64,7 @@ Center AI Vision's "Request GPU capacity" form uses the same endpoint, headers, 
     "phone": "optional, up to 50 characters",
     "role": "optional, up to 200 characters"
   },
-  "attribution": { "utm_source": "", "utm_medium": "", "utm_campaign": "", "utm_content": "", "utm_term": "", "gclid": "", "fbclid": "", "li_fat_id": "", "referrer": "", "landing_url": "" },
+  "attribution": { "utm_source": "", "utm_medium": "", "utm_campaign": "", "utm_content": "", "utm_term": "", "gclid": "", "fbclid": "", "msclkid": "", "li_fat_id": "", "referrer": "", "landing_url": "" },
   "consent": { "analytics": true, "marketing": false },
   "honeypot": ""
 }

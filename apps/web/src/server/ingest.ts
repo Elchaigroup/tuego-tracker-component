@@ -272,6 +272,7 @@ export async function ingestEnquiry(
           liFatId: a.li_fat_id ?? null,
           gclid: a.gclid ?? null,
           fbclid: a.fbclid ?? null,
+          msclkid: a.msclkid ?? null,
           referrer: a.referrer ?? null,
           landingUrl: a.landing_url ?? null,
           consentAnalytics: p.consent.analytics,

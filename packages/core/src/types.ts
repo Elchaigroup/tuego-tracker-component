@@ -78,6 +78,7 @@ export interface Attribution {
   li_fat_id?: string | null;
   gclid?: string | null;
   fbclid?: string | null;
+  msclkid?: string | null;
   referrer?: string | null;
   landing_url?: string | null;
 }

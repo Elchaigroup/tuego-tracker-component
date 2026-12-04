@@ -114,7 +114,7 @@ describe("the marketing site's payload shape", () => {
       {
         attribution: {
           utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null, utm_term: null,
-          li_fat_id: null, gclid: null, fbclid: null, referrer: null, landing_url: "https://www.tuego.ai/walkthrough",
+          li_fat_id: null, gclid: null, fbclid: null, msclkid: null, referrer: null, landing_url: "https://www.tuego.ai/walkthrough",
         },
         consent: { analytics: false, marketing: false },
         honeypot: null,
