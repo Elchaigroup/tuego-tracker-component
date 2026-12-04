@@ -17,8 +17,10 @@ export const ADMIN: Dictionary = {
   // Enquiries list
   "1 enquiry. Spam is hidden unless you include it.": "1 richiesta. Lo spam è nascosto, a meno che tu non lo includa.",
   "{n} enquiries. Spam is hidden unless you include it.": "{n} richieste. Lo spam è nascosto, a meno che tu non lo includa.",
-  "{n} enquiries (showing the latest 500). Spam is hidden unless you include it.":
-    "{n} richieste (sono mostrate le 500 più recenti). Lo spam è nascosto, a meno che tu non lo includa.",
+  "{n} enquiries, showing {first}–{last}. Spam is hidden unless you include it.":
+    "{n} richieste, mostrate {first}–{last}. Lo spam è nascosto, a meno che tu non lo includa.",
+  Pages: "Pagine",
+  Next: "Successiva",
 
   // Enquiry detail
   Enquiry: "Richiesta",

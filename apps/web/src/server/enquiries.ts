@@ -54,14 +54,21 @@ export function filterConditions(f: EnquiryFilterValues): SQL[] {
   return where;
 }
 
-export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500): Promise<EnquiryListItem[]> {
+/** How many enquiries match the filters (for the page numbers). */
+export async function countEnquiries(db: Db, f: EnquiryFilterValues): Promise<number> {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(enquiries).where(and(...filterConditions(f)));
+  return row?.n ?? 0;
+}
+
+export async function listEnquiries(db: Db, f: EnquiryFilterValues, limit = 500, offset = 0): Promise<EnquiryListItem[]> {
   const rows = await db
     .select({ e: enquiries, contactEnquiryCount: contacts.enquiryCount })
     .from(enquiries)
     .innerJoin(contacts, eq(contacts.id, enquiries.contactId))
     .where(and(...filterConditions(f)))
-    .orderBy(desc(enquiries.submittedAt))
-    .limit(limit);
+    .orderBy(desc(enquiries.submittedAt), desc(enquiries.id))
+    .limit(limit)
+    .offset(offset);
   const index = await loadCampaignIndex(db);
   return rows.map(({ e, contactEnquiryCount }) => ({
     campaign: resolveCampaign(index, e),
