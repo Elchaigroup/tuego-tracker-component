@@ -9,3 +9,13 @@ export function pageNumbers(current: number, total: number): (number | null)[] {
   });
   return out;
 }
+
+/** A path back to the enquiries list, or null. Only /enquiries itself, never another site. */
+export function listPath(value: FormDataEntryValue | null): string | null {
+  const s = typeof value === "string" ? value : "";
+  if (!/^\/enquiries(\?[^#]*)?$/.test(s)) return null;
+  const url = new URL(s, "http://x");
+  for (const k of ["removed", "restored", "notice"]) url.searchParams.delete(k);
+  const q = url.searchParams.toString();
+  return q ? `/enquiries?${q}` : "/enquiries";
+}

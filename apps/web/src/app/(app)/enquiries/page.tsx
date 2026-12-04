@@ -4,6 +4,7 @@ import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { pageNumbers } from "@/lib/pages";
 import { countEnquiries, listCampaignValues, listEnquiries } from "@/server/enquiries";
+import { setEnquiryTestStatusAction } from "./actions";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -62,6 +63,22 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
     const s = q.toString();
     return s ? `/enquiries?${s}` : "/enquiries";
   };
+  const here = href(page);
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const removed = typeof sp.removed === "string" && uuid.test(sp.removed) && sp.notice === "test_marked" ? sp.removed : null;
+  const restored = typeof sp.restored === "string" && uuid.test(sp.restored) && sp.notice === "test_restored";
+
+  // Remove hides an enquiry as a test message (kept, audited, restorable); Restore brings it back.
+  const toggle = (id: string, isTest: boolean, label: string, className: string, title?: string) => (
+    <form action={setEnquiryTestStatusAction} className="tt-inline-form">
+      <input type="hidden" name="enquiryId" value={id} />
+      <input type="hidden" name="isTest" value={String(isTest)} />
+      <input type="hidden" name="returnTo" value={here} />
+      <button type="submit" className={className} title={title}>
+        {label}
+      </button>
+    </form>
+  );
   const first = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const last = (page - 1) * PAGE_SIZE + rows.length;
 
@@ -69,6 +86,16 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
     <div>
       <h1>{t("Enquiries")}</h1>
       <EnquiryFilters values={values} campaigns={campaigns} action="/enquiries" t={t} />
+      {removed && (
+        <p className="banner tt-banner-actions">
+          {t("Enquiry removed from the list. It is kept as a test message and no longer counts in reports.")}{" "}
+          {toggle(removed, false, t("Undo"), "tt-link-button")}
+        </p>
+      )}
+      {restored && <p className="banner">{t("Enquiry restored to the list and to reporting.")}</p>}
+      {sp.notice === "automatic_test" && (
+        <p className="banner">{t("This enquiry was classed as a test automatically (a test address or a preview site), so it stays out of the list and reports.")}</p>
+      )}
       <p className="muted">
         {total === 1
           ? t("1 enquiry. Spam is hidden unless you include it.")
@@ -81,6 +108,11 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
           enquiries={rows}
           getHref={(e) => `/enquiries/${e.id}`}
           renderLink={(href, children) => <Link href={href}>{children}</Link>}
+          renderActions={(e) =>
+            e.test
+              ? toggle(e.id, false, t("Restore"), "tt-row-button", t("Show this enquiry in the list and count it in reports again."))
+              : toggle(e.id, true, t("Remove"), "tt-row-button tt-row-button-danger", t("Hide this enquiry as a test message. It stays in the records and can be restored."))
+          }
           t={t}
         />
       </section>

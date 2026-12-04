@@ -20,6 +20,18 @@ export const ADMIN: Dictionary = {
   "{n} enquiries, showing {first}–{last}. Spam is hidden unless you include it.":
     "{n} richieste, mostrate {first}–{last}. Lo spam è nascosto, a meno che tu non lo includa.",
   Pages: "Pagine",
+  Remove: "Rimuovi",
+  Restore: "Ripristina",
+  Undo: "Annulla",
+  Actions: "Azioni",
+  "Enquiry removed from the list. It is kept as a test message and no longer counts in reports.":
+    "Richiesta rimossa dall'elenco. Resta salvata come messaggio di prova e non conta più nei report.",
+  "This enquiry was classed as a test automatically (a test address or a preview site), so it stays out of the list and reports.":
+    "Questa richiesta è stata classificata automaticamente come prova (indirizzo di prova o sito di anteprima), quindi resta fuori dall'elenco e dai report.",
+  "Enquiry restored to the list and to reporting.": "Richiesta ripristinata nell'elenco e nei report.",
+  "Show this enquiry in the list and count it in reports again.": "Mostra di nuovo questa richiesta nell'elenco e contala nei report.",
+  "Hide this enquiry as a test message. It stays in the records and can be restored.":
+    "Nascondi questa richiesta come messaggio di prova. Resta nei dati e può essere ripristinata.",
   Next: "Successiva",
 
   // Enquiry detail

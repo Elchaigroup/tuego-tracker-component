@@ -332,3 +332,10 @@ a.tt-pager-link:hover { background: var(--tt-bg); }
 .tt-pager-link[aria-current="page"] { background: var(--tt-text); border-color: var(--tt-text); color: var(--tt-surface); font-weight: 600; }
 .tt-pager-link[aria-disabled="true"] { opacity: 0.4; }
 .tt-pager-gap { padding: 0 4px; color: var(--tt-muted); }
+
+/* Small buttons inside table rows (Remove / Restore) and inline Undo. */
+.tt-inline-form { display: inline; margin: 0; }
+.tt-row-button { padding: 4px 10px; border: 1px solid var(--tt-border); border-radius: 8px; background: var(--tt-surface); color: var(--tt-text); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.tt-row-button:hover { background: var(--tt-bg); }
+.tt-row-button-danger { color: var(--tt-over); border-color: var(--tt-over); }
+.tt-link-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

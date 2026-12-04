@@ -38,10 +38,12 @@ export interface EnquiryTableProps {
   /** Override the link element, e.g. a router Link. Defaults to <a>. */
   renderLink?: (href: string, children: ReactNode) => ReactNode;
   emptyMessage?: string;
+  /** Buttons for a row (e.g. Remove), shown in a last column. Omit for none. */
+  renderActions?: (enquiry: EnquiryListItem) => ReactNode;
   t?: Translate;
 }
 
-export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t = englishT }: EnquiryTableProps) {
+export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, renderActions, t = englishT }: EnquiryTableProps) {
   const link = (e: EnquiryListItem, children: ReactNode) => {
     if (!getHref) return children;
     const href = getHref(e);
@@ -71,6 +73,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
             <th>{t("Status")}</th>
             {showFollowUp && <th>{t("Follow-up")}</th>}
             <th>{t("Reviewer")}</th>
+            {renderActions && <th aria-label={t("Actions")} />}
           </tr>
         </thead>
         <tbody>
@@ -128,6 +131,7 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, t =
               </td>
               {showFollowUp && <td>{e.followUp && <FollowUpBadge state={e.followUp} t={t} />}</td>}
               <td>{e.reviewer ?? <span className="tt-sub">—</span>}</td>
+              {renderActions && <td className="tt-nowrap">{renderActions(e)}</td>}
             </tr>
           ))}
         </tbody>

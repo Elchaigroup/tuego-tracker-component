@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
+import { listPath } from "@/lib/pages";
 import { requireUser } from "@/lib/session";
 import { followUpInputFromForm, reviewInputFromForm, saveReview, setEnquiryTestStatus, setFollowUp, testStatusInputFromForm } from "@/server/enquiries";
 
@@ -25,6 +26,8 @@ export async function setEnquiryTestStatusAction(formData: FormData) {
   const { db } = await brandDb();
   const notice = await setEnquiryTestStatus(db, parsed.data, user.email);
   if (notice === "missing") redirect("/enquiries");
+  // From the list (Remove / Undo): go back to the same page of the list, with a notice.
+  const returnTo = listPath(formData.get("returnTo"));
   const detailPath = `/enquiries/${parsed.data.enquiryId}`;
   revalidatePath(detailPath);
   if (notice === "test_marked" || notice === "test_restored") {
@@ -32,6 +35,10 @@ export async function setEnquiryTestStatusAction(formData: FormData) {
     revalidatePath("/");
     revalidatePath("/ads");
     revalidatePath("/report");
+  }
+  if (returnTo) {
+    const sep = returnTo.includes("?") ? "&" : "?";
+    redirect(`${returnTo}${sep}${parsed.data.isTest ? "removed" : "restored"}=${parsed.data.enquiryId}&notice=${notice}`);
   }
   redirect(`${detailPath}?notice=${notice}`);
 }
