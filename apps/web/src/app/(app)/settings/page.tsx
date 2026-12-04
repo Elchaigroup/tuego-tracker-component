@@ -142,6 +142,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
       </section>
 
+      {/* A recruitment campaign belongs to the role its link names (recruit_<role>), so there is nothing to match by hand. */}
+      {brandId !== "recruiting" && (
       <section className="tt-card">
         <h3 className="tt-h3">{t("Campaign matching")}</h3>
         <p className="tt-sub">
@@ -206,6 +208,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         )}
       </section>
+      )}
 
       {/* Recruiting has no enquiry form, replies or site key: applications are saved in TUEGO. */}
       {brandId !== "recruiting" && (<>

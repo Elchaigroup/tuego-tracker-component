@@ -35,7 +35,8 @@ TUEGO answers `GET {RECRUITING_REPORT_URL}?from=YYYY-MM-DD&to=YYYY-MM-DD` (beare
 - **Saved applications:** unique applications saved in TUEGO. Someone who had already applied for the role is not counted again.
 - **Shortlisted:** past HR's screening. **Interviews held:** an interview that took place.
 - **Cost per qualified application** = spend ÷ shortlisted. **Cost per interview held** = spend ÷ interviews held. With none, the page says **Not calculable**.
-- **Platform conversions** are what Meta, Google or LinkedIn report. They sit in their own column and are never added to applications.
+- **Platform conversions** are what Meta, Google or LinkedIn report. They sit in their own tile and are never added to applications.
+- The table has one row per role. The figures by campaign and creative are still computed (`buildRecruitingReport`) but not shown; Campaign matching in Settings is hidden for Recruiting.
 - **Unattributed:** applications whose link matched none of the role's campaigns, or whose applicant declined analytics (TUEGO then keeps no tags).
 - Test submissions are left out by TUEGO. CVs, answers, contact details, transcripts and scores never leave it.
 
