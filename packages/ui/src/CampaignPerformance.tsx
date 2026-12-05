@@ -15,7 +15,7 @@ export interface CampaignPerformanceProps {
 }
 
 /** Spend, clicks, platform conversions, enquiries and cost per qualified enquiry by campaign and creative. */
-export function CampaignPerformance({ report, currency = "USD", showCreatives = true, showTotals = true, t = englishT }: CampaignPerformanceProps) {
+export function CampaignPerformance({ report, currency = "AED", showCreatives = true, showTotals = true, t = englishT }: CampaignPerformanceProps) {
   if (report.campaigns.length === 0) {
     return <p className="tt-empty">{t("No campaign data for this period. Connect a platform and run a sync.")}</p>;
   }

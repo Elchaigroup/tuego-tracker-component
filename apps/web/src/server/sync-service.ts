@@ -8,6 +8,7 @@ import {
   type PlatformSyncParams,
   type SyncResult,
   type SyncService,
+  toAed,
 } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, jobs, platformConnections } from "@/db/schema";
@@ -127,7 +128,10 @@ export class DbSyncService implements SyncService {
           .where(and(eq(adInsightsDaily.platform, platform), gte(adInsightsDaily.date, range.from), lte(adInsightsDaily.date, range.to)));
         // Sum rows that share a key (e.g. the same ad in two ad groups) so each key is inserted once.
         const byKey = new Map<string, typeof adInsightsDaily.$inferInsert>();
-        for (const i of insights) {
+        // Spend is kept in AED: a platform that reports in USD (e.g. a Microsoft account billed in dollars) is converted at the peg.
+        for (const raw of insights) {
+          const aed = toAed(raw.spend, raw.currency);
+          const i = { ...raw, spend: aed.amount, currency: aed.currency };
           const creativeId = i.creativeId ?? "";
           const key = `${i.date}|${i.campaignId}|${creativeId}`;
           const row = byKey.get(key);

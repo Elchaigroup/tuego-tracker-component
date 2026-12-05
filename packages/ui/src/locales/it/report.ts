@@ -150,5 +150,5 @@ export const REPORT: Dictionary = {
   "Talk to sales (console)": "Talk to sales (console)",
   "Confirmed Stripe top-ups": "Ricariche Stripe confermate",
   "Delivered GPU orders": "Ordini GPU consegnati",
-  "Campaign planning currency: USD. The historical reference is not an approved target.": "Valuta del piano campagna: USD. Il riferimento storico non è una soglia approvata.",
+  "The historical reference is not an approved target.": "Il riferimento storico non è una soglia approvata.",
 };

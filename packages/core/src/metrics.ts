@@ -3,6 +3,18 @@ import type { AdPreview, Platform, QualificationStatus } from "./types";
 /** Historical value displayed by the tracker, in AED. */
 const HISTORICAL_TRACKER_REFERENCE_AED = 200;
 
+/** Every amount in the tracker is in AED. */
+export const REPORTING_CURRENCY = "AED";
+/** The dirham is pegged to the US dollar at this fixed rate, so USD spend converts exactly. */
+export const AED_PER_USD = 3.6725;
+
+/** Spend in AED: USD is converted at the peg; AED, and any other currency, is returned unchanged with its code. */
+export function toAed(amount: number, currency: string | null | undefined): { amount: number; currency: string } {
+  const c = (currency ?? REPORTING_CURRENCY).toUpperCase();
+  if (c === "USD") return { amount: Math.round(amount * AED_PER_USD * 100) / 100, currency: REPORTING_CURRENCY };
+  return { amount, currency: c };
+}
+
 /** Legacy default for the standalone benchmark component. */
 export const COST_PER_QUALIFIED_BENCHMARK_USD = 200;
 

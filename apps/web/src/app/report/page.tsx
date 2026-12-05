@@ -219,7 +219,7 @@ function Cover({ data, t, f, brand }: SectionProps & { brand: Brand }) {
         <div>
           <dt>{t("Historical tracker reference")}</dt>
           <dd>{t("{amount} / qualified", { amount: f.int(data.benchmark) + " AED" })}</dd>
-          {brand.id === "cav" && <dd>{t("Campaign planning currency: USD. The historical reference is not an approved target.")}</dd>}
+          {brand.id === "cav" && <dd>{t("The historical reference is not an approved target.")}</dd>}
         </div>
       </dl>
 

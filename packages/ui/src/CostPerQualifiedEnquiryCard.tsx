@@ -16,7 +16,7 @@ export function CostPerQualifiedEnquiryCard({
   spend,
   qualifiedContacts,
   benchmark = COST_PER_QUALIFIED_BENCHMARK_USD,
-  currency = "USD",
+  currency = "AED",
   label,
   t = englishT,
 }: CostPerQualifiedEnquiryCardProps) {
