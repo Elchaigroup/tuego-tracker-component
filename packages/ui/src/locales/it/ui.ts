@@ -296,4 +296,11 @@ export const UI: Dictionary = {
   "Open in Google Ads": "Apri in Google Ads",
   "Open in the ad platform": "Apri nella piattaforma pubblicitaria",
   "Video {n}": "Video {n}",
+  "Published {date}": "Pubblicato il {date}",
+  "Started {date}": "Avviata il {date}",
+  "Ran on {date}": "Attivo il {date}",
+  "Ran {first} – {last}": "Attivo dal {first} al {last}",
+  "No delivery yet": "Nessuna erogazione finora",
+  "In tracker since {date}": "Nel tracker dal {date}",
+  "ID {id}": "ID {id}",
 };

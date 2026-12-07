@@ -1,7 +1,7 @@
 import { inflateRawSync } from "node:zlib";
 import type { DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
-import { ConnectorError, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike } from "./types";
+import { ConnectorError, earliest, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
 
 // Microsoft Advertising API v13 over REST (JSON). Read-only: users, accounts, campaigns, ad groups, ads, and a daily
@@ -33,7 +33,14 @@ const EXTRA_CAMPAIGN_TYPES = ["Audience", "Shopping", "DynamicSearchAds", "Perfo
 const AD_TYPES = ["ResponsiveSearch", "ExpandedText", "Text", "ResponsiveAd", "DynamicSearch", "Image", "Product", "AppInstall"];
 
 type MsCampaign = { Id: number | string; Name: string; Status?: string; FinalUrlSuffix?: string | null; TrackingUrlTemplate?: string | null };
-type MsAdGroup = { Id: number | string; Status?: string; FinalUrlSuffix?: string | null; TrackingUrlTemplate?: string | null };
+type MsDate = { Day?: number; Month?: number; Year?: number } | null;
+type MsAdGroup = { Id: number | string; Status?: string; FinalUrlSuffix?: string | null; TrackingUrlTemplate?: string | null; StartDate?: MsDate };
+
+/** A Microsoft {Day, Month, Year} date as ISO midnight UTC. */
+export function msDate(d: MsDate | undefined): string | null {
+  if (!d?.Year || !d.Month || !d.Day) return null;
+  return new Date(Date.UTC(d.Year, d.Month - 1, d.Day)).toISOString();
+}
 type MsAd = {
   Id: number | string;
   Type?: string;
@@ -191,10 +198,13 @@ export function createMicrosoftAdsConnector(config: MicrosoftAdsConfig): AdPlatf
         // Campaign types without ad groups (such as Performance Max) still report spend by campaign.
       }
       const creatives: CampaignInfo["creatives"] = [];
+      const groupStarts: (string | null)[] = [];
       const tagsSeen = [utmFrom(c.FinalUrlSuffix, c.TrackingUrlTemplate)];
       for (const g of groups) {
         const groupStatus = msStatus(g.Status);
         if (groupStatus === "REMOVED") continue;
+        const groupStart = msDate(g.StartDate);
+        groupStarts.push(groupStart);
         for (const a of await adsOf(String(g.Id))) {
           const own = msStatus(a.Status);
           if (own === "REMOVED") continue;
@@ -204,12 +214,14 @@ export function createMicrosoftAdsConnector(config: MicrosoftAdsConfig): AdPlatf
             id: String(a.Id),
             name: adName(a),
             utmContent: tags.content,
-            // An ad in a paused ad group doesn't run either.
-            status: own === "ACTIVE" && groupStatus === "PAUSED" ? "PAUSED" : own,
+            // An ad in a paused ad group or a paused campaign doesn't run either.
+            status: own === "ACTIVE" && (groupStatus === "PAUSED" || campaignStatus === "PAUSED") ? "PAUSED" : own,
+            // Microsoft gives no date per ad: the ad group's start date is when the ad could first run.
+            startedAt: groupStart,
           });
         }
       }
-      out.push({ id: String(c.Id), name: c.Name, status: campaignStatus ?? "UNKNOWN", utmCampaigns: mergeUtm(...tagsSeen).campaign, creatives });
+      out.push({ id: String(c.Id), name: c.Name, status: campaignStatus ?? "UNKNOWN", utmCampaigns: mergeUtm(...tagsSeen).campaign, startedAt: earliest(...groupStarts), creatives });
     }
     return out;
   }

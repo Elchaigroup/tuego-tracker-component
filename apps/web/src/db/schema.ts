@@ -227,6 +227,10 @@ export const adCampaigns = pgTable(
     utmCampaign: text("utm_campaign"),
     /** utm_campaign values read from the campaign's ads at each sync. Matching tries these after the explicit tag, then the ID and name. */
     detectedUtmCampaign: text("detected_utm_campaign").array(),
+    /** When the campaign started or was created on the platform, when the platform gives it. */
+    startedAt: ts("started_at"),
+    /** When a sync first saw the campaign. */
+    firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
     isSample: boolean("is_sample").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -248,6 +252,10 @@ export const adCreatives = pgTable(
     preview: jsonb("preview").$type<AdPreview>(),
     /** The ad's own status on the platform. REMOVED when the platform stopped returning it (archived or deleted). */
     status: text("status"),
+    /** When the ad was published or created on the platform (Microsoft: its ad group's start date), when the platform gives it. */
+    startedAt: ts("started_at"),
+    /** When a sync first saw the ad. */
+    firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
     isSample: boolean("is_sample").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },

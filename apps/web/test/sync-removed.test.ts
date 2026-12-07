@@ -1,0 +1,96 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import type { AdPlatformConnector, CampaignInfo } from "@tuego/connectors";
+import type { Db } from "@/db/client";
+import { adCampaigns, adCreatives, platformConnections } from "@/db/schema";
+import { encryptSecret } from "@/lib/crypto";
+import { loadDashboard } from "@/server/reporting";
+import { DbSyncService, effectiveAdStatus } from "@/server/sync-service";
+import { testDb } from "./helpers";
+
+// What happened in Microsoft Advertising: campaigns deleted there kept showing as Active, and an Active ad in a
+// paused campaign kept showing as Active. The sync must follow the platform.
+
+let db: Db;
+let close: () => Promise<void>;
+const range = { from: "2026-12-01", to: "2026-12-06" };
+
+function connector(campaigns: CampaignInfo[]): AdPlatformConnector {
+  return {
+    platform: "linkedin",
+    scopes: [],
+    authorizationUrl: () => "",
+    exchangeCode: async () => ({ accessToken: "a" }),
+    refresh: async () => ({ accessToken: "a" }),
+    listAccounts: async () => [],
+    fetchCampaigns: async () => campaigns,
+    fetchDailyInsights: async () => [],
+  };
+}
+
+const status = async (table: typeof adCampaigns | typeof adCreatives, id: string) =>
+  (await db.select({ s: table.status }).from(table).where(and(eq(table.platform, "linkedin"), eq(table.id, id))))[0]?.s;
+
+beforeAll(async () => {
+  process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+  ({ db, close } = await testDb());
+  await db.insert(platformConnections).values({ platform: "linkedin", accountId: "42", accessTokenEnc: encryptSecret("t"), tokenExpiresAt: "2099-01-01T00:00:00Z" });
+});
+afterAll(() => close());
+
+describe("effectiveAdStatus", () => {
+  it("shows an ad set to run inside a paused campaign as paused", () => {
+    expect(effectiveAdStatus("ACTIVE", "PAUSED")).toBe("PAUSED");
+    expect(effectiveAdStatus("ENABLED", "PAUSED")).toBe("PAUSED");
+    expect(effectiveAdStatus("ACTIVE", "ACTIVE")).toBe("ACTIVE");
+    expect(effectiveAdStatus("PAUSED", "ACTIVE")).toBe("PAUSED");
+    expect(effectiveAdStatus("ACTIVE", null)).toBe("ACTIVE");
+  });
+});
+
+describe("sync follows the platform", () => {
+  it("closes campaigns and ads that were deleted, and pauses ads of a paused campaign", async () => {
+    // First sync: two running campaigns, three ads, with platform dates.
+    await new DbSyncService(db, () =>
+      connector([
+        { id: "A", name: "CAV Rental | GCC | Video", status: "ACTIVE", startedAt: "2026-11-20T00:00:00.000Z", creatives: [
+          { id: "a1", name: "Bulk GPU rentals", status: "ACTIVE", startedAt: "2026-11-21T00:00:00.000Z" },
+          { id: "a2", name: "Rent GPUs by the minute", status: "ACTIVE" },
+        ] },
+        { id: "B", name: "CAV Rental | US | Draft", status: "ACTIVE", creatives: [{ id: "b1", name: "Live GPU prices", status: "ACTIVE" }] },
+      ]),
+    ).syncPlatform({ platform: "linkedin", range }, "manual");
+
+    // Second sync: B was deleted, a2 was deleted, A was paused (its remaining ad is still set to Active).
+    const job = await new DbSyncService(db, () =>
+      connector([{ id: "A", name: "CAV Rental | GCC | Video", status: "PAUSED", creatives: [{ id: "a1", name: "Bulk GPU rentals", status: "ACTIVE" }] }]),
+    ).syncPlatform({ platform: "linkedin", range }, "manual");
+    expect(job.status).toBe("succeeded");
+    expect((job.result as { removedCampaigns: number }).removedCampaigns).toBe(1);
+
+    expect(await status(adCampaigns, "A")).toBe("PAUSED");
+    expect(await status(adCreatives, "a1")).toBe("PAUSED");
+    expect(await status(adCreatives, "a2")).toBe("REMOVED");
+    expect(await status(adCampaigns, "B")).toBe("REMOVED");
+    expect(await status(adCreatives, "b1")).toBe("REMOVED");
+
+    // A platform date is kept when a later sync doesn't send one.
+    const [a] = await db.select().from(adCampaigns).where(eq(adCampaigns.id, "A"));
+    expect(new Date(a!.startedAt!).toISOString()).toBe("2026-11-20T00:00:00.000Z");
+
+    // Deleted with no delivery: not listed at all. The paused campaign still is, with its dates.
+    const { report } = await loadDashboard(db, range, { includeUndeliveredAds: true });
+    const ids = report.campaigns.map((c) => c.campaignId);
+    expect(ids).toContain("A");
+    expect(ids).not.toContain("B");
+    const campA = report.campaigns.find((c) => c.campaignId === "A")!;
+    expect(campA.creatives.map((c) => c.creativeId)).toEqual(["a1"]);
+    expect(new Date(campA.creatives[0]!.dates!.startedAt!).toISOString()).toBe("2026-11-21T00:00:00.000Z");
+    expect(campA.creatives[0]!.dates!.firstDelivery).toBeNull();
+  });
+
+  it("never closes everything when the platform answers with no campaigns", async () => {
+    await new DbSyncService(db, () => connector([])).syncPlatform({ platform: "linkedin", range }, "manual");
+    expect(await status(adCampaigns, "A")).toBe("PAUSED");
+  });
+});

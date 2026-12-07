@@ -61,7 +61,7 @@ describe("Microsoft Advertising connector", () => {
           ],
         };
       }
-      if (url.endsWith("/AdGroups/QueryByCampaignId")) return { AdGroups: [{ Id: 20, Status: "Paused" }, { Id: 21, Status: "Active" }] };
+      if (url.endsWith("/AdGroups/QueryByCampaignId")) return { AdGroups: [{ Id: 20, Status: "Paused", StartDate: { Day: 20, Month: 11, Year: 2026 } }, { Id: 21, Status: "Active", StartDate: { Day: 18, Month: 11, Year: 2026 } }] };
       if (url.endsWith("/Ads/QueryByAdGroupId")) {
         return body.AdGroupId === "20"
           ? { Ads: [{ Id: 30, Type: "ResponsiveSearch", Status: "Active", FinalUrls: ["https://www.tuego.ai/walkthrough?utm_content=rsa-a"], Headlines: [{ Asset: { Text: "Book a TUEGO walkthrough" } }] }] }
@@ -72,14 +72,26 @@ describe("Microsoft Advertising connector", () => {
     const ms = createMicrosoftAdsConnector({ ...config, fetch: impl });
     const campaigns = await ms.fetchCampaigns({ accessToken: "tok", accountId: "188534156" });
     expect(campaigns).toEqual([{
-      id: "10", name: "TUEGO Search UAE", status: "ACTIVE", utmCampaigns: ["tuego-search-uae"],
+      id: "10", name: "TUEGO Search UAE", status: "ACTIVE", utmCampaigns: ["tuego-search-uae"], startedAt: "2026-11-18T00:00:00.000Z",
       creatives: [
-        { id: "30", name: "Book a TUEGO walkthrough", utmContent: ["rsa-a"], status: "PAUSED" }, // its ad group is paused
-        { id: "31", name: "ResponsiveSearch ad", utmContent: ["rsa-b"], status: "PAUSED" },
+        { id: "30", name: "Book a TUEGO walkthrough", utmContent: ["rsa-a"], status: "PAUSED", startedAt: "2026-11-20T00:00:00.000Z" }, // its ad group is paused
+        { id: "31", name: "ResponsiveSearch ad", utmContent: ["rsa-b"], status: "PAUSED", startedAt: "2026-11-18T00:00:00.000Z" },
       ],
     }]);
     const campaignCall = calls.find((c) => c.url.endsWith("/Campaigns/QueryByAccountId"))!;
     expect(campaignCall.headers).toMatchObject({ CustomerId: "555", CustomerAccountId: "188534156" });
+  });
+
+  it("shows an active ad as paused when its campaign is paused", async () => {
+    const { impl } = mock((url, body) => {
+      if (url.endsWith("/Campaigns/QueryByAccountId")) return body.CampaignType ? { Campaigns: [] } : { Campaigns: [{ Id: 10, Name: "CAV Rental", Status: "Paused" }] };
+      if (url.endsWith("/AdGroups/QueryByCampaignId")) return { AdGroups: [{ Id: 20, Status: "Active" }] };
+      if (url.endsWith("/Ads/QueryByAdGroupId")) return { Ads: [{ Id: 30, Type: "ResponsiveAd", Status: "Active", Title: "Bulk GPU rentals made easy" }] };
+      return user(url);
+    });
+    const [campaign] = await createMicrosoftAdsConnector({ ...config, fetch: impl }).fetchCampaigns({ accessToken: "tok", accountId: "188534156" });
+    expect(campaign!.status).toBe("PAUSED");
+    expect(campaign!.creatives[0]!.status).toBe("PAUSED");
   });
 
   it("requests a daily ad report, waits for it, and reads the zipped CSV", async () => {

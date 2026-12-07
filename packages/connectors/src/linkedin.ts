@@ -1,6 +1,6 @@
 import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
-import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
+import { isoDate, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike } from "./types";
 
 // LinkedIn Marketing API (versioned REST). Needs Marketing Developer Platform access with the
 // Advertising API product; see docs/connect-platforms.md.
@@ -27,7 +27,8 @@ const liDate = (iso: string) => {
 const isoFromLi = (d: LiDate) =>
   `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
 
-type LinkedInCreative = { id: string; campaign: string; name?: string; intendedStatus?: string; content?: { reference?: string } };
+type LinkedInCreative = { id: string; campaign: string; name?: string; intendedStatus?: string; content?: { reference?: string }; createdAt?: number };
+type LinkedInCampaign = { id: number | string; name: string; status: string; runSchedule?: { start?: number }; changeAuditStamps?: { created?: { time?: number } } };
 
 /** The sponsored post on LinkedIn, and the creative in Campaign Manager. */
 export function creativePreview(cr: LinkedInCreative, accountId: string, campaignId: string): AdPreview | undefined {
@@ -66,7 +67,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
 
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const [campaigns, creatives] = await Promise.all([
-      getAll<{ id: number | string; name: string; status: string }>(ctx.accessToken, `/adAccounts/${ctx.accountId}/adCampaigns?q=search`),
+      getAll<LinkedInCampaign>(ctx.accessToken, `/adAccounts/${ctx.accountId}/adCampaigns?q=search`),
       getAll<LinkedInCreative>(ctx.accessToken, `/adAccounts/${ctx.accountId}/creatives?q=criteria`),
     ]);
     return campaigns.map((c) => {
@@ -75,9 +76,10 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
         id,
         name: c.name,
         status: c.status,
+        startedAt: isoDate(c.runSchedule?.start ?? c.changeAuditStamps?.created?.time),
         creatives: creatives
           .filter((cr) => idFromUrn(cr.campaign) === id)
-          .map((cr) => ({ id: idFromUrn(cr.id), name: cr.name ?? null, preview: creativePreview(cr, ctx.accountId, id), status: cr.intendedStatus ?? null })),
+          .map((cr) => ({ id: idFromUrn(cr.id), name: cr.name ?? null, preview: creativePreview(cr, ctx.accountId, id), status: cr.intendedStatus ?? null, startedAt: isoDate(cr.createdAt) })),
       };
     });
   }

@@ -1,6 +1,6 @@
 import type { DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson } from "./http";
-import { ConnectorError, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike, type TokenSet } from "./types";
+import { isoDate, ConnectorError, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike, type TokenSet } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
 
 // TikTok API for Business (Marketing API) v1.3, read-only: advertisers, campaigns, ads and a daily ad report.
@@ -24,7 +24,7 @@ const REPORT_DAYS = 30;
 
 type Envelope<T> = { code: number; message?: string; request_id?: string; data?: T };
 type Page<T> = { list?: T[]; page_info?: { page?: number; total_page?: number } };
-type TtCampaign = { campaign_id: string; campaign_name: string; operation_status?: string; secondary_status?: string };
+type TtCampaign = { campaign_id: string; campaign_name: string; operation_status?: string; secondary_status?: string; create_time?: string };
 type TtAd = {
   ad_id: string;
   ad_name?: string;
@@ -32,6 +32,7 @@ type TtAd = {
   adgroup_id?: string;
   operation_status?: string;
   secondary_status?: string;
+  create_time?: string;
   landing_page_url?: string | null;
   landing_page_urls?: { landing_page_url?: string }[] | null;
 };
@@ -97,12 +98,14 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
           id: String(c.campaign_id),
           name: c.campaign_name,
           status: status ?? "UNKNOWN",
+          startedAt: isoDate(c.create_time),
           utmCampaigns: mergeUtm(...own.map(adTags)).campaign,
           creatives: own.map((a) => ({
             id: String(a.ad_id),
             name: a.ad_name || null,
             utmContent: adTags(a).content,
             status: ttStatus(a.operation_status, a.secondary_status),
+            startedAt: isoDate(a.create_time),
           })),
         };
       });

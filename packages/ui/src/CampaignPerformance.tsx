@@ -3,6 +3,7 @@ import { LABELS, ctr, type CampaignPerformance as CampaignRow, type PerformanceR
 import { cx, formatInt, formatMoney, formatPct } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { AdName } from "./AdPreview";
+import { AdDatesLine } from "./AdDates";
 import { AdStatusBadge, CampaignStatusBadge } from "./StatusBadge";
 
 export interface CampaignPerformanceProps {
@@ -61,6 +62,7 @@ export function CampaignPerformance({ report, currency = "AED", showCreatives = 
                       {t(LABELS.platform[c.platform])}
                       {c.utmCampaign ? ` · utm_campaign=${c.utmCampaign}` : ""}
                     </div>
+                    <AdDatesLine dates={c.dates} kind="campaign" id={c.campaignId} t={t} />
                   </>
                 }
                 m={c}
@@ -76,6 +78,7 @@ export function CampaignPerformance({ report, currency = "AED", showCreatives = 
                       <>
                         <AdName name={<>{cr.creativeName} <AdStatusBadge status={cr.status} t={t} /></>} preview={cr.preview} platform={c.platform} t={t} />
                         {cr.utmContent && <div className="tt-sub">utm_content={cr.utmContent}</div>}
+                        {cr.creativeId && <AdDatesLine dates={cr.dates} kind="ad" id={cr.creativeId} t={t} />}
                       </>
                     }
                     m={cr}

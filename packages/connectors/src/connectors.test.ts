@@ -217,3 +217,16 @@ it("CAV imports only the canonical Meta website registration while keeping Lead 
   expect(params.get("use_unified_attribution_setting")).toBe("true");
   expect(params.get("action_report_time")).toBe("impression");
 });
+
+describe("isoDate", () => {
+  it("reads the date formats the platforms use", async () => {
+    const { isoDate, earliest } = await import("./types");
+    expect(isoDate(1795400000000)).toBe(new Date(1795400000000).toISOString()); // LinkedIn epoch ms
+    expect(isoDate("2026-11-20 09:30:00")).toBe("2026-11-20T09:30:00.000Z"); // TikTok, Google (UTC)
+    expect(isoDate("2026-11-20T10:00:00+0400")).toBe("2026-11-20T06:00:00.000Z"); // Meta
+    expect(isoDate("2026-11-20")).toBe("2026-11-20T00:00:00.000Z");
+    expect(isoDate("")).toBeNull();
+    expect(isoDate("not a date")).toBeNull();
+    expect(earliest(null, "2026-11-21T00:00:00.000Z", "2026-11-19T00:00:00.000Z")).toBe("2026-11-19T00:00:00.000Z");
+  });
+});

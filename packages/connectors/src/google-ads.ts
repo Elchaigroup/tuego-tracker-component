@@ -1,6 +1,6 @@
 import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
-import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
+import { isoDate, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
 
 // Google Ads API over REST with GAQL. Access is granted per Google Cloud project (developer tokens were
@@ -83,7 +83,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
   }
 
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
-    type Row = { campaign: { id: string; name: string; status: string; finalUrlSuffix?: string } };
+    type Row = { campaign: { id: string; name: string; status: string; finalUrlSuffix?: string; startDateTime?: string } };
     type AdRow = {
       campaign: { id: string; finalUrlSuffix?: string };
       adGroup?: { finalUrlSuffix?: string; status?: string };
@@ -92,7 +92,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
     type CustomerRow = { customer: { finalUrlSuffix?: string } };
     // UTM tags come from each ad's final URLs plus any URL suffix set on the ad, ad group, campaign or account.
     const [campaigns, ads, customer] = await Promise.all([
-      gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status, campaign.final_url_suffix FROM campaign WHERE campaign.status != 'REMOVED'"),
+      gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status, campaign.final_url_suffix, campaign.start_date_time FROM campaign WHERE campaign.status != 'REMOVED'"),
       gaql<AdRow>(
         ctx,
         "SELECT campaign.id, campaign.final_url_suffix, ad_group.final_url_suffix, ad_group.status, ad_group_ad.status, ad_group_ad.ad.id, ad_group_ad.ad.name, " +
@@ -111,14 +111,15 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
         id: String(r.campaign.id),
         name: r.campaign.name,
         status: r.campaign.status,
+        startedAt: isoDate(r.campaign.startDateTime),
         utmCampaigns: tags.campaign,
         creatives: own.map((a) => ({
           id: String(a.adGroupAd.ad.id),
           name: a.adGroupAd.ad.name || null,
           utmContent: adTags(a).content,
           preview: previews.get(String(a.adGroupAd.ad.id)),
-          // An ad in a paused ad group doesn't run either.
-          status: a.adGroup?.status === "PAUSED" && a.adGroupAd.status === "ENABLED" ? "PAUSED" : (a.adGroupAd.status ?? null),
+          // An ad in a paused ad group or a paused campaign doesn't run either.
+          status: (a.adGroup?.status === "PAUSED" || r.campaign.status === "PAUSED") && a.adGroupAd.status === "ENABLED" ? "PAUSED" : (a.adGroupAd.status ?? null),
         })),
       };
     });
