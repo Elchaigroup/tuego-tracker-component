@@ -59,6 +59,19 @@ export const BRANDS = [
     // Before NFC goes live: delete this line and add "nfc" to the expected lists in test/brands.test.ts. See README → Brands.
     morningAnalysis: false,
   },
+  {
+    id: "openreal",
+    name: "OpenReal",
+    short: "openreal",
+    schema: "openreal",
+    envPrefix: "OPENREAL_",
+    about: "OpenReal, an Elchai Group platform that keeps the ownership register for private-market assets (who owns what, with compliance checks built into onboarding and administration over the asset's life), sold B2B; ad platforms not set yet",
+    website: "the OpenReal website forms (openreal.io)",
+    logo: "/brands/openreal.png",
+    // Off while OpenReal has no ad spend or enquiries, so the daily run is not paid for an empty dashboard.
+    // Before OpenReal goes live: delete this line and add "openreal" to the expected lists in test/brands.test.ts.
+    morningAnalysis: false,
+  },
 ] as const satisfies readonly Brand[];
 
 export type BrandId = (typeof BRANDS)[number]["id"];
