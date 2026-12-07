@@ -226,7 +226,8 @@
 .tt-campaign-ended, .tt-campaign-unknown { color: var(--tt-muted); }
 
 /* ---------- Top navigation (framed window header) ---------- */
-.tt-topbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; padding: 10px 14px 10px 20px; margin-bottom: 24px; background: var(--tt-surface); border: 1px solid var(--tt-border); border-radius: 28px; font-family: var(--tt-font); }
+/* Its rise animation makes it a stacking context: z-index keeps its menus (brand switch) above the cards below. */
+.tt-topbar { position: relative; z-index: 10; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; padding: 10px 14px 10px 20px; margin-bottom: 24px; background: var(--tt-surface); border: 1px solid var(--tt-border); border-radius: 28px; font-family: var(--tt-font); }
 .tt-topbar .tt-brand { padding: 0; font-weight: 600; font-size: 1.15rem; letter-spacing: -0.01em; }
 .tt-brand-logo { display: block; color: var(--tt-ink); }
 .tt-topnav { justify-self: center; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: var(--tt-bg); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
