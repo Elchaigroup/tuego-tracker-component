@@ -56,7 +56,7 @@ export const BRANDS = [
     website: "the NFC website forms",
     logo: "/brands/nfc.png",
     // Off while NFC has no ad spend or enquiries, so the daily run is not paid for an empty dashboard.
-    // Turn on (delete this line) once NFC's forms or ad accounts are connected. See README → Brands.
+    // Before NFC goes live: delete this line and add "nfc" to the expected lists in test/brands.test.ts. See README → Brands.
     morningAnalysis: false,
   },
 ] as const satisfies readonly Brand[];
