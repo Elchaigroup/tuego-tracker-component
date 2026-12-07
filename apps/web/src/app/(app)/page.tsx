@@ -60,7 +60,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const { report } = data;
   const tot = report.totals;
   const p = before.report.totals;
-  const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
+  const currency = data.currencies.length === 1 ? data.currencies[0]! : "AED";
   const money = (v: number) => formatMoney(v, currency);
   const ctr = (clicks: number, impressions: number) => (impressions ? clicks / impressions : null);
   const keep = (extra: Record<string, string>) => {

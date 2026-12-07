@@ -37,6 +37,7 @@ export {
   type GoalState,
 } from "./Dashboard";
 export { AdStatusBadge, CampaignStatusBadge, adIsOpen, adState, campaignState, type CampaignState } from "./StatusBadge";
+export { AdDatesLine, formatDay } from "./AdDates";
 export { StatusBadge } from "./StatusBadge";
 export * from "./format";
 export { makeTranslate, englishT, translatorFor, DICTIONARIES, LOCALES, type Locale, type Translate, type Dictionary } from "./i18n";

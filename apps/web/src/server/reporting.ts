@@ -43,6 +43,10 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
       creativeDetected: adCreatives.detectedUtmContent,
       creativePreview: adCreatives.preview,
       creativeStatus: adCreatives.status,
+      campaignStartedAt: adCampaigns.startedAt,
+      campaignFirstSeenAt: adCampaigns.firstSeenAt,
+      creativeStartedAt: adCreatives.startedAt,
+      creativeFirstSeenAt: adCreatives.firstSeenAt,
     })
     .from(adInsightsDaily)
     .leftJoin(adCampaigns, and(eq(adCampaigns.platform, adInsightsDaily.platform), eq(adCampaigns.id, adInsightsDaily.campaignId)))
@@ -50,7 +54,14 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     .where(and(gte(adInsightsDaily.date, range.from), lte(adInsightsDaily.date, range.to)));
 
   const insightRows = allInsights.filter((row) => includesReportSource(brand, row.platform));
+  const span = await deliverySpans(db);
+  const datesOf = (platform: string, campaignId: string, creativeId: string | null, startedAt: string | null | undefined, firstSeenAt: string | null | undefined) => {
+    const s = span.get(`${platform}:${campaignId}:${creativeId ?? ""}`);
+    return { startedAt: startedAt ?? null, firstSeenAt: firstSeenAt ?? null, firstDelivery: s?.first ?? null, lastDelivery: s?.last ?? null };
+  };
   const insights: InsightRow[] = insightRows.map((r) => ({
+    campaignDates: datesOf(r.platform, r.campaignId, null, r.campaignStartedAt, r.campaignFirstSeenAt),
+    creativeDates: r.creativeId ? datesOf(r.platform, r.campaignId, r.creativeId, r.creativeStartedAt, r.creativeFirstSeenAt) : undefined,
     platform: r.platform,
     campaignId: r.campaignId,
     campaignName: r.campaignName ?? r.campaignId,
@@ -94,10 +105,14 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
       campaignName: c.name,
       campaignStatus: c.status,
       utmCampaign: compact(c.utmCampaign, ...(c.detectedUtmCampaign ?? []), ...reportCampaignAliases(brand, c.platform, c.id), c.id),
+      campaignDates: datesOf(c.platform, c.id, null, c.startedAt, c.firstSeenAt),
     };
+    // Deleted on the platform and no delivery in this period: nothing to show. With delivery, it still appears (closed).
+    if (c.status === "REMOVED" && !withData.has(key)) continue;
     const ads = adsByCampaign.get(key) ?? [];
     for (const ad of ads) {
       if (deliveredAds.has(`${key}:${ad.id}`)) continue;
+      if (ad.status === "REMOVED") continue;
       insights.push({
         ...campaign,
         ...noDelivery,
@@ -105,6 +120,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
         creativeName: ad.name ?? ad.id,
         preview: ad.preview,
         creativeStatus: ad.status,
+        creativeDates: datesOf(c.platform, c.id, ad.id, ad.startedAt, ad.firstSeenAt),
         utmContent: compact(ad.utmContent, ...(ad.detectedUtmContent ?? []), ad.id),
       });
     }
@@ -264,6 +280,37 @@ export async function loadDailySeries(db: Db, range: DateRange, brand: BrandId =
   for (const r of enq) {
     const i = idx.get(r.day);
     if (i !== undefined) out.enquiries[i] = r.n;
+  }
+  return out;
+}
+
+/**
+ * First and last day with spend or impressions, all time, per ad and per campaign (key "platform:campaign:ad", and
+ * "platform:campaign:" for the campaign as a whole).
+ */
+async function deliverySpans(db: Db): Promise<Map<string, { first: string; last: string }>> {
+  const rows = await db
+    .select({
+      platform: adInsightsDaily.platform,
+      campaignId: adInsightsDaily.campaignId,
+      creativeId: adInsightsDaily.creativeId,
+      first: sql<string>`min(${adInsightsDaily.date})::text`,
+      last: sql<string>`max(${adInsightsDaily.date})::text`,
+    })
+    .from(adInsightsDaily)
+    .where(sql`${adInsightsDaily.spend} > 0 or ${adInsightsDaily.impressions} > 0`)
+    .groupBy(adInsightsDaily.platform, adInsightsDaily.campaignId, adInsightsDaily.creativeId);
+  const out = new Map<string, { first: string; last: string }>();
+  for (const r of rows) {
+    // The ad's own span (campaign-level rows have no ad ID and only feed the campaign's).
+    if (r.creativeId) out.set(`${r.platform}:${r.campaignId}:${r.creativeId}`, { first: r.first, last: r.last });
+    const k = `${r.platform}:${r.campaignId}:`;
+    const c = out.get(k);
+    if (!c) out.set(k, { first: r.first, last: r.last });
+    else {
+      if (r.first < c.first) c.first = r.first;
+      if (r.last > c.last) c.last = r.last;
+    }
   }
   return out;
 }

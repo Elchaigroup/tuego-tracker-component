@@ -3,6 +3,18 @@ import type { AdPreview, Platform, QualificationStatus } from "./types";
 /** Historical value displayed by the tracker, in AED. */
 const HISTORICAL_TRACKER_REFERENCE_AED = 200;
 
+/** Every amount in the tracker is in AED. */
+export const REPORTING_CURRENCY = "AED";
+/** The dirham is pegged to the US dollar at this fixed rate, so USD spend converts exactly. */
+export const AED_PER_USD = 3.6725;
+
+/** Spend in AED: USD is converted at the peg; AED, and any other currency, is returned unchanged with its code. */
+export function toAed(amount: number, currency: string | null | undefined): { amount: number; currency: string } {
+  const c = (currency ?? REPORTING_CURRENCY).toUpperCase();
+  if (c === "USD") return { amount: Math.round(amount * AED_PER_USD * 100) / 100, currency: REPORTING_CURRENCY };
+  return { amount, currency: c };
+}
+
 /** Legacy default for the standalone benchmark component. */
 export const COST_PER_QUALIFIED_BENCHMARK_USD = 200;
 
@@ -125,6 +137,9 @@ export interface InsightRow {
   preview?: AdPreview | null;
   /** The ad's own status on the platform; null for campaign-level rows. */
   creativeStatus?: string | null;
+  /** Dates for at-a-glance checks: when the platform says it started or was published, when a sync first saw it, and its first and last day with delivery (all time). */
+  campaignDates?: AdDates;
+  creativeDates?: AdDates;
   spend: number;
   impressions: number;
   clicks: number;
@@ -171,6 +186,18 @@ export interface PerformanceMetrics {
   overBenchmark: boolean;
 }
 
+/** When a campaign or ad started, was first seen and delivered. ISO timestamps for startedAt/firstSeenAt, YYYY-MM-DD for delivery days. */
+export interface AdDates {
+  /** Published, created or scheduled start on the platform, when the platform gives it. */
+  startedAt?: string | null;
+  /** When the tracker's sync first saw it. */
+  firstSeenAt?: string | null;
+  /** First day with spend or impressions, all time. */
+  firstDelivery?: string | null;
+  /** Last day with spend or impressions, all time. */
+  lastDelivery?: string | null;
+}
+
 export interface CreativePerformance extends PerformanceMetrics {
   creativeId: string | null;
   creativeName: string;
@@ -178,6 +205,7 @@ export interface CreativePerformance extends PerformanceMetrics {
   preview?: AdPreview | null;
   /** The ad's own status on the platform (ACTIVE, PAUSED, REMOVED, …); null for campaign-level rows. */
   status?: string | null;
+  dates?: AdDates | null;
 }
 
 export interface CampaignPerformance extends PerformanceMetrics {
@@ -187,6 +215,7 @@ export interface CampaignPerformance extends PerformanceMetrics {
   campaignName: string;
   campaignStatus: string | null;
   utmCampaign: string | null;
+  dates?: AdDates | null;
   creatives: CreativePerformance[];
 }
 
@@ -293,7 +322,7 @@ export function buildPerformanceReport(
   type CampaignAcc = {
     meta: Omit<CampaignPerformance, keyof PerformanceMetrics | "creatives">;
     bucket: Bucket;
-    creatives: Map<string, { name: string; creativeId: string | null; utmContent: string | null; preview?: AdPreview | null; status?: string | null; bucket: Bucket }>;
+    creatives: Map<string, { name: string; creativeId: string | null; utmContent: string | null; preview?: AdPreview | null; status?: string | null; dates?: AdDates | null; bucket: Bucket }>;
     creativeByUtm: Map<string, string | null>;
   };
   const campaigns = new Map<string, CampaignAcc>();
@@ -311,6 +340,7 @@ export function buildPerformanceReport(
           campaignName: row.campaignName,
           campaignStatus: row.campaignStatus ?? null,
           utmCampaign: firstKey(row.utmCampaign),
+          dates: row.campaignDates ?? null,
         },
         bucket: emptyBucket(),
         creatives: new Map(),
@@ -329,6 +359,7 @@ export function buildPerformanceReport(
         utmContent: firstKey(row.utmContent),
         preview: row.preview ?? null,
         status: row.creativeStatus ?? null,
+        dates: row.creativeId ? (row.creativeDates ?? null) : null,
         bucket: emptyBucket(),
       };
       acc.creatives.set(creativeKey, creative);
@@ -417,6 +448,7 @@ export function buildPerformanceReport(
           utmContent: c.utmContent,
           preview: c.preview ?? null,
           status: c.status ?? null,
+          dates: c.dates ?? null,
           ...finish(c.bucket),
         }))
         .sort((a, b) => b.spend - a.spend),

@@ -383,7 +383,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
 
   // 10. Definitions
   const definitions: [string, string][] = [
-    ...(isCav ? [[t("Historical tracker reference"), t("Campaign planning currency: USD. The historical reference is not an approved target.")] as [string, string]] : []),
+    ...(isCav ? [[t("Historical tracker reference"), t("The historical reference is not an approved target.")] as [string, string]] : []),
     [t("Spend"), isCav ? t("Ad spend reported by Google Ads and Meta for the period, in the account currency.") : t("Ad spend reported by LinkedIn, Google Ads and Meta for the period, in the account currency.")],
     [t("Impressions"), t("Times an ad was shown, as reported by each platform.")],
     [t("Clicks"), t("Clicks on an ad, as reported by each platform.")],

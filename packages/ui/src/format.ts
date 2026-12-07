@@ -1,4 +1,4 @@
-export function formatMoney(value: number | null | undefined, currency = "USD"): string {
+export function formatMoney(value: number | null | undefined, currency = "AED"): string {
   if (value == null) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 }

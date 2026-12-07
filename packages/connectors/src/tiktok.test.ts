@@ -39,7 +39,7 @@ describe("TikTok connector", () => {
       if (url.pathname.endsWith("/campaign/get/")) {
         return ok({
           list: [
-            { campaign_id: "1", campaign_name: "TUEGO UAE Video", operation_status: "ENABLE", secondary_status: "CAMPAIGN_STATUS_ENABLE" },
+            { campaign_id: "1", campaign_name: "TUEGO UAE Video", operation_status: "ENABLE", secondary_status: "CAMPAIGN_STATUS_ENABLE", create_time: "2026-11-19 08:00:00" },
             { campaign_id: "2", campaign_name: "Old", operation_status: "DISABLE", secondary_status: "CAMPAIGN_STATUS_DELETE" },
           ],
           page_info: { page: 1, total_page: 1 },
@@ -48,7 +48,7 @@ describe("TikTok connector", () => {
       if (url.pathname.endsWith("/ad/get/")) {
         return ok({
           list: [
-            { ad_id: "11", ad_name: "Walkthrough 15s", campaign_id: "1", operation_status: "ENABLE", secondary_status: "AD_STATUS_DELIVERY_OK", landing_page_url: "https://www.tuego.ai/walkthrough?utm_source=tiktok&utm_campaign=tuego-uae&utm_content=walkthrough-15s" },
+            { ad_id: "11", ad_name: "Walkthrough 15s", campaign_id: "1", operation_status: "ENABLE", secondary_status: "AD_STATUS_DELIVERY_OK", create_time: "2026-11-20 09:30:00", landing_page_url: "https://www.tuego.ai/walkthrough?utm_source=tiktok&utm_campaign=tuego-uae&utm_content=walkthrough-15s" },
             { ad_id: "12", ad_name: "HR 30s", campaign_id: "1", operation_status: "DISABLE", secondary_status: "AD_STATUS_DISABLE" },
             { ad_id: "13", campaign_id: "1", operation_status: "DISABLE", secondary_status: "AD_STATUS_DELETE" },
           ],
@@ -59,10 +59,10 @@ describe("TikTok connector", () => {
     });
     const campaigns = await createTikTokConnector({ ...config, fetch: impl }).fetchCampaigns(ctx);
     expect(campaigns).toEqual([{
-      id: "1", name: "TUEGO UAE Video", status: "ACTIVE", utmCampaigns: ["tuego-uae"],
+      id: "1", name: "TUEGO UAE Video", status: "ACTIVE", utmCampaigns: ["tuego-uae"], startedAt: "2026-11-19T08:00:00.000Z",
       creatives: [
-        { id: "11", name: "Walkthrough 15s", utmContent: ["walkthrough-15s"], status: "ACTIVE" },
-        { id: "12", name: "HR 30s", utmContent: [], status: "PAUSED" },
+        { id: "11", name: "Walkthrough 15s", utmContent: ["walkthrough-15s"], status: "ACTIVE", startedAt: "2026-11-20T09:30:00.000Z" },
+        { id: "12", name: "HR 30s", utmContent: [], status: "PAUSED", startedAt: null },
       ],
     }]);
   });

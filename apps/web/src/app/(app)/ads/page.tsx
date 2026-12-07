@@ -120,7 +120,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
   const m = platform ? (report.platforms[platform] ?? NO_DATA) : report.totals;
   const b = platform ? (before.report.platforms[platform] ?? NO_DATA) : before.report.totals;
-  const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
+  const currency = data.currencies.length === 1 ? data.currencies[0]! : "AED";
   const money = (v: number) => formatMoney(v, currency);
   const campaigns = report.campaigns.filter((c) => !platform || c.platform === platform);
   const status = sp.status === "closed" ? "closed" : "open";

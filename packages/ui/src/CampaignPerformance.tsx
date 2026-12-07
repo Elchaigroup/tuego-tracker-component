@@ -3,6 +3,7 @@ import { LABELS, ctr, type CampaignPerformance as CampaignRow, type PerformanceR
 import { cx, formatInt, formatMoney, formatPct } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { AdName } from "./AdPreview";
+import { AdDatesLine } from "./AdDates";
 import { AdStatusBadge, CampaignStatusBadge } from "./StatusBadge";
 
 export interface CampaignPerformanceProps {
@@ -15,7 +16,7 @@ export interface CampaignPerformanceProps {
 }
 
 /** Spend, clicks, platform conversions, enquiries and cost per qualified enquiry by campaign and creative. */
-export function CampaignPerformance({ report, currency = "USD", showCreatives = true, showTotals = true, t = englishT }: CampaignPerformanceProps) {
+export function CampaignPerformance({ report, currency = "AED", showCreatives = true, showTotals = true, t = englishT }: CampaignPerformanceProps) {
   if (report.campaigns.length === 0) {
     return <p className="tt-empty">{t("No campaign data for this period. Connect a platform and run a sync.")}</p>;
   }
@@ -61,6 +62,7 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                       {t(LABELS.platform[c.platform])}
                       {c.utmCampaign ? ` · utm_campaign=${c.utmCampaign}` : ""}
                     </div>
+                    <AdDatesLine dates={c.dates} kind="campaign" id={c.campaignId} t={t} />
                   </>
                 }
                 m={c}
@@ -76,6 +78,7 @@ export function CampaignPerformance({ report, currency = "USD", showCreatives = 
                       <>
                         <AdName name={<>{cr.creativeName} <AdStatusBadge status={cr.status} t={t} /></>} preview={cr.preview} platform={c.platform} t={t} />
                         {cr.utmContent && <div className="tt-sub">utm_content={cr.utmContent}</div>}
+                        {cr.creativeId && <AdDatesLine dates={cr.dates} kind="ad" id={cr.creativeId} t={t} />}
                       </>
                     }
                     m={cr}

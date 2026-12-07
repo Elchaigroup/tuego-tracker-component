@@ -92,7 +92,7 @@ export interface ReportData {
   range: DateRange;
   previousRange: DateRange;
   generatedAt: string;
-  /** Ad spend currency (when the platforms report one currency), else "USD" with `currencies` listing them. */
+  /** Ad spend currency (when the platforms report one currency), else "AED" with `currencies` listing them. */
   currency: string;
   currencies: string[];
   hasSampleData: boolean;
@@ -204,7 +204,7 @@ export async function loadReportData(db: Db, range: DateRange, brand: BrandId = 
     }
   }
 
-  const currency = data.currencies.length === 1 ? data.currencies[0]! : "USD";
+  const currency = data.currencies.length === 1 ? data.currencies[0]! : "AED";
   const platforms = PLATFORMS.filter((p) => includesReportSource(brand, p) && (env.platformEnabled(p) || data.report.platforms[p]));
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 

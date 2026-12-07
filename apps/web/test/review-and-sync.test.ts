@@ -75,8 +75,8 @@ describe("sync service and dashboard", () => {
     listAccounts: async () => [],
     fetchCampaigns: async () => [{ id: "111", name: "TUEGO Launch", status: "ACTIVE", creatives: [{ id: "999", name: "Video A" }] }],
     fetchDailyInsights: async (_ctx, range) => [
-      { platform: "linkedin", date: range.from, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 20, videoViews: 300, conversions: 1 },
-      { platform: "linkedin", date: range.to, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "USD", impressions: 1000, clicks: 25, videoViews: 200, conversions: 0 },
+      { platform: "linkedin", date: range.from, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "AED", impressions: 1000, clicks: 20, videoViews: 300, conversions: 1 },
+      { platform: "linkedin", date: range.to, campaignId: "111", campaignName: "TUEGO Launch", creativeId: "999", creativeName: "Video A", spend: 250, currency: "AED", impressions: 1000, clicks: 25, videoViews: 200, conversions: 0 },
     ],
   };
 

@@ -9,8 +9,8 @@ afterEach(cleanup);
 describe("CostPerQualifiedEnquiryCard", () => {
   it("shows the cost and flags it above the benchmark", () => {
     const { container } = render(<CostPerQualifiedEnquiryCard spend={900} qualifiedContacts={3} />);
-    expect(screen.getByText("$300.00")).toBeTruthy();
-    expect(screen.getByText(/Above the \$200.00 benchmark/)).toBeTruthy();
+    expect(screen.getByText(/AED\s300\.00/)).toBeTruthy();
+    expect(screen.getByText(/Above the AED\s200\.00 benchmark/)).toBeTruthy();
     expect(container.querySelector(".tt-kpi-over")).not.toBeNull();
   });
   it("is within the benchmark at or below US$200", () => {

@@ -1,6 +1,6 @@
 import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson, tokenRequest } from "./http";
-import type { AdAccount, AdPlatformConnector, CampaignInfo, ConnectionContext, FetchLike } from "./types";
+import { isoDate, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
 
 // Meta Marketing API insights. Built but switched off by default (META_ENABLED=false): Meta tagging is off for this release.
@@ -28,6 +28,7 @@ type MetaAd = {
   id: string;
   name: string;
   campaign_id: string;
+  created_time?: string;
   /** A fb.me link that shows the ad as people see it, without signing in. */
   preview_shareable_link?: string;
   /** Delivery status, which includes the ad set's and campaign's (ACTIVE, PAUSED, ADSET_PAUSED, ARCHIVED, …). */
@@ -84,8 +85,8 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
 
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const [campaigns, ads] = await Promise.all([
-      getAll<{ id: string; name: string; status: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/campaigns?fields=id,name,status&limit=200`),
-      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,effective_status,preview_shareable_link,creative{url_tags,object_story_spec,asset_feed_spec,thumbnail_url,effective_object_story_id,instagram_permalink_url}&limit=200`),
+      getAll<{ id: string; name: string; status: string; start_time?: string; created_time?: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/campaigns?fields=id,name,status,start_time,created_time&limit=200`),
+      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,created_time,effective_status,preview_shareable_link,creative{url_tags,object_story_spec,asset_feed_spec,thumbnail_url,effective_object_story_id,instagram_permalink_url}&limit=200`),
     ]);
     // UTM tags come from the creative's url_tags and its landing links.
     const adTags = (a: MetaAd) => {
@@ -104,8 +105,9 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         id: c.id,
         name: c.name,
         status: c.status,
+        startedAt: isoDate(c.start_time ?? c.created_time),
         utmCampaigns: mergeUtm(...own.map(adTags)).campaign,
-        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content, preview: adPreview(a, ctx.accountId), status: a.effective_status ?? null })),
+        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content, preview: adPreview(a, ctx.accountId), status: a.effective_status ?? null, startedAt: isoDate(a.created_time) })),
       };
     });
   }
