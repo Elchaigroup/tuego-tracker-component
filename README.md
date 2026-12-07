@@ -102,10 +102,10 @@ The tracker runs at **https://tuego-tracker.200-141-4-102.sslip.io** (also https
 - `deploy/.env.production`: secrets, generated locally and copied once to the server with mode 600, never committed. The server copy is now the source of truth: add or change a secret with `deploy/set-secret.sh NAME` (hidden input), never by copying the local file over it.
 - `/etc/cron.d/tuego-tracker`: runs `deploy/cron-sync.sh` every 30 minutes (log: `/var/log/tuego-tracker-sync.log`).
 
-Deploy a new version from the repo root on the Mac:
+Deploy a new version from the repo root on the Mac. It builds the new image, migrates with it while the old app keeps running, then restarts: the app reads every brand's schema, so a new brand's schema must exist before the new code starts.
 
 ```bash
-git archive HEAD | ssh tuego-vps 'tar -x -C /opt/tuego-tracker' && ssh tuego-vps 'cd /opt/tuego-tracker/deploy && docker compose --env-file .env.production up -d --build && docker compose --env-file .env.production run --rm -T web pnpm --filter @tuego/web exec tsx scripts/migrate.ts'
+git archive HEAD | ssh tuego-vps 'tar -x -C /opt/tuego-tracker' && ssh tuego-vps 'cd /opt/tuego-tracker/deploy && docker compose --env-file .env.production build web && docker compose --env-file .env.production run --rm -T web pnpm --filter @tuego/web exec tsx scripts/migrate.ts && docker compose --env-file .env.production up -d'
 ```
 
 **Preview deployments.** The tuego.ai site also accepts `https://tuego-marketing-page-*-info-17855782s-projects.vercel.app` (`*` matches letters, digits and hyphens only). Enquiries from a pattern origin are test records: tagged "Test (preview)", hidden from the enquiry list unless "Test records" is set to include, and never counted in reporting. Delete them with:
@@ -151,15 +151,17 @@ Needs `ANTHROPIC_API_KEY` (Claude API, billed per use in the Anthropic Console; 
 - Language: each analysis and answer is written in the language of whoever started it and translated into the other (`AGENT_TRANSLATE_MODEL`, default `claude-sonnet-5-5`, about $0.10 a report), so the EN / IT switch covers everything. Ids, ratings, numbers and names are copied from the original (`server/agent/translate.ts`).
 - Provider code is confined to `server/agent/engine.ts`, so another model provider can be added behind `runAgent`.
 
-## Brands (TUEGO, Center AI Vision)
+## Brands (TUEGO, Center AI Vision, NFC)
 
 The brand name in the header is a switcher. Every page, export, analysis and Ask question is for the brand selected there (a cookie), and brands never mix:
 
-- Each brand's data is in its own Postgres schema: TUEGO in `public`, Center AI Vision in `cav` (`src/lib/brands.ts`). `scripts/migrate.ts` creates the schema and applies the same migrations to it (history in `drizzle_cav`). Reviewers and sign-in are shared and live in `public`.
+- Each brand's data is in its own Postgres schema: TUEGO in `public`, Center AI Vision in `cav`, NFC in `nfc` (`src/lib/brands.ts`). `scripts/migrate.ts` creates each schema and applies the same migrations to it (history in `drizzle_cav`, `drizzle_nfc`). Reviewers and sign-in are shared and live in `public`.
 - Ad accounts are connected per brand: select the brand, then Settings → Connect. A login that already sees the other brand's account can be reused without signing in again: `pnpm --filter @tuego/web exec tsx scripts/share-connection.ts --from tuego --to cav --platform google_ads --account 144-472-3405`.
-- Per-brand settings use the brand's prefix: `CAV_GA4_PROPERTY_ID`, `CAV_GOOGLE_ADS_AD_ACCOUNT_ID`, `CAV_META_AD_ACCOUNT_ID`, `CAV_LINKEDIN_AD_ACCOUNT_ID`. The GA4 service account must be a Viewer on each brand's property.
+- Per-brand settings use the brand's prefix: `CAV_GA4_PROPERTY_ID`, `CAV_GOOGLE_ADS_AD_ACCOUNT_ID`, `CAV_META_AD_ACCOUNT_ID`, `CAV_LINKEDIN_AD_ACCOUNT_ID`; NFC's are `NFC_GA4_PROPERTY_ID`, `NFC_GOOGLE_ADS_AD_ACCOUNT_ID` and so on. The GA4 service account must be a Viewer on each brand's property.
 - A brand's website posts enquiries with its own site key: `pnpm site:create --brand cav --slug <domain> --name "Center AI Vision site" --origin https://<domain>`. The ingest endpoint finds the brand from the key. Center AI Vision's form posts `"form": "gpu_capacity"` (docs/ingest-contract.md); its request (GPUs, count, duration, start, organisation type) shows on the enquiry list and detail, and in the report's enquiry quality by organisation type, GPU and duration.
-- The cron sync and the morning analysis cover every brand (`/api/cron/agent?brand=cav` for one).
+- The cron sync covers every brand. The morning analysis covers every brand except NFC's, below (`/api/cron/agent?brand=cav` for one).
+- **NFC's morning analysis is switched off** (`morningAnalysis: false` in `src/lib/brands.ts`), so the paid daily Claude run is not spent on an empty dashboard. While it is off, `/api/cron/agent?brand=nfc` or "Run analysis now" still runs it by hand.
+- **Before NFC goes live** (its website forms or ad accounts are connected): delete the `morningAnalysis: false` line so NFC gets the 05:00 analysis like the other brands, and add `"nfc"` to the expected lists in `test/brands.test.ts`.
 - To add a brand: add it to `src/lib/brands.ts`, deploy (migrations create its schema), then connect its accounts.
 
 ## Matching and metrics
