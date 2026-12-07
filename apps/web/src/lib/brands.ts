@@ -21,6 +21,8 @@ export interface Brand {
   website: string;
   /** Logo image under public/ for the header and report cover; null uses the built-in TUEGO mark. */
   logo: string | null;
+  /** False keeps the brand out of the paid 05:00 analysis (Claude API), e.g. while it has no data yet. Default true. */
+  morningAnalysis?: boolean;
 }
 
 export const BRANDS = [
@@ -44,6 +46,19 @@ export const BRANDS = [
     website: "the Center AI Vision website form",
     logo: "/brands/cav.png",
   },
+  {
+    id: "nfc",
+    name: "NFC",
+    short: "nfc",
+    schema: "nfc",
+    envPrefix: "NFC_",
+    about: "NFC, which helps UAE dealers with unsold premium cars compare the local offer with what they could net in other markets (e.g. Saudi Arabia) and connects them with buyers who asked for that car; in its first pilot, ad platforms not set yet",
+    website: "the NFC website forms",
+    logo: "/brands/nfc.png",
+    // Off while NFC has no ad spend or enquiries, so the daily run is not paid for an empty dashboard.
+    // Turn on (delete this line) once NFC's forms or ad accounts are connected. See README → Brands.
+    morningAnalysis: false,
+  },
 ] as const satisfies readonly Brand[];
 
 export type BrandId = (typeof BRANDS)[number]["id"];
@@ -56,6 +71,12 @@ export function isBrandId(v: unknown): v is BrandId {
 
 export function brandById(id: string | null | undefined): Brand {
   return BRANDS.find((b) => b.id === id) ?? BRANDS[0];
+}
+
+/** Brands the morning analysis runs for: the one named in ?brand= (even if switched off), else every brand with it on. */
+export function morningAnalysisBrands(wanted: string | null): BrandId[] {
+  if (isBrandId(wanted)) return [wanted];
+  return BRANDS.map((b) => b.id).filter((id) => brandById(id).morningAnalysis !== false);
 }
 
 /** A brand's own setting: CAV_GA4_PROPERTY_ID for Center AI Vision, GA4_PROPERTY_ID for TUEGO. */
