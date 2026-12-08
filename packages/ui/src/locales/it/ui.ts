@@ -12,6 +12,8 @@ export const UI: Dictionary = {
   "Historical tracker reference": "Riferimento storico del tracker",
   "Historical tracker amount: {amount}. Campaign targets require separate approval.": "Valore storico del tracker pari a {amount}. Gli obiettivi vanno approvati per ciascuna campagna.",
   "Cost per qualified contact is unavailable when there are no qualified contacts.": "Il costo per qualificato non è calcolabile senza contatti qualificati.",
+  "Not reported by this platform": "Dato non fornito da questa piattaforma",
+  "No GA4 sessions with this campaign's utm tags": "Nessuna sessione GA4 con i tag utm di questa campagna",
   "Cost per qualified enquiry = spend ÷ unique qualified contacts. A dash means the metric is unavailable.": "Il costo per qualificato è la spesa divisa per i contatti unici qualificati. Il trattino indica un dato non disponibile.",
   "{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates": "{from} – {to} · variazioni rispetto a {prevFrom} – {prevTo} · richieste in ora di Dubai",
   "All platforms. Enquiries are matched by paid source, campaign and creative tags.": "Tutte le piattaforme. Abbinamento per sorgente a pagamento, tag campagna e tag creatività.",

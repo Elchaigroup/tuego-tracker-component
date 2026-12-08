@@ -73,7 +73,7 @@ describe("TikTok connector", () => {
       const page = Number(url.searchParams.get("page"));
       const row = (day: string, ad: string, spend: string) => ({
         dimensions: { ad_id: ad, stat_time_day: `${day} 00:00:00` },
-        metrics: { campaign_id: "1", campaign_name: "TUEGO UAE Video", ad_name: `Ad ${ad}`, currency: "AED", spend, impressions: "1000", clicks: "20", conversion: "1", video_play_actions: "400" },
+        metrics: { campaign_id: "1", campaign_name: "TUEGO UAE Video", ad_name: `Ad ${ad}`, currency: "AED", spend, impressions: "1000", clicks: "20", total_landing_page_view: "15", conversion: "1", video_play_actions: "400" },
       });
       if (url.searchParams.get("start_date") === "2026-11-01") {
         return ok({ list: page === 1 ? [row("2026-11-20", "11", "50.5")] : [row("2026-11-21", "11", "0"), { ...row("2026-11-22", "12", "0"), metrics: { ...row("x", "12", "0").metrics, impressions: "0", clicks: "0" } }], page_info: { page, total_page: 2 } });
@@ -82,8 +82,8 @@ describe("TikTok connector", () => {
     });
     const rows = await createTikTokConnector({ ...config, fetch: impl }).fetchDailyInsights(ctx, { from: "2026-11-01", to: "2026-12-03" });
     expect(rows).toEqual([
-      { platform: "tiktok", date: "2026-11-20", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 50.5, currency: "AED", impressions: 1000, clicks: 20, videoViews: 400, conversions: 1 },
-      { platform: "tiktok", date: "2026-11-21", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 0, currency: "AED", impressions: 1000, clicks: 20, videoViews: 400, conversions: 1 },
+      { platform: "tiktok", date: "2026-11-20", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 50.5, currency: "AED", impressions: 1000, clicks: 20, outboundClicks: 20, landingPageViews: 15, videoViews: 400, conversions: 1 },
+      { platform: "tiktok", date: "2026-11-21", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 0, currency: "AED", impressions: 1000, clicks: 20, outboundClicks: 20, landingPageViews: 15, videoViews: 400, conversions: 1 },
     ]);
     const windows = calls.map((c) => [c.url.searchParams.get("start_date"), c.url.searchParams.get("end_date")]);
     expect(windows).toContainEqual(["2026-11-01", "2026-11-30"]);
@@ -104,6 +104,7 @@ describe("TikTok connector", () => {
     expect([
       ttStatus("ENABLE", "AD_STATUS_DELIVERY_OK"), ttStatus("DISABLE", "AD_STATUS_DISABLE"), ttStatus("ENABLE", "AD_STATUS_CAMPAIGN_DISABLE"),
       ttStatus("DISABLE", "CAMPAIGN_STATUS_DELETE"), ttStatus("ENABLE", "AD_STATUS_NOT_START"), ttStatus("ENABLE", "AD_STATUS_BALANCE_EXCEED"),
-    ]).toEqual(["ACTIVE", "PAUSED", "PAUSED", "REMOVED", "PENDING", "AD_STATUS_BALANCE_EXCEED"]);
+      ttStatus("ENABLE", "AD_STATUS_DONE"),
+    ]).toEqual(["ACTIVE", "PAUSED", "PAUSED", "REMOVED", "PENDING", "AD_STATUS_BALANCE_EXCEED", "COMPLETED"]);
   });
 });

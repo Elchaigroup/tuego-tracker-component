@@ -48,6 +48,7 @@ export function ttStatus(operation?: string, secondary?: string): string | null 
   if ((operation ?? "").toUpperCase() === "DISABLE" || s.endsWith("_DISABLE")) return "PAUSED";
   if (s.endsWith("_DELIVERY_OK") || s.endsWith("_ENABLE") || (!s && (operation ?? "").toUpperCase() === "ENABLE")) return "ACTIVE";
   if (s.includes("NOT_START") || s.includes("REVIEW") || s.includes("AUDIT")) return "PENDING";
+  if (s.endsWith("_DONE") || s.endsWith("_TIME_DONE")) return "COMPLETED";
   return s || (operation ? operation.toUpperCase() : null);
 }
 
@@ -122,7 +123,7 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
           report_type: "BASIC",
           data_level: "AUCTION_AD",
           dimensions: ["ad_id", "stat_time_day"],
-          metrics: ["campaign_id", "campaign_name", "ad_name", "currency", "spend", "impressions", "clicks", "conversion", "video_play_actions"],
+          metrics: ["campaign_id", "campaign_name", "ad_name", "currency", "spend", "impressions", "clicks", "total_landing_page_view", "conversion", "video_play_actions"],
           start_date: start,
           end_date: end,
         })),
@@ -141,6 +142,9 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
         currency: r.metrics.currency ? String(r.metrics.currency) : "USD",
         impressions: num(r.metrics.impressions),
         clicks: num(r.metrics.clicks),
+        // TikTok's clicks are destination clicks: each one leaves TikTok for the ad's landing page.
+        outboundClicks: num(r.metrics.clicks),
+        landingPageViews: num(r.metrics.total_landing_page_view),
         videoViews: num(r.metrics.video_play_actions),
         conversions: num(r.metrics.conversion),
       }))

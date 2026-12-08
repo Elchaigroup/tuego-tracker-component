@@ -199,6 +199,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
         currency: r.customer.currencyCode ?? "USD",
         impressions: num(r.metrics.impressions),
         clicks: num(r.metrics.clicks),
+        outboundClicks: num(r.metrics.clicks), // a Google Ads click goes to the ad's landing page
         videoViews: num(r.metrics.videoTrueviewViews),
         conversions: num(r.metrics.conversions),
       }));
