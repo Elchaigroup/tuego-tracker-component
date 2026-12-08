@@ -85,9 +85,13 @@ export function resolvePaidCampaign<T>(
   return creative ? index.get(JSON.stringify([key, creative])) ?? null : null;
 }
 
-/** An unavailable source value makes the aggregate unavailable. */
+/**
+ * Adds a count that some rows may not report. A row without the value is skipped, so one missing day never blanks
+ * the total; the total is null only when no row reported the value at all (the platform doesn't report it).
+ */
 export function addObservedCount(total: number | null | undefined, value: number | null | undefined): number | null {
-  return total === null || value == null ? null : (total ?? 0) + value;
+  if (value == null) return total ?? null;
+  return (total ?? 0) + value;
 }
 
 /** Spend ÷ unique qualified contacts. Null when there are no qualified contacts (undefined cost). */

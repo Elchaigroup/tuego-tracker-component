@@ -208,6 +208,18 @@ it("distinguishes a measured zero from unavailable delivery and session counts",
     insight({ creativeId: "cr2", impressions: 20, outboundClicks: 4 }),
   ], [], undefined, [{ utmSource: "linkedin", utmMedium: "paid_social", utmCampaign: "tuego_launch", utmContent: "video_a", sessions: 0 }]);
   const campaign = report.campaigns[0]!;
-  expect(campaign).toMatchObject({ outboundClicks: 4, landingPageViews: null, measuredSessions: 0, costPerQualified: null });
+  expect(campaign).toMatchObject({ outboundClicks: 4, landingPageViews: 0, measuredSessions: 0, costPerQualified: null });
   expect(campaign.creatives.find((creative) => creative.creativeId === "cr2")?.measuredSessions).toBeNull();
+  // cr2 never reported landing page views; the campaign total still shows what cr1 reported.
+  expect(campaign.creatives.find((creative) => creative.creativeId === "cr2")?.landingPageViews).toBeNull();
+});
+
+it("never blanks a total because one day is missing a value", () => {
+  const report = buildPerformanceReport([
+    insight({ impressions: 100, outboundClicks: 7, landingPageViews: 5 }),
+    insight({ impressions: 50, outboundClicks: undefined, landingPageViews: undefined }),
+    insight({ impressions: 80, outboundClicks: 3, landingPageViews: 2 }),
+  ], []);
+  expect(report.campaigns[0]).toMatchObject({ outboundClicks: 10, landingPageViews: 7 });
+  expect(report.totals).toMatchObject({ outboundClicks: 10, landingPageViews: 7 });
 });
