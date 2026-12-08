@@ -209,9 +209,22 @@ it("distinguishes a measured zero from unavailable delivery and session counts",
   ], [], undefined, [{ utmSource: "linkedin", utmMedium: "paid_social", utmCampaign: "tuego_launch", utmContent: "video_a", sessions: 0 }]);
   const campaign = report.campaigns[0]!;
   expect(campaign).toMatchObject({ outboundClicks: 4, landingPageViews: 0, measuredSessions: 0, costPerQualified: null });
-  expect(campaign.creatives.find((creative) => creative.creativeId === "cr2")?.measuredSessions).toBeNull();
+  // GA4 is connected and cr2 is tagged: no sessions reached it, which is 0, not unknown.
+  expect(campaign.creatives.find((creative) => creative.creativeId === "cr2")?.measuredSessions).toBe(0);
   // cr2 never reported landing page views; the campaign total still shows what cr1 reported.
   expect(campaign.creatives.find((creative) => creative.creativeId === "cr2")?.landingPageViews).toBeNull();
+});
+
+it("shows 0, not a dash, for a campaign with no delivery on a platform that reports the metric", () => {
+  const report = buildPerformanceReport([
+    insight({ platform: "tiktok", metadataOnly: true }),
+    insight({ platform: "google_ads", campaignId: "g1", metadataOnly: true }),
+  ], []);
+  const tiktok = report.campaigns.find((c) => c.platform === "tiktok")!;
+  const google = report.campaigns.find((c) => c.platform === "google_ads")!;
+  expect(tiktok).toMatchObject({ clicks: 0, outboundClicks: 0, landingPageViews: 0, measuredSessions: null });
+  expect(tiktok.creatives[0]).toMatchObject({ outboundClicks: 0, landingPageViews: 0 });
+  expect(google).toMatchObject({ outboundClicks: 0, landingPageViews: null }); // Google doesn't report landing page views
 });
 
 it("never blanks a total because one day is missing a value", () => {

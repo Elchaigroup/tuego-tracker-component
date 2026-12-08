@@ -317,6 +317,22 @@ function finish(b: Bucket): PerformanceMetrics {
  * and compute cost per qualified enquiry = spend ÷ unique qualified contacts.
  * A contact is qualified for a row when any of its enquiries in that row is qualified.
  */
+/** Platforms that report each optional count. On those, a campaign or ad with no delivery in the range shows 0, not a dash. */
+export const REPORTED_BY: Record<"outboundClicks" | "landingPageViews", ReadonlySet<Platform>> = {
+  outboundClicks: new Set<Platform>(["linkedin", "google_ads", "meta", "microsoft_ads", "tiktok"]),
+  landingPageViews: new Set<Platform>(["meta", "tiktok"]),
+};
+
+function zeroWhereReported(m: PerformanceMetrics, platform: Platform, tagged: boolean, hasTraffic: boolean): PerformanceMetrics {
+  return {
+    ...m,
+    outboundClicks: m.outboundClicks ?? (REPORTED_BY.outboundClicks.has(platform) ? 0 : null),
+    landingPageViews: m.landingPageViews ?? (REPORTED_BY.landingPageViews.has(platform) ? 0 : null),
+    // GA4 is connected and the ad carries utm tags, but nobody arrived in this range: that is 0 sessions.
+    measuredSessions: m.measuredSessions ?? (hasTraffic && tagged ? 0 : null),
+  };
+}
+
 export function buildPerformanceReport(
   insights: InsightRow[],
   enquiries: EnquiryRow[],
@@ -442,9 +458,11 @@ export function buildPerformanceReport(
     totals.clicks += acc.bucket.clicks;
     totals.videoViews += acc.bucket.videoViews;
     totals.conversions += acc.bucket.conversions;
+    const platform = acc.meta.platform;
+    const hasTraffic = traffic.length > 0;
     return {
       ...acc.meta,
-      ...finish(acc.bucket),
+      ...zeroWhereReported(finish(acc.bucket), platform, acc.meta.utmCampaign != null, hasTraffic),
       creatives: [...acc.creatives.values()]
         .map((c) => ({
           creativeId: c.creativeId,
@@ -453,7 +471,7 @@ export function buildPerformanceReport(
           preview: c.preview ?? null,
           status: c.status ?? null,
           dates: c.dates ?? null,
-          ...finish(c.bucket),
+          ...(c.creativeId ? zeroWhereReported(finish(c.bucket), platform, c.utmContent != null, hasTraffic) : finish(c.bucket)),
         }))
         .sort((a, b) => b.spend - a.spend),
     };

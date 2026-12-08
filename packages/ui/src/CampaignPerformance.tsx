@@ -126,7 +126,7 @@ function Row({ name, m, currency, nested, t }: { name: ReactNode; m: Metrics; cu
       <td>{formatMoney(m.spend, currency)}</td>
       <td>{formatInt(m.impressions)}</td>
       <td>{formatInt(m.clicks)}</td>
-      <td>{formatPct(ctr(m.clicks, m.impressions))}</td>
+      <td>{formatPct(ctr(m.clicks, m.impressions) ?? 0)}</td>
       <td>{orWhy(m.outboundClicks, t("Not reported by this platform"))}</td>
       <td>{orWhy(m.landingPageViews, t("Not reported by this platform"))}</td>
       <td>{formatInt(m.videoViews)}</td>
