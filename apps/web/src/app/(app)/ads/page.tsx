@@ -133,7 +133,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const statusHref = (st: "open" | "closed") =>
     `/ads?${new URLSearchParams({ ...rangeQuery, ...(platform ? { platform } : {}), ...(st === "closed" ? { status: st } : {}) })}#campaigns`;
 
-  const ctr = m.impressions ? m.clicks / m.impressions : null;
+  const ctr = m.impressions ? m.clicks / m.impressions : 0;
   const kpis: Kpi[] = [
     { label: t("Spend"), value: money(m.spend), change: pctChange(m.spend, b.spend), lowerIsBetter: true },
     { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(m.impressions, b.impressions) },

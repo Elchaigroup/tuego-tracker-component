@@ -53,7 +53,7 @@ export function PlatformCard({
           ? [
               { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(m.impressions, b?.impressions ?? null) },
               { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(m.clicks, b?.clicks ?? null) },
-              { label: "CTR", value: formatPct(ratio(m.clicks, m.impressions)) },
+              { label: "CTR", value: formatPct(ratio(m.clicks, m.impressions) ?? 0) },
               { label: t("Video views"), value: formatInt(m.videoViews) },
               { label: t("Platform conversions"), value: formatInt(Math.round(m.platformConversions)) },
               {

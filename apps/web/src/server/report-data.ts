@@ -31,7 +31,7 @@ const div = (a: number, b: number) => (b > 0 ? a / b : null);
 
 export function derive(m: Pick<PerformanceMetrics, "spend" | "impressions" | "clicks" | "videoViews" | "enquiries" | "uniqueContacts" | "qualifiedContacts">): DerivedMetrics {
   return {
-    ctr: div(m.clicks, m.impressions),
+    ctr: div(m.clicks, m.impressions) ?? 0, // no impressions in the period: 0%, not a dash
     cpc: div(m.spend, m.clicks),
     cpm: m.impressions > 0 ? (m.spend / m.impressions) * 1000 : null,
     costPerView: div(m.spend, m.videoViews),
