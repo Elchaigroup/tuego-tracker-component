@@ -115,6 +115,10 @@
 .tt-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 0.9rem; }
 .tt-dl dt { color: var(--tt-muted); }
 .tt-dl dd { margin: 0; overflow-wrap: anywhere; }
+/* Connector cards are narrow: label above value, so a long label (e.g. Italian) never squeezes the value into a sliver. */
+.tt-connector .tt-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.tt-connector .tt-dl dd { margin-bottom: 8px; overflow-wrap: break-word; word-break: normal; }
+.tt-connector .tt-dl dd:last-child { margin-bottom: 0; }
 .tt-review { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
 .tt-checklist { margin: 0 0 12px; padding-left: 18px; color: var(--tt-muted); font-size: 0.88rem; }
 .tt-audit { margin: 0; padding-left: 18px; font-size: 0.88rem; display: grid; gap: 6px; }

@@ -84,7 +84,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       <section id="sources">
         <h2 className="tt-h2" style={{ marginBottom: 10 }}>{t("Data sources")}</h2>
-        <div className="grid">
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
           {PLATFORMS.map((p) => {
             const c = connections.find((x) => x.platform === p) ?? null;
             const last = jobs.find((j) => (j.params as { platform?: string } | null)?.platform === p);
