@@ -2,7 +2,9 @@ import { trailingRange } from "@tuego/core";
 import { getDb } from "@/db/client";
 import { BRANDS } from "@/lib/brands";
 import { env } from "@/lib/env";
+import { isHr } from "@/lib/hr";
 import { syncAnalytics } from "@/server/analytics";
+import { purgeOldApplicants } from "@/server/hr/applicants";
 import { pruneRateLimits } from "@/server/rate-limit";
 import { DbSyncService } from "@/server/sync-service";
 
@@ -25,5 +27,6 @@ export async function GET(req: Request) {
     await pruneRateLimits(db);
     out.push(...jobs.map((j) => ({ brand: brand.id, id: j.id, status: j.status, error: j.error, result: j.result })));
   }
+  if (isHr()) await purgeOldApplicants(getDb());
   return Response.json({ jobs: out });
 }

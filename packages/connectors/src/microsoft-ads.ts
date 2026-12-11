@@ -281,6 +281,7 @@ export function createMicrosoftAdsConnector(config: MicrosoftAdsConfig): AdPlatf
         currency: r.CurrencyCode || "USD",
         impressions: amount(r.Impressions),
         clicks: amount(r.Clicks),
+        outboundClicks: amount(r.Clicks), // a Microsoft Advertising click goes to the ad's landing page
         videoViews: 0,
         conversions: amount(r.ConversionsQualified),
       }));

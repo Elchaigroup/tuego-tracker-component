@@ -25,7 +25,7 @@ export interface Brand {
   morningAnalysis?: boolean;
 }
 
-export const BRANDS = [
+const TRACKER_BRANDS = [
   {
     id: "tuego",
     name: "TUEGO",
@@ -74,9 +74,27 @@ export const BRANDS = [
   },
 ] as const satisfies readonly Brand[];
 
-export type BrandId = (typeof BRANDS)[number]["id"];
+/** The HR tracker's only brand: a separate deployment with its own database (deploy/hr-elchai), so it can use `public`. */
+const HR_BRANDS = [
+  {
+    id: "hr",
+    name: "HR Elchai",
+    short: "hr-elchai",
+    schema: "public",
+    envPrefix: "",
+    about: "Elchai Group's hiring: job adverts that bring in applications from candidates, not sales leads",
+    website: "Elchai Group's job application forms",
+    logo: null,
+  },
+] as const satisfies readonly Brand[];
 
-export const DEFAULT_BRAND: BrandId = "tuego";
+export type BrandId = (typeof TRACKER_BRANDS)[number]["id"] | (typeof HR_BRANDS)[number]["id"];
+
+/** The brands of this deployment. TRACKER_INSTANCE=hr makes it the HR tracker; anything else is the main tracker. */
+export const BRANDS: readonly [Brand & { id: BrandId }, ...(Brand & { id: BrandId })[]] =
+  process.env.TRACKER_INSTANCE === "hr" ? HR_BRANDS : TRACKER_BRANDS;
+
+export const DEFAULT_BRAND: BrandId = BRANDS[0].id;
 
 export function isBrandId(v: unknown): v is BrandId {
   return typeof v === "string" && BRANDS.some((b) => b.id === v);

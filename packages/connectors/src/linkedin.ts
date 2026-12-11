@@ -168,7 +168,7 @@ export function createLinkedInConnector(config: LinkedInConfig): AdPlatformConne
           currency,
           impressions: num(e.impressions),
           clicks: num(e.clicks),
-          outboundClicks: e.landingPageClicks ?? null,
+          outboundClicks: num(e.landingPageClicks), // requested in every report; missing means 0
           videoViews: num(e.videoViews),
           conversions: num(e.externalWebsiteConversions),
         } satisfies DailyInsight;

@@ -199,8 +199,9 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
           currency: r.account_currency ?? "USD",
           impressions: num(r.impressions),
           clicks: num(r.clicks),
-          outboundClicks: actionCount(r.outbound_clicks, "outbound_click"),
-          landingPageViews: actionCount(actions, "landing_page_view"),
+          // Meta leaves an action out of the row when it didn't happen that day: missing means 0.
+          outboundClicks: actionCount(r.outbound_clicks, "outbound_click") ?? 0,
+          landingPageViews: actionCount(actions, "landing_page_view") ?? 0,
           ...(config.trackWebsiteRegistrations && {
             metaWebsiteRegistrations: actionCount(actions, "offsite_conversion.fb_pixel_complete_registration") ?? 0,
           }),
