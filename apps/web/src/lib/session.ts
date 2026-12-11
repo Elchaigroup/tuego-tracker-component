@@ -1,4 +1,5 @@
-import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/db/client";
 import { env } from "@/lib/env";
@@ -15,8 +16,12 @@ function internalUser(): CurrentUser {
   return { email: env.internalUserEmail(), name: "Internal", role: "admin" };
 }
 
+/** True on the public careers address (Caddy sets this header there). Nobody is ever signed in on it, even with sign-in off. */
+const onPublicSite = async () => (await headers()).has("x-public-site");
+
 /** The signed-in, active reviewer, or a redirect to /signin. */
 export async function requireUser(): Promise<CurrentUser> {
+  if (await onPublicSite()) notFound();
   if (env.authDisabled()) return internalUser();
   const session = await auth();
   const email = session?.user?.email?.toLowerCase();
@@ -34,6 +39,7 @@ export async function requireAdmin(): Promise<CurrentUser> {
 
 /** For route handlers: the current active reviewer or null. */
 export async function currentUser(): Promise<CurrentUser | null> {
+  if (await onPublicSite()) return null;
   if (env.authDisabled()) return internalUser();
   const session = await auth();
   const email = session?.user?.email?.toLowerCase();

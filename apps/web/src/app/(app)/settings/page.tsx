@@ -6,6 +6,7 @@ import { brandDb } from "@/lib/brand";
 import { schema } from "@/db/client";
 import { env, redirectUri } from "@/lib/env";
 import { getT } from "@/lib/i18n";
+import { isHr } from "@/lib/hr";
 import { requireUser } from "@/lib/session";
 import { ga4Status } from "@/server/analytics";
 import { listConnections, platformState } from "@/server/connections";
@@ -50,6 +51,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const { t } = await getT();
   const isAdmin = user.role === "admin";
+  const hr = isHr();
   const { db, brandId, brand } = await brandDb();
   const [reviewers, connections, jobs, campaigns, sites, ga4] = await Promise.all([
     // Reviewers (sign-in) are shared by every brand.
@@ -65,7 +67,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <div className="stack">
       <div>
         <h1>{t("Settings")}</h1>
-        <p className="tt-sub">{t("Ad accounts, GA4, website and campaign tags for {brand}. Reviewers are shared by every brand.", { brand: brand.name })}</p>
+        {!hr && <p className="tt-sub">{t("Ad accounts, GA4, website and campaign tags for {brand}. Reviewers are shared by every brand.", { brand: brand.name })}</p>}
       </div>
       {sp.error && <p className="banner banner-error">{t("Something went wrong: {error}.", { error: sp.error.replace(/_/g, " ") })}</p>}
       {sp.connected && (
@@ -74,16 +76,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {sp.synced === "ga4" && <p className="banner">{t("GA4 sync finished: {status}.", { status: t(sp.job ?? "") })}</p>}
       {sp.synced && sp.synced !== "ga4" && <p className="banner">{t("Sync finished: {status}.", { status: t(sp.job ?? "") })}</p>}
 
-      <ReviewerList
+      {!hr && <ReviewerList
         reviewers={reviewers}
         allowedDomain={env.allowedEmailDomain()}
         addAction={isAdmin ? addReviewerAction : undefined}
         toggleAction={isAdmin ? toggleReviewerAction : undefined}
         t={t}
-      />
+      />}
 
       <section id="sources">
         <h2 className="tt-h2" style={{ marginBottom: 10 }}>{t("Data sources")}</h2>
+        {hr && <p className="hr-mut" style={{ marginBottom: 12 }}>HR uses the same ad logins as marketing, kept up to date automatically. There is nothing to connect here: to renew a login, reconnect it in marketing.</p>}
         <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
           {PLATFORMS.map((p) => {
             const c = connections.find((x) => x.platform === p) ?? null;
@@ -95,13 +98,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   state={platformState(p, c)}
                   accountName={c?.accountName}
                   accountId={c?.accountId}
-                  connectedBy={c?.connectedBy}
-                  tokenExpiresAt={c?.tokenExpiresAt}
+                  connectedBy={hr ? (c ? "Marketing's connection" : null) : c?.connectedBy}
+                  tokenExpiresAt={hr ? null : c?.tokenExpiresAt}
                   lastSync={last ? { status: last.status, finishedAt: last.finishedAt, error: last.error, insightRows: (last.result as { insightRows?: number } | null)?.insightRows } : null}
-                  connectHref={isAdmin ? `/api/connect/${p}` : undefined}
+                  connectHref={isAdmin && !hr ? `/api/connect/${p}` : undefined}
                   syncAction={isAdmin ? syncNowAction : undefined}
-                  disconnectAction={isAdmin ? disconnectAction : undefined}
-                  note={`${t(NOTES[p]!)} ${t("Redirect URI: {uri}", { uri: redirectUri(p) })}`}
+                  disconnectAction={isAdmin && !hr ? disconnectAction : undefined}
+                  note={hr ? undefined : `${t(NOTES[p]!)} ${t("Redirect URI: {uri}", { uri: redirectUri(p) })}`}
                   t={t}
                 />
                 {isAdmin && c && (c.availableAccounts?.length ?? 0) > 1 && (
@@ -128,7 +131,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
             );
           })}
-          <AnalyticsStatusCard
+          {!hr && <AnalyticsStatusCard
             state={ga4.state}
             propertyId={ga4.propertyId}
             serviceAccountEmail={ga4.serviceAccountEmail}
@@ -140,11 +143,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             }
             syncAction={isAdmin ? syncAnalyticsAction : undefined}
             t={t}
-          />
+          />}
         </div>
       </section>
 
-      <section className="tt-card">
+      {!hr && <section className="tt-card">
         <h3 className="tt-h3">{t("Campaign matching")}</h3>
         <p className="tt-sub">
           {t("Status comes from each platform at the last sync (Active, Paused, or Ended for completed, archived or removed campaigns).")}{" "}
@@ -207,8 +210,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
         )}
-      </section>
+      </section>}
 
+      {!hr && <>
       <section className="tt-card">
         <div className="tt-panel-head">
           <h3 className="tt-h3">{t("Replies and team API")}</h3>
@@ -250,6 +254,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
       </section>
+      </>}
 
       <section className="tt-card">
         <h3 className="tt-h3">{t("Recent sync jobs")}</h3>

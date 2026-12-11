@@ -37,3 +37,12 @@ for (const brand of BRANDS) {
   rmSync(dir, { recursive: true, force: true });
   console.log(`Migrations applied (${brand.schema}, ${brand.name}).`);
 }
+
+// The HR tracker's own tables. Never created in the main tracker's database.
+if (process.env.TRACKER_INSTANCE === "hr") {
+  const hrFolder = new URL("../drizzle-hr", import.meta.url).pathname;
+  const c = postgres(url, { max: 1, onnotice: () => {} });
+  for (const f of readdirSync(hrFolder).filter((f) => f.endsWith(".sql")).sort()) await c.unsafe(readFileSync(path.join(hrFolder, f), "utf8"));
+  await c.end();
+  console.log("Migrations applied (HR).");
+}

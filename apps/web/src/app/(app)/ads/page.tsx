@@ -3,6 +3,7 @@ import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPer
 import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
 import { includesReportSource } from "@/lib/brands";
 import { brandDb } from "@/lib/brand";
+import { isHr } from "@/lib/hr";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
@@ -159,6 +160,10 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
     },
   ];
 
+  // HR: no enquiries here. Applicants per ad are on Results.
+  const hr = isHr();
+  if (hr) kpis.splice(4);
+
   const synced = sp.synced?.match(/^(\d+)of(\d+)$/);
   const spendSeries = platform ? (series.spendByPlatform[platform] ?? series.dates.map(() => 0)) : series.spend;
   const cardPlatforms = platform ? [platform] : shownPlatforms;
@@ -203,7 +208,9 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
       <KpiStrip
         items={kpis}
         caption={
-          platform
+          hr
+            ? "The Enquiries and Qualified columns below stay at 0 here. Applicants for each ad are under Results."
+            : platform
             ? t("{platform} only. Enquiries are matched by paid source, campaign and creative tags.", { platform: t(LABELS.platform[platform]) })
             : t("All platforms. Enquiries are matched by paid source, campaign and creative tags.")
         }
@@ -220,7 +227,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
               ? []
               : [
                   { key: "clicks", label: t("Clicks"), values: series.clicks },
-                  { key: "enquiries", label: t("Enquiries"), values: series.enquiries },
+                  ...(hr ? [] : [{ key: "enquiries", label: t("Enquiries"), values: series.enquiries }]),
                 ]),
           ]}
           t={t}
@@ -254,7 +261,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <div className="tt-panels" aria-label={t("Platforms")}>
-        {cardPlatforms.map((pl) => (
+        {!hr && cardPlatforms.map((pl) => (
           <PlatformCard key={pl} platform={pl} data={data} before={before} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} locale={locale} t={t} />
         ))}
       </div>
