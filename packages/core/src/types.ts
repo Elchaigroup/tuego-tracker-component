@@ -9,8 +9,9 @@ export type CompanySize = (typeof COMPANY_SIZES)[number];
 export const WORKFLOWS = ["hr_hiring", "technology_ai", "operations", "risk_governance", "other"] as const;
 export type Workflow = (typeof WORKFLOWS)[number];
 
-/** The forms that post enquiries: TUEGO's "Book a walkthrough" and Center AI Vision's GPU capacity request. */
-export const ENQUIRY_FORMS = ["walkthrough", "gpu_capacity"] as const;
+/** The forms that post enquiries: TUEGO's "Book a walkthrough", Center AI Vision's GPU capacity request, and NFC's
+ * dealer pilot application and buyer request (passed on by NFC's forms service). */
+export const ENQUIRY_FORMS = ["walkthrough", "gpu_capacity", "pilot_application", "buyer_request"] as const;
 export type EnquiryForm = (typeof ENQUIRY_FORMS)[number];
 
 /** Who is asking for GPU capacity (Center AI Vision form). */
@@ -30,11 +31,53 @@ export interface GpuCapacityDetails {
   notes: string | null;
 }
 
-export type EnquiryDetails = GpuCapacityDetails;
+/** An NFC dealer's pilot application. */
+export interface PilotApplicationDetails {
+  kind: "pilot_application";
+  licence_emirate: string | null;
+  cars_in_stock: number | null;
+  test_car: string | null;
+}
+
+/** An NFC buyer's request for a car. */
+export interface BuyerRequestDetails {
+  kind: "buyer_request";
+  make_and_model: string;
+  model_year_from: number | null;
+  model_year_to: number | null;
+  maximum_mileage_km: number | null;
+  spec_region: string | null;
+  budget_amount: number | null;
+  budget_currency: string | null;
+  delivery_country: string | null;
+}
+
+/** Stored as `details` on the enquiry; null on walkthroughs. GPU requests (stored before NFC) have no `kind`. */
+export type EnquiryDetails = GpuCapacityDetails | PilotApplicationDetails | BuyerRequestDetails;
+
+export const isGpuRequest = (d: EnquiryDetails): d is GpuCapacityDetails => !("kind" in d);
 
 /** One line for a GPU capacity request: "100 × H200 · 1–3 months · from 2027-01". */
 export function formatGpuRequest(d: Pick<GpuCapacityDetails, "gpu" | "gpu_count" | "duration" | "start">, fromWord = "from"): string {
   return [`${d.gpu_count} × ${d.gpu}`, d.duration, d.start ? `${fromWord} ${d.start}` : null].filter(Boolean).join(" · ");
+}
+
+/** One line for any request: the GPU line, "Dubai · 120 cars · Test car: Porsche 911", or "Porsche 911 · 2020–2023 · ≤ 40,000 km · GCC · AED 500,000 · → SA". */
+export function formatRequest(d: EnquiryDetails, fromWord = "from"): string {
+  if (isGpuRequest(d)) return formatGpuRequest(d, fromWord);
+  const n = (v: number) => v.toLocaleString("en-US");
+  const parts =
+    d.kind === "pilot_application"
+      ? [d.licence_emirate, d.cars_in_stock !== null ? `${n(d.cars_in_stock)} cars` : null, d.test_car]
+      : [
+          d.make_and_model,
+          d.model_year_from || d.model_year_to ? [d.model_year_from, d.model_year_to].filter(Boolean).join("–") : null,
+          d.maximum_mileage_km !== null ? `≤ ${n(d.maximum_mileage_km)} km` : null,
+          d.spec_region,
+          d.budget_amount !== null ? [d.budget_currency, n(d.budget_amount)].filter(Boolean).join(" ") : null,
+          d.delivery_country ? `→ ${d.delivery_country}` : null,
+        ];
+  return parts.filter((p) => p !== null && p !== "").join(" · ");
 }
 
 export const QUALIFICATION_STATUSES = ["new", "qualified", "not_qualified"] as const;
@@ -56,6 +99,12 @@ export const LABELS = {
     risk_governance: "Risk & governance",
     other: "Other",
   } satisfies Record<Workflow, string>,
+  form: {
+    walkthrough: "Walkthrough",
+    gpu_capacity: "GPU request",
+    pilot_application: "Dealer application",
+    buyer_request: "Buyer request",
+  } satisfies Record<EnquiryForm, string>,
   orgType: { university: "University", research_lab: "Research lab", company: "Company", other: "Other" } satisfies Record<OrgType, string>,
   status: { new: "New", qualified: "Qualified", not_qualified: "Not qualified" } satisfies Record<QualificationStatus, string>,
   followUp: { open: "Not contacted", contacted: "Contacted", completed: "Completed" } satisfies Record<FollowUpState, string>,

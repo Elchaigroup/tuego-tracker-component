@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, isNotNull, isNull, type SQL } from "drizzle-orm";
-import { LABELS, WORKFLOWS, formatGpuRequest, type Workflow } from "@tuego/core";
+import { LABELS, WORKFLOWS, formatRequest, isGpuRequest, type Workflow } from "@tuego/core";
 import { getDb, type Db } from "@/db/client";
 import { apiKeys, auditLog, enquiries, replyTemplates } from "@/db/schema";
 import { BRANDS, type Brand } from "@/lib/brands";
@@ -115,9 +115,9 @@ export function templateVars(
     full_name: full,
     company: e.company,
     role: e.role ?? "",
-    topic: e.workflow ? (LABELS.workflow[e.workflow as Workflow] ?? e.workflow) : e.details ? GPU_CAPACITY_LABEL : "",
+    topic: e.workflow ? (LABELS.workflow[e.workflow as Workflow] ?? e.workflow) : e.details ? (isGpuRequest(e.details) ? GPU_CAPACITY_LABEL : LABELS.form[e.details.kind]) : "",
     city: e.city ? (LABELS.city[e.city as keyof typeof LABELS.city] ?? e.city) : "",
-    request: e.details ? formatGpuRequest(e.details) : "",
+    request: e.details ? formatRequest(e.details) : "",
     brand: brand.name,
   };
 }
@@ -163,8 +163,8 @@ export function toApiEnquiry(e: Enquiry, templates: Template[], brand: Brand, si
     enquiry: {
       topic,
       topic_label: vars.topic,
-      message: e.improve ?? e.details?.notes ?? null,
-      /** The GPU capacity request (Center AI Vision); null for walkthroughs. */
+      message: e.improve ?? (e.details && isGpuRequest(e.details) ? e.details.notes : null),
+      /** The request in one line (GPU capacity, NFC dealer application or buyer request); null for walkthroughs. */
       request: vars.request || null,
       details: e.details ?? null,
       form: e.form,

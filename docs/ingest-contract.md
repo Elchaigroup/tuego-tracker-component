@@ -85,6 +85,20 @@ curl -i -X POST "$TRACKER_URL/api/ingest/enquiries" \
 
 (`test@example.com` makes this a test record, kept out of reporting.)
 
+## NFC dealer application and buyer request
+
+NFC's website sends its forms to NFC's own forms service, which passes each real (non-spam) form on to this endpoint,
+server to server, with NFC's site key and no `Origin` header. Same envelope as above; `form` is `pilot_application`
+or `buyer_request`, `site` is `nfcars.ai`, and `attribution` holds the ad tags the visitor arrived with.
+
+- `pilot_application` fields: `work_email` and `company` (the dealership) required; `full_name`, `phone`,
+  `licence_emirate`, `cars_in_stock`, `test_car` optional.
+- `buyer_request` fields: `work_email` (the buyer's email) and `make_and_model` required; `full_name`, `company`,
+  `phone`, `model_year_from`, `model_year_to`, `maximum_mileage_km`, `spec_region`, `budget_amount`, `budget_currency`,
+  `delivery_country` optional.
+
+A missing name or company is stored as an empty string. The request shows on the enquiry list and page as one line.
+
 ## Responses
 
 | Status | Body | Meaning |

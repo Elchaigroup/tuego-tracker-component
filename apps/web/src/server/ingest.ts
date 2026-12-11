@@ -180,8 +180,9 @@ export async function ingestEnquiry(
   // Spam and test records never change a real contact's details or its enquiry count.
   const isNoise = isSpam || isTest;
   const f = p.fields;
-  // The form-specific columns: TUEGO's walkthrough fills role/city/size/workflow; Center AI Vision's GPU capacity
-  // request leaves those null (role is optional) and stores what it asks for in `details`.
+  // The form-specific columns: TUEGO's walkthrough fills role/city/size/workflow; the other forms leave those null
+  // (role is optional) and store what they ask for in `details`.
+  const none = { city: null, companySize: null, workflow: null, improve: null };
   const formFields =
     p.form === "walkthrough"
       ? {
@@ -192,21 +193,45 @@ export async function ingestEnquiry(
           improve: p.fields.improve,
           details: null,
         }
-      : {
-          role: p.fields.role,
-          city: null,
-          companySize: null,
-          workflow: null,
-          improve: null,
-          details: {
-            org_type: p.fields.org_type,
-            gpu: p.fields.gpu,
-            gpu_count: p.fields.gpu_count,
-            duration: p.fields.duration,
-            start: p.fields.start,
-            notes: p.fields.notes,
-          } satisfies EnquiryDetails,
-        };
+      : p.form === "gpu_capacity"
+        ? {
+            ...none,
+            role: p.fields.role,
+            details: {
+              org_type: p.fields.org_type,
+              gpu: p.fields.gpu,
+              gpu_count: p.fields.gpu_count,
+              duration: p.fields.duration,
+              start: p.fields.start,
+              notes: p.fields.notes,
+            } satisfies EnquiryDetails,
+          }
+        : p.form === "pilot_application"
+          ? {
+              ...none,
+              role: null,
+              details: {
+                kind: "pilot_application",
+                licence_emirate: p.fields.licence_emirate,
+                cars_in_stock: p.fields.cars_in_stock,
+                test_car: p.fields.test_car,
+              } satisfies EnquiryDetails,
+            }
+          : {
+              ...none,
+              role: null,
+              details: {
+                kind: "buyer_request",
+                make_and_model: p.fields.make_and_model,
+                model_year_from: p.fields.model_year_from,
+                model_year_to: p.fields.model_year_to,
+                maximum_mileage_km: p.fields.maximum_mileage_km,
+                spec_region: p.fields.spec_region,
+                budget_amount: p.fields.budget_amount,
+                budget_currency: p.fields.budget_currency,
+                delivery_country: p.fields.delivery_country,
+              } satisfies EnquiryDetails,
+            };
   const now = (meta.now ?? new Date()).toISOString();
   const emailNormalized = normaliseEmail(f.work_email);
 

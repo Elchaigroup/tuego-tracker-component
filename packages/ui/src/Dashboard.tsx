@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LABELS, formatGpuRequest, type City, type CompanySize, type EnquiryDetails, type QualificationStatus, type Workflow } from "@tuego/core";
+import { LABELS, formatRequest, isGpuRequest, type City, type CompanySize, type EnquiryDetails, type QualificationStatus, type Workflow } from "@tuego/core";
 import { cx, formatDubaiDateTime, formatInt } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
@@ -620,7 +620,7 @@ export function LeadQualityList({
                 <span>
                   <StatusBadge status={l.status} t={t} />
                 </span>
-                <span>{l.city ? t(LABELS.city[l.city]) : l.details ? t(LABELS.orgType[l.details.org_type]) : "—"}</span>
+                <span>{l.city ? t(LABELS.city[l.city]) : l.details ? t(isGpuRequest(l.details) ? LABELS.orgType[l.details.org_type] : LABELS.form[l.details.kind]) : "—"}</span>
               </summary>
               <div className="tt-lead-body">
                 <dl className="tt-dl">
@@ -628,14 +628,18 @@ export function LeadQualityList({
                   <dd>{[l.fullName, l.role].filter(Boolean).join(" · ")}</dd>
                   {l.details ? (
                     <>
-                      <dt>{t("GPU request")}</dt>
-                      <dd>{formatGpuRequest(l.details, t("from|start month"))}</dd>
-                      <dt>{t("Organisation type")}</dt>
-                      <dd>{t(LABELS.orgType[l.details.org_type])}</dd>
-                      {l.details.notes && (
+                      <dt>{t(isGpuRequest(l.details) ? "GPU request" : LABELS.form[l.details.kind])}</dt>
+                      <dd>{formatRequest(l.details, t("from|start month"))}</dd>
+                      {isGpuRequest(l.details) && (
                         <>
-                          <dt>{t("Notes")}</dt>
-                          <dd className="tt-prewrap">{l.details.notes}</dd>
+                          <dt>{t("Organisation type")}</dt>
+                          <dd>{t(LABELS.orgType[l.details.org_type])}</dd>
+                          {l.details.notes && (
+                            <>
+                              <dt>{t("Notes")}</dt>
+                              <dd className="tt-prewrap">{l.details.notes}</dd>
+                            </>
+                          )}
                         </>
                       )}
                     </>

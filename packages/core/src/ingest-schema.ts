@@ -2,7 +2,8 @@ import { z } from "zod";
 import { CITIES, COMPANY_SIZES, ORG_TYPES, WORKFLOWS } from "./types";
 
 // The wire contract the brands' sites post to POST /api/ingest/enquiries. Keep it stable: the sites depend on it.
-// One form per `form` value: TUEGO's "walkthrough" and Center AI Vision's "gpu_capacity".
+// One form per `form` value: TUEGO's "walkthrough", Center AI Vision's "gpu_capacity", and NFC's "pilot_application"
+// and "buyer_request" (sent server to server by NFC's forms service).
 
 const optionalText = (max: number) =>
   z
@@ -90,7 +91,61 @@ export const gpuCapacityPayloadSchema = z.object({
   honeypot: envelope.honeypot,
 });
 
-export const enquiryPayloadSchema = z.discriminatedUnion("form", [walkthroughPayloadSchema, gpuCapacityPayloadSchema]);
+// NFC's forms may come without a name (and the buyer request without a company): stored as "".
+const optionalName = optionalText(200).transform((v) => v ?? "");
+const optionalCount = (max: number) => z.number().int().min(0).max(max).nullish().transform((v) => v ?? null);
+
+/** NFC's dealer pilot application. */
+export const pilotApplicationPayloadSchema = z.object({
+  submission_id: envelope.submission_id,
+  submitted_at: envelope.submitted_at,
+  site: envelope.site,
+  form: z.literal("pilot_application"),
+  fields: z.object({
+    full_name: optionalName,
+    work_email: z.string().trim().max(320).pipe(z.email()),
+    company: z.string().trim().min(1).max(200),
+    phone: optionalText(50),
+    licence_emirate: optionalText(60),
+    cars_in_stock: optionalCount(100_000),
+    test_car: optionalText(200),
+  }),
+  attribution: envelope.attribution,
+  consent: envelope.consent,
+  honeypot: envelope.honeypot,
+});
+
+/** NFC's buyer request. `work_email` is the buyer's email. */
+export const buyerRequestPayloadSchema = z.object({
+  submission_id: envelope.submission_id,
+  submitted_at: envelope.submitted_at,
+  site: envelope.site,
+  form: z.literal("buyer_request"),
+  fields: z.object({
+    full_name: optionalName,
+    work_email: z.string().trim().max(320).pipe(z.email()),
+    company: optionalName,
+    phone: optionalText(50),
+    make_and_model: z.string().trim().min(1).max(200),
+    model_year_from: optionalCount(2100),
+    model_year_to: optionalCount(2100),
+    maximum_mileage_km: optionalCount(2_000_000),
+    spec_region: optionalText(20),
+    budget_amount: z.number().positive().max(1e12).nullish().transform((v) => v ?? null),
+    budget_currency: optionalText(10),
+    delivery_country: optionalText(20),
+  }),
+  attribution: envelope.attribution,
+  consent: envelope.consent,
+  honeypot: envelope.honeypot,
+});
+
+export const enquiryPayloadSchema = z.discriminatedUnion("form", [
+  walkthroughPayloadSchema,
+  gpuCapacityPayloadSchema,
+  pilotApplicationPayloadSchema,
+  buyerRequestPayloadSchema,
+]);
 
 export type WalkthroughPayload = z.infer<typeof walkthroughPayloadSchema>;
 export type GpuCapacityPayload = z.infer<typeof gpuCapacityPayloadSchema>;
