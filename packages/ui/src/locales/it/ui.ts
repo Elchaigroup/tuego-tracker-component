@@ -96,6 +96,9 @@ export const UI: Dictionary = {
   "Repeat contact": "Contatto ricorrente",
   // Center AI Vision GPU capacity request
   "GPU request": "Richiesta GPU",
+  Walkthrough: "Dimostrazione",
+  "Dealer application": "Candidatura concessionario",
+  "Buyer request": "Richiesta acquirente",
   Request: "Richiesta",
   "Organisation type": "Tipo di organizzazione",
   Notes: "Note",

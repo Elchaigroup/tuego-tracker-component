@@ -4,7 +4,8 @@ import {
   LABELS,
   QUALIFICATION_STATUSES,
   WORKFLOW_FITS,
-  formatGpuRequest,
+  formatRequest,
+  isGpuRequest,
   type Enquiry,
 } from "@tuego/core";
 import { formatDubaiDateTime } from "./format";
@@ -65,14 +66,18 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
           )}
           {e.details ? (
             <>
-              <dt>{t("GPU request")}</dt>
-              <dd>{formatGpuRequest(e.details, t("from|start month"))}</dd>
-              <dt>{t("Organisation type")}</dt>
-              <dd>{t(LABELS.orgType[e.details.org_type])}</dd>
-              {e.details.notes && (
+              <dt>{t(isGpuRequest(e.details) ? "GPU request" : LABELS.form[e.details.kind])}</dt>
+              <dd>{formatRequest(e.details, t("from|start month"))}</dd>
+              {isGpuRequest(e.details) && (
                 <>
-                  <dt>{t("Notes")}</dt>
-                  <dd className="tt-prewrap">{e.details.notes}</dd>
+                  <dt>{t("Organisation type")}</dt>
+                  <dd>{t(LABELS.orgType[e.details.org_type])}</dd>
+                  {e.details.notes && (
+                    <>
+                      <dt>{t("Notes")}</dt>
+                      <dd className="tt-prewrap">{e.details.notes}</dd>
+                    </>
+                  )}
                 </>
               )}
             </>

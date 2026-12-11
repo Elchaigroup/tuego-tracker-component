@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LABELS, formatGpuRequest, type City, type CompanySize, type EnquiryDetails, type FollowUpState, type QualificationStatus, type Workflow } from "@tuego/core";
+import { LABELS, formatRequest, isGpuRequest, type City, type CompanySize, type EnquiryDetails, type FollowUpState, type QualificationStatus, type Workflow } from "@tuego/core";
 import { formatDubaiDateTime } from "./format";
 import { englishT, type Translate } from "./i18n";
 import { CampaignStatusBadge, StatusBadge } from "./StatusBadge";
@@ -94,8 +94,8 @@ export function EnquiryTable({ enquiries, getHref, renderLink, emptyMessage, ren
                 <td>
                   {e.details ? (
                     <>
-                      {formatGpuRequest(e.details, t("from|start month"))}
-                      <div className="tt-sub">{t(LABELS.orgType[e.details.org_type])}</div>
+                      {formatRequest(e.details, t("from|start month"))}
+                      <div className="tt-sub">{t(isGpuRequest(e.details) ? LABELS.orgType[e.details.org_type] : LABELS.form[e.details.kind])}</div>
                     </>
                   ) : (
                     <span className="tt-sub">—</span>
