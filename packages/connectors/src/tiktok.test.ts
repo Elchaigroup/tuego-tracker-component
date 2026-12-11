@@ -69,11 +69,12 @@ describe("TikTok connector", () => {
 
   it("reads the daily ad report in 30-day windows and across pages", async () => {
     const { impl, calls } = mock((url) => {
+      if (url.pathname.endsWith("/ad/get/") || url.pathname.endsWith("/adgroup/get/")) return ok({ list: [] });
       if (!url.pathname.endsWith("/report/integrated/get/")) return undefined;
       const page = Number(url.searchParams.get("page"));
       const row = (day: string, ad: string, spend: string) => ({
         dimensions: { ad_id: ad, stat_time_day: `${day} 00:00:00` },
-        metrics: { campaign_id: "1", campaign_name: "TUEGO UAE Video", ad_name: `Ad ${ad}`, currency: "AED", spend, impressions: "1000", clicks: "20", conversion: "1", video_play_actions: "400" },
+        metrics: { campaign_id: "1", campaign_name: "TUEGO UAE Video", ad_name: `Ad ${ad}`, currency: "AED", spend, impressions: "1000", clicks: "20", total_landing_page_view: "15", conversion: "1", video_play_actions: "400" },
       });
       if (url.searchParams.get("start_date") === "2026-11-01") {
         return ok({ list: page === 1 ? [row("2026-11-20", "11", "50.5")] : [row("2026-11-21", "11", "0"), { ...row("2026-11-22", "12", "0"), metrics: { ...row("x", "12", "0").metrics, impressions: "0", clicks: "0" } }], page_info: { page, total_page: 2 } });
@@ -82,14 +83,24 @@ describe("TikTok connector", () => {
     });
     const rows = await createTikTokConnector({ ...config, fetch: impl }).fetchDailyInsights(ctx, { from: "2026-11-01", to: "2026-12-03" });
     expect(rows).toEqual([
-      { platform: "tiktok", date: "2026-11-20", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 50.5, currency: "AED", impressions: 1000, clicks: 20, videoViews: 400, conversions: 1 },
-      { platform: "tiktok", date: "2026-11-21", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 0, currency: "AED", impressions: 1000, clicks: 20, videoViews: 400, conversions: 1 },
+      { platform: "tiktok", date: "2026-11-20", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 50.5, currency: "AED", impressions: 1000, clicks: 20, outboundClicks: 20, landingPageViews: 15, videoViews: 400, conversions: 1 },
+      { platform: "tiktok", date: "2026-11-21", campaignId: "1", campaignName: "TUEGO UAE Video", creativeId: "11", creativeName: "Ad 11", spend: 0, currency: "AED", impressions: 1000, clicks: 20, outboundClicks: 20, landingPageViews: 15, videoViews: 400, conversions: 1 },
     ]);
-    const windows = calls.map((c) => [c.url.searchParams.get("start_date"), c.url.searchParams.get("end_date")]);
+    const windows = calls.filter((c) => c.url.pathname.includes("/report/")).map((c) => [c.url.searchParams.get("start_date"), c.url.searchParams.get("end_date")]);
     expect(windows).toContainEqual(["2026-11-01", "2026-11-30"]);
     expect(windows).toContainEqual(["2026-12-01", "2026-12-03"]);
     expect(JSON.parse(calls[0]!.url.searchParams.get("dimensions")!)).toEqual(["ad_id", "stat_time_day"]);
     expect(calls[0]!.url.searchParams.get("data_level")).toBe("AUCTION_AD");
+  });
+
+  it("does not count landing page views as conversions", async () => {
+    const { impl } = mock((url) => {
+      if (url.pathname.endsWith("/ad/get/")) return ok({ list: [{ ad_id: "11", campaign_id: "1", adgroup_id: "g1" }, { ad_id: "12", campaign_id: "1", adgroup_id: "g2" }] });
+      if (url.pathname.endsWith("/adgroup/get/")) return ok({ list: [{ adgroup_id: "g1", optimization_goal: "TRAFFIC_LANDING_PAGE_VIEW" }, { adgroup_id: "g2", optimization_goal: "CONVERT" }] });
+      return ok({ list: ["11", "12"].map((ad) => ({ dimensions: { ad_id: ad, stat_time_day: "2026-12-08 00:00:00" }, metrics: { campaign_id: "1", spend: "9", clicks: "50", total_landing_page_view: "40", conversion: "40" } })) });
+    });
+    const rows = await createTikTokConnector({ ...config, fetch: impl }).fetchDailyInsights(ctx, { from: "2026-12-08", to: "2026-12-08" });
+    expect(rows.map((r) => [r.creativeId, r.landingPageViews, r.conversions])).toEqual([["11", 40, 0], ["12", 40, 40]]);
   });
 
   it("treats a non-zero code as an error even with HTTP 200", async () => {
@@ -104,6 +115,7 @@ describe("TikTok connector", () => {
     expect([
       ttStatus("ENABLE", "AD_STATUS_DELIVERY_OK"), ttStatus("DISABLE", "AD_STATUS_DISABLE"), ttStatus("ENABLE", "AD_STATUS_CAMPAIGN_DISABLE"),
       ttStatus("DISABLE", "CAMPAIGN_STATUS_DELETE"), ttStatus("ENABLE", "AD_STATUS_NOT_START"), ttStatus("ENABLE", "AD_STATUS_BALANCE_EXCEED"),
-    ]).toEqual(["ACTIVE", "PAUSED", "PAUSED", "REMOVED", "PENDING", "AD_STATUS_BALANCE_EXCEED"]);
+      ttStatus("ENABLE", "AD_STATUS_DONE"),
+    ]).toEqual(["ACTIVE", "PAUSED", "PAUSED", "REMOVED", "PENDING", "AD_STATUS_BALANCE_EXCEED", "COMPLETED"]);
   });
 });

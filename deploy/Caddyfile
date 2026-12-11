@@ -16,3 +16,62 @@
 		reverse_proxy web:3210
 	}
 }
+
+# HR Elchai: a separate deployment (deploy/hr-elchai) with its own app and database, behind the same shared login.
+hr-elchai.200-141-4-102.sslip.io {
+	encode zstd gzip
+
+	@public path /api/ingest/* /api/connect/*/callback /api/cron/* /api/v1/* /api/health /_next/static/*
+	handle @public {
+		reverse_proxy hr-web:3210
+	}
+
+	handle {
+		basic_auth {
+			{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+		}
+		reverse_proxy hr-web:3210
+	}
+}
+
+# The public careers site (same app as HR Elchai). Only the job pages and the application form are reachable here: pages are
+# read-only (GET), so no portal action can be called, and X-Public-Site makes the app refuse every portal page as well.
+# CAREERS_URL in /opt/hr-elchai/deploy/hr-elchai/.env.production holds the same address, for the job links.
+careers.elchaigroup.com, careers-elchai.200-141-4-102.sslip.io {
+	encode zstd gzip
+	request_body {
+		max_size 10MB
+	}
+
+	@send {
+		method POST
+		path /api/careers/apply /api/careers/visit
+	}
+	@read {
+		method GET HEAD
+		path / /roles /roles/* /_next/static/* /brands/elchai.svg /icon.png
+	}
+	# The address used before the real domain: send visitors on, keeping the link's tracking tags.
+	@old {
+		host careers-elchai.200-141-4-102.sslip.io
+		method GET HEAD
+		path / /roles /roles/*
+	}
+	handle @old {
+		redir https://careers.elchaigroup.com{uri} 302
+	}
+	handle @send {
+		reverse_proxy hr-web:3210 {
+			header_up X-Public-Site 1
+		}
+	}
+	handle @read {
+		rewrite / /roles
+		reverse_proxy hr-web:3210 {
+			header_up X-Public-Site 1
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

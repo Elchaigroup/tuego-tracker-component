@@ -114,6 +114,11 @@ type Metrics = Pick<
   "spend" | "impressions" | "clicks" | "videoViews" | "platformConversions" | "outboundClicks" | "landingPageViews" | "measuredSessions" | "walkthroughsHeld" | "enquiries" | "uniqueContacts" | "qualifiedContacts" | "costPerQualified"
 >;
 
+/** A count, or a dash that says on hover why there is no number. */
+function orWhy(value: number | null | undefined, why: string): ReactNode {
+  return value == null ? <span title={why} aria-label={why}>—</span> : formatInt(value);
+}
+
 function Row({ name, m, currency, nested, t }: { name: ReactNode; m: Metrics; currency: string; nested?: boolean; t: Translate }) {
   return (
     <tr className={cx(nested && "tt-row-nested")}>
@@ -121,12 +126,12 @@ function Row({ name, m, currency, nested, t }: { name: ReactNode; m: Metrics; cu
       <td>{formatMoney(m.spend, currency)}</td>
       <td>{formatInt(m.impressions)}</td>
       <td>{formatInt(m.clicks)}</td>
-      <td>{formatPct(ctr(m.clicks, m.impressions))}</td>
-      <td>{formatInt(m.outboundClicks)}</td>
-      <td>{formatInt(m.landingPageViews)}</td>
+      <td>{formatPct(ctr(m.clicks, m.impressions) ?? 0)}</td>
+      <td>{orWhy(m.outboundClicks, t("Not reported by this platform"))}</td>
+      <td>{orWhy(m.landingPageViews, t("Not reported by this platform"))}</td>
       <td>{formatInt(m.videoViews)}</td>
       <td>{formatInt(Math.round(m.platformConversions * 100) / 100)}</td>
-      <td>{formatInt(m.measuredSessions)}</td>
+      <td>{orWhy(m.measuredSessions, t("No GA4 sessions with this campaign's utm tags"))}</td>
       <td>{formatInt(m.enquiries)}</td>
       <td>{formatInt(m.uniqueContacts)}</td>
       <td>{formatInt(m.qualifiedContacts)}</td>

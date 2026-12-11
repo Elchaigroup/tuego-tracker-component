@@ -113,8 +113,8 @@ describe("Microsoft Advertising connector", () => {
     const ms = createMicrosoftAdsConnector({ ...config, fetch: impl });
     const rows = await ms.fetchDailyInsights({ accessToken: "tok", accountId: "188534156" }, { from: "2026-11-20", to: "2026-11-21" });
     expect(rows).toEqual([
-      { platform: "microsoft_ads", date: "2026-11-20", campaignId: "10", campaignName: "TUEGO Search UAE", creativeId: "30", creativeName: "Book a TUEGO walkthrough", spend: 1234.5, currency: "AED", impressions: 2000, clicks: 45, videoViews: 0, conversions: 2 },
-      { platform: "microsoft_ads", date: "2026-11-21", campaignId: "10", campaignName: "TUEGO Search UAE", creativeId: "31", creativeName: null, spend: 10, currency: "AED", impressions: 100, clicks: 3, videoViews: 0, conversions: 0 },
+      { platform: "microsoft_ads", date: "2026-11-20", campaignId: "10", campaignName: "TUEGO Search UAE", creativeId: "30", creativeName: "Book a TUEGO walkthrough", spend: 1234.5, currency: "AED", impressions: 2000, clicks: 45, outboundClicks: 45, videoViews: 0, conversions: 2 },
+      { platform: "microsoft_ads", date: "2026-11-21", campaignId: "10", campaignName: "TUEGO Search UAE", creativeId: "31", creativeName: null, spend: 10, currency: "AED", impressions: 100, clicks: 3, outboundClicks: 3, videoViews: 0, conversions: 0 },
     ]);
     const req = calls.find((c) => c.url.endsWith("/GenerateReport/Submit"))!.body.ReportRequest as Record<string, unknown>;
     expect(req).toMatchObject({

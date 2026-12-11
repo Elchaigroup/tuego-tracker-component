@@ -16,6 +16,9 @@ import {
   pctChange,
   type Kpi,
 } from "@tuego/ui";
+import { MarketingCards } from "@/components/hr/MarketingCards";
+import { HrOverview } from "@/components/hr/HrOverview";
+import { isHr } from "@/lib/hr";
 import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
@@ -40,6 +43,7 @@ type Search = { from?: string; to?: string; days?: string; leads?: string; synce
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
+  if (isHr()) return <HrOverview search={sp} />;
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;
   const preset = lastDays(days);
   const custom = isDate(sp.from) && isDate(sp.to);
@@ -49,11 +53,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const { locale, t } = await getT();
 
   const { db } = await brandDb();
-  const [data, before, series, leads, jobs] = await Promise.all([
+  const [data, before, series, seriesBefore, leads, newest, jobs] = await Promise.all([
     loadDashboard(db, range, { includeUndeliveredAds: true }),
     loadDashboard(db, prev),
     loadDailySeries(db, range),
+    loadDailySeries(db, prev),
     listRecentLeads(db, range, tab),
+    listRecentLeads(db, range, "all", 1),
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
@@ -62,7 +68,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const p = before.report.totals;
   const currency = data.currencies.length === 1 ? data.currencies[0]! : "AED";
   const money = (v: number) => formatMoney(v, currency);
-  const ctr = (clicks: number, impressions: number) => (impressions ? clicks / impressions : null);
+  const ctr = (clicks: number, impressions: number) => (impressions ? clicks / impressions : 0);
   const keep = (extra: Record<string, string>) => {
     const q = new URLSearchParams({ ...(custom ? { from: range.from, to: range.to } : { days: String(days) }), ...extra });
     return `/?${q}`;
@@ -144,6 +150,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </p>
       )}
       {data.currencies.length > 1 && <p className="banner banner-error">{t("Spend comes in several currencies ({list}); totals add them as-is.", { list: data.currencies.join(", ") })}</p>}
+
+      <MarketingCards
+        series={series}
+        before={seriesBefore}
+        paid={{ matched: tot.enquiries, all: data.allEnquiries }}
+        leads={leads.counts}
+        latest={newest.leads[0] ?? null}
+        money={money}
+        locale={locale}
+        t={t}
+      />
 
       <KpiStrip
         items={kpis}

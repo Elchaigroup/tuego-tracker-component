@@ -1,0 +1,47 @@
+# HR Elchai: a separate copy of the tracker for hiring ads, with its own database. Lives in /opt/hr-elchai on the server.
+# Run from this folder: docker compose --env-file .env.production up -d --build
+# Its HTTPS address is served by the main tracker's Caddy (deploy/Caddyfile), over that tracker's network.
+name: hr-elchai
+
+services:
+  # Never name these "web" or "db": on the shared network those names belong to the main tracker, and its traffic
+  # would be split between the two apps.
+  hr-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hr_elchai
+      POSTGRES_USER: hr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hr -d hr_elchai"]
+      interval: 5s
+      retries: 20
+
+  hr-web:
+    build:
+      context: ../..
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgres://hr:${POSTGRES_PASSWORD}@hr-db:5432/hr_elchai
+      AUTH_TRUST_HOST: "true"
+      TRACKER_INSTANCE: hr
+    depends_on:
+      hr-db:
+        condition: service_healthy
+    networks:
+      - default
+      - proxy
+    ports:
+      - "127.0.0.1:3211:3210"
+
+networks:
+  proxy:
+    name: tuego-tracker_default
+    external: true
+
+volumes:
+  pgdata:

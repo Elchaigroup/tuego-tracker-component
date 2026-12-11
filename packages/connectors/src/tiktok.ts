@@ -36,6 +36,7 @@ type TtAd = {
   landing_page_url?: string | null;
   landing_page_urls?: { landing_page_url?: string }[] | null;
 };
+type TtAdGroup = { adgroup_id: string; optimization_goal?: string };
 type TtReportRow = { dimensions: { ad_id?: string; stat_time_day?: string }; metrics: Record<string, string | number | undefined> };
 
 /**
@@ -48,8 +49,15 @@ export function ttStatus(operation?: string, secondary?: string): string | null 
   if ((operation ?? "").toUpperCase() === "DISABLE" || s.endsWith("_DISABLE")) return "PAUSED";
   if (s.endsWith("_DELIVERY_OK") || s.endsWith("_ENABLE") || (!s && (operation ?? "").toUpperCase() === "ENABLE")) return "ACTIVE";
   if (s.includes("NOT_START") || s.includes("REVIEW") || s.includes("AUDIT")) return "PENDING";
+  if (s.endsWith("_DONE") || s.endsWith("_TIME_DONE")) return "COMPLETED";
   return s || (operation ? operation.toUpperCase() : null);
 }
+
+/**
+ * Goals that buy attention, not results. For an ad group with one of these, TikTok's "conversion" is the goal itself (a landing
+ * page view, a click, a video view), so it isn't counted as a conversion. The figure is already shown as page views or clicks.
+ */
+const NOT_A_RESULT = new Set(["TRAFFIC_LANDING_PAGE_VIEW", "CLICK", "REACH", "SHOW", "VIDEO_VIEW", "ENGAGED_VIEW", "ENGAGED_VIEW_FIFTEEN", "FOLLOWERS", "PROFILE_VIEWS", "PAGE_VISIT", "ENGAGEMENT_SESSION"]);
 
 function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
@@ -111,6 +119,17 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
       });
   }
 
+  /** What each ad's group is set to buy. An ad that isn't listed any more keeps TikTok's own figure. */
+  async function adGoals(ctx: ConnectionContext): Promise<Map<string, string>> {
+    const advertiser_id = ctx.accountId;
+    const [ads, groups] = await Promise.all([
+      all<TtAd>(ctx.accessToken, "/ad/get/", { advertiser_id }),
+      all<TtAdGroup>(ctx.accessToken, "/adgroup/get/", { advertiser_id }),
+    ]);
+    const goal = new Map(groups.map((g) => [String(g.adgroup_id), g.optimization_goal ?? ""]));
+    return new Map(ads.map((a) => [String(a.ad_id), goal.get(String(a.adgroup_id)) ?? ""]));
+  }
+
   async function fetchDailyInsights(ctx: ConnectionContext, range: DateRange): Promise<DailyInsight[]> {
     const advertiser_id = ctx.accountId;
     const rows: TtReportRow[] = [];
@@ -122,12 +141,13 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
           report_type: "BASIC",
           data_level: "AUCTION_AD",
           dimensions: ["ad_id", "stat_time_day"],
-          metrics: ["campaign_id", "campaign_name", "ad_name", "currency", "spend", "impressions", "clicks", "conversion", "video_play_actions"],
+          metrics: ["campaign_id", "campaign_name", "ad_name", "currency", "spend", "impressions", "clicks", "total_landing_page_view", "conversion", "video_play_actions"],
           start_date: start,
           end_date: end,
         })),
       );
     }
+    const goals = rows.length ? await adGoals(ctx) : new Map<string, string>();
     return rows
       .filter((r) => r.dimensions.ad_id && r.dimensions.stat_time_day && r.metrics.campaign_id)
       .map((r) => ({
@@ -141,8 +161,11 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
         currency: r.metrics.currency ? String(r.metrics.currency) : "USD",
         impressions: num(r.metrics.impressions),
         clicks: num(r.metrics.clicks),
+        // TikTok's clicks are destination clicks: each one leaves TikTok for the ad's landing page.
+        outboundClicks: num(r.metrics.clicks),
+        landingPageViews: num(r.metrics.total_landing_page_view),
         videoViews: num(r.metrics.video_play_actions),
-        conversions: num(r.metrics.conversion),
+        conversions: NOT_A_RESULT.has(goals.get(String(r.dimensions.ad_id)) ?? "") ? 0 : num(r.metrics.conversion),
       }))
       .filter((r) => r.spend > 0 || r.impressions > 0 || r.clicks > 0);
   }
