@@ -75,3 +75,19 @@ careers.elchaigroup.com, careers-elchai.200-141-4-102.sslip.io {
 		respond "Not found" 404
 	}
 }
+
+# The NFC marketing website preview (Elchaigroup/nfc-marketing): static files served by the nfc-site container
+# (/opt/nfc-marketing). Public, no login; its own headers keep it out of search engines.
+nfc.200-141-4-102.sslip.io {
+	encode zstd gzip
+	reverse_proxy nfc-site:80
+}
+
+# NFC website forms API (intake/ in nfc-marketing)
+nfc-forms.200-141-4-102.sslip.io, api.nfcars.ai {
+	encode zstd gzip
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy nfc-intake:8080
+}
