@@ -2,10 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import type { AdPlatformConnector, CampaignInfo } from "@tuego/connectors";
 import type { Db } from "@/db/client";
-import { adCampaigns, adCreatives, platformConnections } from "@/db/schema";
+import { adCampaigns, adCreatives, jobs, platformConnections } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto";
 import { loadDashboard } from "@/server/reporting";
-import { DbSyncService, effectiveAdStatus } from "@/server/sync-service";
+import { DbSyncService, effectiveAdStatus, effectiveCampaignStatus } from "@/server/sync-service";
 import { testDb } from "./helpers";
 
 // What happened in Microsoft Advertising: campaigns deleted there kept showing as Active, and an Active ad in a
@@ -45,6 +45,23 @@ describe("effectiveAdStatus", () => {
     expect(effectiveAdStatus("ACTIVE", "ACTIVE")).toBe("ACTIVE");
     expect(effectiveAdStatus("PAUSED", "ACTIVE")).toBe("PAUSED");
     expect(effectiveAdStatus("ACTIVE", null)).toBe("ACTIVE");
+  });
+});
+
+describe("effectiveCampaignStatus", () => {
+  it("shows a switched-on campaign with no running ad as paused or ended", () => {
+    // TikTok: campaign still ENABLE, every ad group past its end date.
+    expect(effectiveCampaignStatus("ACTIVE", ["COMPLETED", "COMPLETED"])).toBe("COMPLETED");
+    // Meta: campaign ACTIVE, its only ad paused.
+    expect(effectiveCampaignStatus("ACTIVE", ["PAUSED"])).toBe("PAUSED");
+    expect(effectiveCampaignStatus("ACTIVE", ["PAUSED", "REMOVED"])).toBe("PAUSED");
+    expect(effectiveCampaignStatus("ACTIVE", ["REMOVED", "COMPLETED"])).toBe("COMPLETED");
+    // One running ad (or one still in review, or of unknown status) keeps it active; no ads listed keeps the platform's status.
+    expect(effectiveCampaignStatus("ACTIVE", ["PAUSED", "ACTIVE"])).toBe("ACTIVE");
+    expect(effectiveCampaignStatus("ACTIVE", ["PAUSED", "PENDING_REVIEW"])).toBe("ACTIVE");
+    expect(effectiveCampaignStatus("ENABLED", ["PAUSED", null])).toBe("ENABLED");
+    expect(effectiveCampaignStatus("ACTIVE", [])).toBe("ACTIVE");
+    expect(effectiveCampaignStatus("PAUSED", ["ACTIVE"])).toBe("PAUSED");
   });
 });
 
@@ -92,5 +109,15 @@ describe("sync follows the platform", () => {
   it("never closes everything when the platform answers with no campaigns", async () => {
     await new DbSyncService(db, () => connector([])).syncPlatform({ platform: "linkedin", range }, "manual");
     expect(await status(adCampaigns, "A")).toBe("PAUSED");
+  });
+  it("refreshes statuses on their own, without touching spend, and closes a campaign whose ads all stopped", async () => {
+    const svc = new DbSyncService(db, () =>
+      connector([{ id: "C", name: "TikTok | UAE | Reels", status: "ACTIVE", creatives: [{ id: "c1", name: "Reel", status: "COMPLETED" }, { id: "c2", name: "Reel 2", status: "PAUSED" }] }]),
+    );
+    const before = await db.select().from(jobs);
+    expect(await svc.refreshStatuses()).toEqual([expect.objectContaining({ platform: "linkedin", campaigns: 1 })]);
+    expect(await status(adCampaigns, "C")).toBe("PAUSED");
+    expect(await status(adCreatives, "c1")).toBe("COMPLETED");
+    expect((await db.select().from(jobs)).length).toBe(before.length);
   });
 });

@@ -33,6 +33,8 @@ type MetaAd = {
   preview_shareable_link?: string;
   /** Delivery status, which includes the ad set's and campaign's (ACTIVE, PAUSED, ADSET_PAUSED, ARCHIVED, …). */
   effective_status?: string;
+  /** Meta keeps an ad ACTIVE after its ad set's end date; the end date says it has stopped. */
+  adset?: { end_time?: string };
   creative?: {
     thumbnail_url?: string;
     effective_object_story_id?: string;
@@ -42,6 +44,14 @@ type MetaAd = {
     asset_feed_spec?: { link_urls?: { website_url?: string; url_tags?: string }[] };
   };
 };
+
+/** True for an end time that has passed. */
+export const isPast = (time: string | undefined, now: number) => {
+  const t = time ? Date.parse(time) : NaN;
+  return Number.isFinite(t) && t <= now;
+};
+/** Meta leaves campaigns and ads ACTIVE after their end date; Ads Manager shows them as completed, and so do we. */
+const endedIfPast = (status: string, ended: boolean) => (ended && ["ACTIVE", "PENDING_REVIEW", "IN_PROCESS", "WITH_ISSUES", "PREAPPROVED"].includes(status) ? "COMPLETED" : status);
 
 const httpsUrl = (v: string | undefined) => (v && /^https:\/\//.test(v) ? v : undefined);
 
@@ -85,8 +95,8 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
 
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const [campaigns, ads] = await Promise.all([
-      getAll<{ id: string; name: string; status: string; start_time?: string; created_time?: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/campaigns?fields=id,name,status,start_time,created_time&limit=200`),
-      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,created_time,effective_status,preview_shareable_link,creative{url_tags,object_story_spec,asset_feed_spec,thumbnail_url,effective_object_story_id,instagram_permalink_url}&limit=200`),
+      getAll<{ id: string; name: string; status: string; start_time?: string; created_time?: string; stop_time?: string }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/campaigns?fields=id,name,status,start_time,stop_time,created_time&limit=200`),
+      getAll<MetaAd>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/ads?fields=id,name,campaign_id,created_time,effective_status,adset{end_time},preview_shareable_link,creative{url_tags,object_story_spec,asset_feed_spec,thumbnail_url,effective_object_story_id,instagram_permalink_url}&limit=200`),
     ]);
     // UTM tags come from the creative's url_tags and its landing links.
     const adTags = (a: MetaAd) => {
@@ -99,15 +109,17 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         ...(cr.asset_feed_spec?.link_urls ?? []).flatMap((l) => [l.website_url, l.url_tags]),
       );
     };
+    const now = Date.now();
     return campaigns.map((c) => {
       const own = ads.filter((a) => a.campaign_id === c.id);
+      const campaignEnded = isPast(c.stop_time, now);
       return {
         id: c.id,
         name: c.name,
-        status: c.status,
+        status: endedIfPast(c.status, campaignEnded),
         startedAt: isoDate(c.start_time ?? c.created_time),
         utmCampaigns: mergeUtm(...own.map(adTags)).campaign,
-        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content, preview: adPreview(a, ctx.accountId), status: a.effective_status ?? null, startedAt: isoDate(a.created_time) })),
+        creatives: own.map((a) => ({ id: a.id, name: a.name, utmContent: adTags(a).content, preview: adPreview(a, ctx.accountId), status: a.effective_status ? endedIfPast(a.effective_status, campaignEnded || isPast(a.adset?.end_time, now)) : null, startedAt: isoDate(a.created_time) })),
       };
     });
   }

@@ -91,7 +91,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
   }
 
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
-    type Row = { campaign: { id: string; name: string; status: string; finalUrlSuffix?: string; startDateTime?: string } };
+    type Row = { campaign: { id: string; name: string; status: string; servingStatus?: string; finalUrlSuffix?: string; startDateTime?: string } };
     type AdRow = {
       campaign: { id: string; finalUrlSuffix?: string };
       adGroup?: { finalUrlSuffix?: string; status?: string };
@@ -100,7 +100,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
     type CustomerRow = { customer: { finalUrlSuffix?: string } };
     // UTM tags come from each ad's final URLs plus any URL suffix set on the ad, ad group, campaign or account.
     const [campaigns, ads, customer] = await Promise.all([
-      gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status, campaign.final_url_suffix, campaign.start_date_time FROM campaign WHERE campaign.status != 'REMOVED'"),
+      gaql<Row>(ctx, "SELECT campaign.id, campaign.name, campaign.status, campaign.serving_status, campaign.final_url_suffix, campaign.start_date_time FROM campaign WHERE campaign.status != 'REMOVED'"),
       gaql<AdRow>(
         ctx,
         "SELECT campaign.id, campaign.final_url_suffix, ad_group.final_url_suffix, ad_group.status, ad_group_ad.status, ad_group_ad.ad.id, ad_group_ad.ad.name, " +
@@ -118,7 +118,8 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
       return {
         id: String(r.campaign.id),
         name: r.campaign.name,
-        status: r.campaign.status,
+        // An enabled campaign past its end date stays ENABLED in Google; its serving status says it has ended.
+        status: r.campaign.status === "ENABLED" && r.campaign.servingStatus === "ENDED" ? "ENDED" : r.campaign.status,
         startedAt: isoDate(r.campaign.startDateTime),
         utmCampaigns: tags.campaign,
         creatives: own.map((a) => ({
@@ -127,7 +128,11 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
           utmContent: adTags(a).content,
           preview: withManage(previews.get(String(a.adGroupAd.ad.id)), ctx.accountId, String(r.campaign.id)),
           // An ad in a paused ad group or a paused campaign doesn't run either.
-          status: (a.adGroup?.status === "PAUSED" || r.campaign.status === "PAUSED") && a.adGroupAd.status === "ENABLED" ? "PAUSED" : (a.adGroupAd.status ?? null),
+          status:
+            a.adGroupAd.status !== "ENABLED" ? (a.adGroupAd.status ?? null)
+            : a.adGroup?.status === "PAUSED" || r.campaign.status === "PAUSED" ? "PAUSED"
+            : r.campaign.servingStatus === "ENDED" ? "ENDED"
+            : "ENABLED",
         })),
       };
     });

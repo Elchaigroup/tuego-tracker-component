@@ -34,7 +34,7 @@ const AD_TYPES = ["ResponsiveSearch", "ExpandedText", "Text", "ResponsiveAd", "D
 
 type MsCampaign = { Id: number | string; Name: string; Status?: string; FinalUrlSuffix?: string | null; TrackingUrlTemplate?: string | null };
 type MsDate = { Day?: number; Month?: number; Year?: number } | null;
-type MsAdGroup = { Id: number | string; Status?: string; FinalUrlSuffix?: string | null; TrackingUrlTemplate?: string | null; StartDate?: MsDate };
+type MsAdGroup = { Id: number | string; Status?: string; FinalUrlSuffix?: string | null; TrackingUrlTemplate?: string | null; StartDate?: MsDate; EndDate?: MsDate };
 
 /** A Microsoft {Day, Month, Year} date as ISO midnight UTC. */
 export function msDate(d: MsDate | undefined): string | null {
@@ -204,6 +204,9 @@ export function createMicrosoftAdsConnector(config: MicrosoftAdsConfig): AdPlatf
         const groupStatus = msStatus(g.Status);
         if (groupStatus === "REMOVED") continue;
         const groupStart = msDate(g.StartDate);
+        // An ad group's end date is its last day of delivery: the day after, its ads have stopped.
+        const groupEnd = msDate(g.EndDate);
+        const groupEnded = !!groupEnd && Date.parse(groupEnd) + 86_400_000 <= Date.now();
         groupStarts.push(groupStart);
         for (const a of await adsOf(String(g.Id))) {
           const own = msStatus(a.Status);
@@ -219,7 +222,7 @@ export function createMicrosoftAdsConnector(config: MicrosoftAdsConfig): AdPlatf
               links: [{ kind: "manage", url: `https://ui.ads.microsoft.com/campaign/vnext/ads?aid=${who.accountId}&cid=${who.customerId}&campaignId=${c.Id}&adGroupId=${g.Id}` }],
             },
             // An ad in a paused ad group or a paused campaign doesn't run either.
-            status: own === "ACTIVE" && (groupStatus === "PAUSED" || campaignStatus === "PAUSED") ? "PAUSED" : own,
+            status: own !== "ACTIVE" ? own : groupStatus === "PAUSED" || campaignStatus === "PAUSED" ? "PAUSED" : groupEnded ? "COMPLETED" : own,
             // Microsoft gives no date per ad: the ad group's start date is when the ad could first run.
             startedAt: groupStart,
           });

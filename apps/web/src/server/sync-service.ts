@@ -2,6 +2,7 @@ import { and, eq, gte, lte, notInArray, sql } from "drizzle-orm";
 import {
   addObservedCount,
   PLATFORMS,
+  type Platform,
   type DateRange,
   type JobRecord,
   type JobTrigger,
@@ -15,6 +16,7 @@ import { adCampaigns, adCreatives, adInsightsDaily, jobs, platformConnections } 
 import { env } from "@/lib/env";
 import { DEFAULT_BRAND, includesReportSource, type BrandId } from "@/lib/brands";
 import { adState, campaignState } from "@tuego/ui";
+import type { CampaignInfo } from "@tuego/connectors";
 import { connectorFromEnv, freshAccessToken, getConnection, type ConnectorFactory } from "./connections";
 
 /**
@@ -24,6 +26,96 @@ import { connectorFromEnv, freshAccessToken, getConnection, type ConnectorFactor
 export function effectiveAdStatus(adStatus: string | null | undefined, campaignStatus: string | null | undefined): string | null {
   if (adState(adStatus) === "active" && campaignState(campaignStatus) !== "active" && campaignState(campaignStatus) !== "unknown") return campaignStatus ?? null;
   return adStatus ?? null;
+}
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * A campaign switched on with none of its ads running doesn't run either: every ad paused, ended or deleted (or past
+ * its end date). It shows as paused when an ad is only paused, otherwise as ended. A campaign with no ads listed keeps
+ * the platform's status.
+ */
+export function effectiveCampaignStatus(status: string, adStatuses: (string | null | undefined)[]): string {
+  if (campaignState(status) !== "active" || !adStatuses.length) return status;
+  const states = adStatuses.map(adState);
+  if (states.some((st) => st === "active" || st === "unknown")) return status;
+  return states.includes("paused") ? "PAUSED" : "COMPLETED";
+}
+
+/** Saves campaigns and ads with their statuses, and closes the ones the platform no longer returns. Returns how many campaigns closed. */
+async function saveCampaigns(tx: Tx, platform: Platform, campaigns: CampaignInfo[], now: string): Promise<number> {
+  const adsListed = campaigns.some((c) => c.creatives.length > 0);
+  let removedCampaigns = 0;
+  for (const c of campaigns) {
+    await tx
+      .insert(adCampaigns)
+      .values({ platform, id: c.id, name: c.name, status: effectiveCampaignStatus(c.status, c.creatives.map((cr) => cr.status)), detectedUtmCampaign: c.utmCampaigns ?? null, startedAt: c.startedAt ?? null, updatedAt: now })
+      .onConflictDoUpdate({
+        target: [adCampaigns.platform, adCampaigns.id],
+        set: {
+          name: c.name,
+          status: sql`excluded.status`,
+          detectedUtmCampaign: c.utmCampaigns ?? null,
+          // Keep a known start date if a later sync doesn't return one.
+          startedAt: sql`coalesce(excluded.started_at, ${adCampaigns.startedAt})`,
+          updatedAt: now,
+          isSample: false,
+        },
+      });
+    for (const cr of c.creatives) {
+      const status = effectiveAdStatus(cr.status, c.status);
+      await tx
+        .insert(adCreatives)
+        .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, status, startedAt: cr.startedAt ?? null, updatedAt: now })
+        .onConflictDoUpdate({
+          target: [adCreatives.platform, adCreatives.id],
+          set: {
+            name: cr.name,
+            campaignId: c.id,
+            // Keep every utm_content an ad has ever used. When an ad is republished under a new tag, the old tag
+            // stays shared with the original ad, so earlier enquiries stay at campaign level instead of moving to
+            // whichever ad still holds the old tag.
+            detectedUtmContent: sql`(select array(select distinct t from unnest(coalesce(${adCreatives.detectedUtmContent}, '{}'::text[]) || coalesce(excluded.detected_utm_content, '{}'::text[])) as t order by t))`,
+            preview: cr.preview ?? null,
+            status,
+            startedAt: sql`coalesce(excluded.started_at, ${adCreatives.startedAt})`,
+            updatedAt: now,
+            isSample: false,
+          },
+        });
+    }
+    // An ad the platform no longer returns for this campaign was archived or deleted there. Keep it, with its
+    // history, but as closed. A campaign that comes back with no ads at all has had them all deleted, as long as the
+    // platform listed ads somewhere in the account, so one empty answer from a glitch never closes everything.
+    const returned = c.creatives.map((cr) => cr.id);
+    if (returned.length || adsListed) {
+      await tx
+        .update(adCreatives)
+        .set({ status: "REMOVED", updatedAt: now })
+        .where(
+          and(
+            eq(adCreatives.platform, platform),
+            eq(adCreatives.campaignId, c.id),
+            eq(adCreatives.isSample, false),
+            sql`${adCreatives.status} is distinct from 'REMOVED'`,
+            ...(returned.length ? [notInArray(adCreatives.id, returned)] : []),
+          ),
+        );
+    }
+  }
+  // A campaign the platform no longer returns was deleted there (or archived and hidden): close it and its ads.
+  // Only when the platform returned some campaigns, so an empty answer never closes the whole account.
+  const returnedCampaigns = campaigns.map((c) => c.id);
+  if (returnedCampaigns.length) {
+    const gone = and(eq(adCampaigns.platform, platform), eq(adCampaigns.isSample, false), notInArray(adCampaigns.id, returnedCampaigns), sql`${adCampaigns.status} is distinct from 'REMOVED'`);
+    const closed = await tx.update(adCampaigns).set({ status: "REMOVED", updatedAt: now }).where(gone).returning({ id: adCampaigns.id });
+    await tx
+      .update(adCreatives)
+      .set({ status: "REMOVED", updatedAt: now })
+      .where(and(eq(adCreatives.platform, platform), eq(adCreatives.isSample, false), notInArray(adCreatives.campaignId, returnedCampaigns), sql`${adCreatives.status} is distinct from 'REMOVED'`));
+    removedCampaigns = closed.length;
+  }
+  return removedCampaigns;
 }
 
 type JobRow = typeof jobs.$inferSelect;
@@ -62,6 +154,31 @@ export class DbSyncService implements SyncService {
     return out;
   }
 
+  /**
+   * Refreshes only campaign and ad statuses (paused, ended, deleted), for every connected platform: a few light calls, run
+   * every few minutes so a change made on a platform shows quickly. Spend and results stay with the full sync. Writes no
+   * job rows; a platform that fails is skipped until the next run.
+   */
+  async refreshStatuses(): Promise<{ platform: Platform; campaigns?: number; error?: string }[]> {
+    const out: { platform: Platform; campaigns?: number; error?: string }[] = [];
+    for (const platform of PLATFORMS) {
+      if (!includesReportSource(this.brand, platform) || !env.platformEnabled(platform)) continue;
+      const connector = (this.connectors ?? ((p) => connectorFromEnv(p, this.brand)))(platform);
+      const connection = await getConnection(this.db, platform);
+      if (!connector || !connection?.accessTokenEnc || !connection.accountId) continue;
+      try {
+        const accessToken = await freshAccessToken(this.db, connector, connection);
+        const campaigns = await connector.fetchCampaigns({ accessToken, accountId: connection.accountId });
+        const now = new Date().toISOString();
+        await this.db.transaction((tx) => saveCampaigns(tx, platform, campaigns, now));
+        out.push({ platform, campaigns: campaigns.length });
+      } catch (err) {
+        out.push({ platform, error: (err instanceof Error ? err.message : String(err)).slice(0, 300) });
+      }
+    }
+    return out;
+  }
+
   async syncPlatform(params: PlatformSyncParams, trigger: JobTrigger, actor?: string): Promise<JobRecord> {
     const { platform, range } = params;
     const [job] = await this.db
@@ -92,78 +209,9 @@ export class DbSyncService implements SyncService {
       const insights = await connector.fetchDailyInsights(ctx, range);
       const now = new Date().toISOString();
 
-      const adsListed = campaigns.some((c) => c.creatives.length > 0);
       let removedCampaigns = 0;
       await this.db.transaction(async (tx) => {
-        for (const c of campaigns) {
-          await tx
-            .insert(adCampaigns)
-            .values({ platform, id: c.id, name: c.name, status: c.status, detectedUtmCampaign: c.utmCampaigns ?? null, startedAt: c.startedAt ?? null, updatedAt: now })
-            .onConflictDoUpdate({
-              target: [adCampaigns.platform, adCampaigns.id],
-              set: {
-                name: c.name,
-                status: c.status,
-                detectedUtmCampaign: c.utmCampaigns ?? null,
-                // Keep a known start date if a later sync doesn't return one.
-                startedAt: sql`coalesce(excluded.started_at, ${adCampaigns.startedAt})`,
-                updatedAt: now,
-                isSample: false,
-              },
-            });
-          for (const cr of c.creatives) {
-            const status = effectiveAdStatus(cr.status, c.status);
-            await tx
-              .insert(adCreatives)
-              .values({ platform, id: cr.id, campaignId: c.id, name: cr.name, detectedUtmContent: cr.utmContent ?? null, preview: cr.preview ?? null, status, startedAt: cr.startedAt ?? null, updatedAt: now })
-              .onConflictDoUpdate({
-                target: [adCreatives.platform, adCreatives.id],
-                set: {
-                  name: cr.name,
-                  campaignId: c.id,
-                  // Keep every utm_content an ad has ever used. When an ad is republished under a new tag, the old tag
-                  // stays shared with the original ad, so earlier enquiries stay at campaign level instead of moving to
-                  // whichever ad still holds the old tag.
-                  detectedUtmContent: sql`(select array(select distinct t from unnest(coalesce(${adCreatives.detectedUtmContent}, '{}'::text[]) || coalesce(excluded.detected_utm_content, '{}'::text[])) as t order by t))`,
-                  preview: cr.preview ?? null,
-                  status,
-                  startedAt: sql`coalesce(excluded.started_at, ${adCreatives.startedAt})`,
-                  updatedAt: now,
-                  isSample: false,
-                },
-              });
-          }
-          // An ad the platform no longer returns for this campaign was archived or deleted there. Keep it, with its
-          // history, but as closed. A campaign that comes back with no ads at all has had them all deleted, as long as the
-          // platform listed ads somewhere in the account, so one empty answer from a glitch never closes everything.
-          const returned = c.creatives.map((cr) => cr.id);
-          if (returned.length || adsListed) {
-            await tx
-              .update(adCreatives)
-              .set({ status: "REMOVED", updatedAt: now })
-              .where(
-                and(
-                  eq(adCreatives.platform, platform),
-                  eq(adCreatives.campaignId, c.id),
-                  eq(adCreatives.isSample, false),
-                  sql`${adCreatives.status} is distinct from 'REMOVED'`,
-                  ...(returned.length ? [notInArray(adCreatives.id, returned)] : []),
-                ),
-              );
-          }
-        }
-        // A campaign the platform no longer returns was deleted there (or archived and hidden): close it and its ads.
-        // Only when the platform returned some campaigns, so an empty answer never closes the whole account.
-        const returnedCampaigns = campaigns.map((c) => c.id);
-        if (returnedCampaigns.length) {
-          const gone = and(eq(adCampaigns.platform, platform), eq(adCampaigns.isSample, false), notInArray(adCampaigns.id, returnedCampaigns), sql`${adCampaigns.status} is distinct from 'REMOVED'`);
-          const closed = await tx.update(adCampaigns).set({ status: "REMOVED", updatedAt: now }).where(gone).returning({ id: adCampaigns.id });
-          await tx
-            .update(adCreatives)
-            .set({ status: "REMOVED", updatedAt: now })
-            .where(and(eq(adCreatives.platform, platform), eq(adCreatives.isSample, false), notInArray(adCreatives.campaignId, returnedCampaigns), sql`${adCreatives.status} is distinct from 'REMOVED'`));
-          removedCampaigns = closed.length;
-        }
+        removedCampaigns = await saveCampaigns(tx, platform, campaigns, now);
         // Platforms restate recent days, so replace the whole window.
         await tx
           .delete(adInsightsDaily)

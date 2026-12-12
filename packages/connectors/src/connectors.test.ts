@@ -164,6 +164,28 @@ describe("Meta connector", () => {
   });
 });
 
+describe("Meta end dates", () => {
+  it("shows campaigns and ads past their end date as completed, though Meta still says ACTIVE", async () => {
+    const { impl } = mockFetch([
+      [(u) => u.includes("/campaigns?"), { data: [
+        { id: "c1", name: "General Reel", status: "ACTIVE", stop_time: "2026-12-10T15:00:00+0400" },
+        { id: "c2", name: "Rental", status: "ACTIVE", stop_time: "2099-12-14T16:52:00+0400" },
+      ] }],
+      [(u) => u.includes("/ads?"), { data: [
+        { id: "a1", name: "Reel", campaign_id: "c1", effective_status: "ACTIVE", adset: { end_time: "2099-01-01T00:00:00+0000" } },
+        { id: "a2", name: "Walkthrough", campaign_id: "c2", effective_status: "ACTIVE", adset: { end_time: "2026-12-01T00:00:00+0000" } },
+        { id: "a3", name: "Running", campaign_id: "c2", effective_status: "ACTIVE", adset: { end_time: "2099-01-01T00:00:00+0000" } },
+        { id: "a4", name: "Paused", campaign_id: "c2", effective_status: "PAUSED", adset: { end_time: "2026-12-01T00:00:00+0000" } },
+      ] }],
+    ]);
+    const [ended, running] = await createMetaConnector({ appId: "a", appSecret: "s", fetch: impl }).fetchCampaigns({ accessToken: "t", accountId: "5" });
+    expect(ended!.status).toBe("COMPLETED");
+    expect(ended!.creatives.map((c) => c.status)).toEqual(["COMPLETED"]);
+    expect(running!.status).toBe("ACTIVE");
+    expect(running!.creatives.map((c) => c.status)).toEqual(["COMPLETED", "ACTIVE", "PAUSED"]);
+  });
+});
+
 describe("GA4 connector", () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const key = { client_email: "tracker@project.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
