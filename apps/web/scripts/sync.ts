@@ -1,8 +1,9 @@
 import { parseArgs } from "node:util";
-import { PLATFORMS, trailingRange, type Platform } from "@tuego/core";
+import { PLATFORMS, type Platform } from "@tuego/core";
 import { getDb } from "../src/db/client";
 import { DEFAULT_BRAND, isBrandId } from "../src/lib/brands";
 import { syncAnalytics } from "../src/server/analytics";
+import { syncRange } from "../src/server/sync-range";
 import { DbSyncService } from "../src/server/sync-service";
 import { refreshCompanies } from "../src/server/companies";
 
@@ -17,7 +18,7 @@ const { values } = parseArgs({ options: { days: { type: "string" }, platform: { 
 const brand = values.brand ?? DEFAULT_BRAND;
 if (!isBrandId(brand)) throw new Error(`Unknown brand ${brand}`);
 const days = Number(values.days ?? process.env.SYNC_LOOKBACK_DAYS ?? 7);
-const range = trailingRange(days);
+const range = syncRange(brand, days);
 const db = getDb(brand);
 const service = new DbSyncService(db, undefined, brand);
 const only = values.platform as Platform | "ga4" | undefined;

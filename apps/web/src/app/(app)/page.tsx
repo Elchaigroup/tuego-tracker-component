@@ -52,7 +52,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const tab = TABS.find((x) => x.key === sp.leads)?.key ?? "review";
   const { locale, t } = await getT();
 
-  const { db } = await brandDb();
+  const { db, brandId } = await brandDb();
   const [data, before, series, seriesBefore, leads, newest, jobs] = await Promise.all([
     loadDashboard(db, range, { includeUndeliveredAds: true }),
     loadDashboard(db, prev),
@@ -149,7 +149,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 })}
           </p>
         </div>
-        <PeriodControls basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />
+        <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />
       </div>
 
       {sp.synced && (
