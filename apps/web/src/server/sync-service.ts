@@ -17,6 +17,7 @@ import { env } from "@/lib/env";
 import { DEFAULT_BRAND, includesReportSource, type BrandId } from "@/lib/brands";
 import { adState, campaignState } from "@tuego/ui";
 import type { CampaignInfo } from "@tuego/connectors";
+import { needsReconnect } from "./connection-alerts";
 import { connectorFromEnv, freshAccessToken, getConnection, type ConnectorFactory } from "./connections";
 
 /**
@@ -171,9 +172,18 @@ export class DbSyncService implements SyncService {
         const campaigns = await connector.fetchCampaigns({ accessToken, accountId: connection.accountId });
         const now = new Date().toISOString();
         await this.db.transaction((tx) => saveCampaigns(tx, platform, campaigns, now));
+        // The login works again: clear a sign-in error (an error of another kind is the full sync's to clear).
+        if (needsReconnect(connection.lastError)) {
+          await this.db.update(platformConnections).set({ lastError: null, updatedAt: now }).where(eq(platformConnections.platform, platform));
+        }
         out.push({ platform, campaigns: campaigns.length });
       } catch (err) {
-        out.push({ platform, error: (err instanceof Error ? err.message : String(err)).slice(0, 300) });
+        const message = err instanceof Error ? err.message : String(err);
+        // Only a sign-in problem is recorded from here, so it shows as "reconnect" within a minute; a passing hiccup is not.
+        if (needsReconnect(message)) {
+          await this.db.update(platformConnections).set({ lastError: message.slice(0, 1000), updatedAt: new Date().toISOString() }).where(eq(platformConnections.platform, platform));
+        }
+        out.push({ platform, error: message.slice(0, 300) });
       }
     }
     return out;

@@ -237,3 +237,16 @@ h1 { font-size: 2rem; line-height: 1.25; font-weight: 600; margin: 0; letter-spa
 .ov-ads-toggle[open] > summary::after { content: " ▴"; }
 .ov-ads-toggle > summary:focus-visible { outline: 2px solid var(--tt-accent); outline-offset: 2px; border-radius: 4px; }
 .ov-campaign:has(.ov-ads-toggle:not([open])) .ov-ad-row { display: none; }
+
+/* Connection alerts: a bar per ad platform that needs attention, above every page. */
+.conn-alerts { display: grid; gap: 8px; margin-bottom: 18px; }
+.conn-alert { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: var(--tt-warn-bg); color: var(--tt-text); font-size: 0.9rem; border: 1px solid var(--tt-border); }
+.conn-alert p { margin: 0; flex: 1 1 320px; }
+.conn-alert-urgent { border-color: var(--tt-over); background: color-mix(in srgb, var(--tt-over) 8%, var(--tt-surface)); }
+.conn-alert-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #d97706; }
+.conn-alert-urgent .conn-alert-dot { background: var(--tt-over); }
+.conn-alert-btn { flex: none; display: inline-block; padding: 7px 14px; border-radius: 999px; border: 0; background: var(--tt-over); color: #fff; font: inherit; font-weight: 600; font-size: 0.85rem; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.conn-alert:not(.conn-alert-urgent) .conn-alert-btn { background: var(--tt-text); }
+.conn-alert-btn:hover { filter: brightness(1.08); }
+.conn-alert-note { flex: none; font-size: 0.82rem; color: var(--tt-muted); }
+.conn-alert form { margin: 0; }

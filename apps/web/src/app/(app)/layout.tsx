@@ -8,12 +8,16 @@ import { careersUrl, isHr } from "@/lib/hr";
 import { listOpenJobs } from "@/server/hr/jobs";
 import { dailyCounts, lastDubaiDays, statusCounts } from "@/server/hr/results";
 import { hrApplicants } from "@/db/hr-schema";
+import { ConnectionAlerts } from "@/components/ConnectionAlerts";
+import { DEFAULT_BRAND } from "@/lib/brands";
+import { englishT } from "@tuego/ui";
+import { connectionAlerts } from "@/server/connection-alerts";
 
 export const dynamic = "force-dynamic";
 
 async function HrLayout({ children }: { children: React.ReactNode }) {
   const db = getDb();
-  const [open, counts, week] = await Promise.all([listOpenJobs(db), statusCounts(db), dailyCounts(db, hrApplicants, lastDubaiDays(7))]);
+  const [open, counts, week, alerts] = await Promise.all([listOpenJobs(db), statusCounts(db), dailyCounts(db, hrApplicants, lastDubaiDays(7)), connectionAlerts()]);
   const now = new Date();
   const hour = Number(now.toLocaleString("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", hour12: false }));
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -29,6 +33,7 @@ async function HrLayout({ children }: { children: React.ReactNode }) {
         { n: counts.hired, label: "Hired", note: "all time" },
       ]}
     >
+      <ConnectionAlerts alerts={alerts} current={DEFAULT_BRAND} isAdmin hr t={englishT} locale="en" />
       {children}
     </HrShell>
   );

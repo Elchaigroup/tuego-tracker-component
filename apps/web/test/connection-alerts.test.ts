@@ -1,0 +1,50 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { alertsFor, needsReconnect } from "@/server/connection-alerts";
+
+type Conn = Parameters<typeof alertsFor>[2][number];
+const conn = (platform: Conn["platform"], extra: Partial<Conn> = {}): Conn =>
+  ({ platform, accountId: "1", accessTokenEnc: "enc", refreshTokenEnc: null, tokenExpiresAt: null, refreshTokenExpiresAt: null, lastError: null, ...extra }) as Conn;
+const now = Date.parse("2026-12-12T09:00:00Z");
+
+describe("connection alerts", () => {
+  beforeAll(() => {
+    for (const k of ["META", "MICROSOFT_ADS", "TIKTOK", "LINKEDIN", "GOOGLE_ADS"]) process.env[`${k}_ENABLED`] = "true";
+  });
+
+  it("tells a lost login from a passing hiccup", () => {
+    expect(needsReconnect("microsoft_ads API 400 for https://login.microsoftonline.com/common/oauth2/v2.0/token")).toBe(true);
+    expect(needsReconnect("TikTok API error 40105: Access token is invalid")).toBe(true);
+    expect(needsReconnect('meta API 400: {"error":{"message":"Error validating access token","code": 190}}')).toBe(true);
+    expect(needsReconnect("Access token expired and no refresh token is stored. Reconnect in Settings.")).toBe(true);
+    expect(needsReconnect("fetch failed")).toBe(false);
+    expect(needsReconnect("google_ads API 503 for https://googleads.googleapis.com/v21/customers/1/googleAds:searchStream")).toBe(false);
+    expect(needsReconnect(null)).toBe(false);
+  });
+
+  it("flags what needs someone, most urgent first, and nothing for healthy or unconnected platforms", () => {
+    const alerts = alertsFor("nfc", "NFC", [
+      conn("meta", { lastError: "fetch failed" }),
+      conn("microsoft_ads", { lastError: "microsoft_ads API 400 for https://login.microsoftonline.com/common/oauth2/v2.0/token", refreshTokenEnc: "r" }),
+      conn("linkedin", { refreshTokenEnc: "r", refreshTokenExpiresAt: "2026-12-15T00:00:00Z" }),
+      conn("google_ads", { accountId: null }),
+      conn("tiktok", { accessTokenEnc: null }),
+    ], now);
+    expect(alerts.map((a) => [a.platform, a.kind])).toEqual([
+      ["microsoft_ads", "reconnect"],
+      ["google_ads", "choose_account"],
+      ["linkedin", "expiring"],
+      ["meta", "failing"],
+    ]);
+    expect(alerts[0]).toMatchObject({ brandId: "nfc", brandName: "NFC" });
+    expect(alertsFor("tuego", "TUEGO", [conn("meta"), conn("tiktok")], now)).toEqual([]);
+  });
+
+  it("asks for a reconnect once a login has run out, and leaves Meta's self-renewing token alone", () => {
+    expect(alertsFor("tuego", "TUEGO", [conn("linkedin", { tokenExpiresAt: "2026-12-01T00:00:00Z" })], now)[0]!.kind).toBe("reconnect");
+    expect(alertsFor("tuego", "TUEGO", [conn("meta", { tokenExpiresAt: "2026-12-13T00:00:00Z" })], now)).toEqual([]);
+  });
+
+  it("ignores LinkedIn for CAV, which doesn't report it", () => {
+    expect(alertsFor("cav", "Center AI Vision", [conn("linkedin", { lastError: "token expired" })], now)).toEqual([]);
+  });
+});

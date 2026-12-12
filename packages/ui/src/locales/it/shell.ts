@@ -20,4 +20,16 @@ export const SHELL: Dictionary = {
   "Excel workbook (every number)": "Cartella Excel (tutti i numeri)",
   "Open report in browser": "Apri il report nel browser",
   "For {from} to {to}. Aggregates only: no names, emails or phone numbers.": "Dal {from} al {to}. Solo dati aggregati: nessun nome, email o numero di telefono.",
+  "{platform} has stopped syncing for {brand}: its login expired or was revoked. Ads, spend and statuses are not updating.":
+    "{platform} non si sincronizza più per {brand}: l'accesso è scaduto o è stato revocato. Annunci, spesa e stati non si aggiornano.",
+  "{platform} is connected for {brand}, but no ad account is chosen, so nothing syncs.":
+    "{platform} è collegato per {brand}, ma nessun account pubblicitario è scelto, quindi non si sincronizza nulla.",
+  "The {platform} login for {brand} ends on {date}. Reconnect before then so syncing doesn't stop.":
+    "L'accesso a {platform} per {brand} scade il {date}. Ricollegalo prima, così la sincronizzazione non si ferma.",
+  "{platform} sync for {brand} is failing. The tracker keeps retrying; if this stays, reconnect it.":
+    "La sincronizzazione di {platform} per {brand} non riesce. Il tracker continua a riprovare; se resta così, ricollegalo.",
+  "Reconnect {platform}": "Ricollega {platform}",
+  "Choose the ad account": "Scegli l'account pubblicitario",
+  "Open {brand} Settings": "Apri le impostazioni di {brand}",
+  "Ask an admin to reconnect it in Settings.": "Chiedi a un amministratore di ricollegarlo nelle Impostazioni.",
 };
