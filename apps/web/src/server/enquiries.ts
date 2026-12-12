@@ -32,6 +32,7 @@ export function filterConditions(f: EnquiryFilterValues): SQL[] {
   if (to) where.push(lt(enquiries.submittedAt, dubaiDayEnd(to)));
   if (f.campaign === "__none") where.push(isNull(enquiries.utmCampaign));
   else if (f.campaign) where.push(sql`lower(${enquiries.utmCampaign}) = lower(${f.campaign})`);
+  if (f.form) where.push(eq(enquiries.form, f.form));
   const status = oneOf(QUALIFICATION_STATUSES, f.status);
   if (status) where.push(eq(enquiries.status, status));
   const city = oneOf(CITIES, f.city);
