@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditLog } from "@/db/schema";
-import { BRANDS } from "@/lib/brands";
+import { BUILT_IN_BRANDS } from "@/lib/brands";
 import { signaturePreviewDocument, withSignature } from "@/lib/reply-signature";
 import { getSignature, saveSignature, signatureInput } from "@/server/reply-signature";
 import { listForApi, saveTemplate, type ApiCaller } from "@/server/team-api";
@@ -18,7 +18,7 @@ describe("reply signature", () => {
       const site = await seedSite(a.db);
       await ingestEnquiry(a.db, site, enquiryPayloadSchema.parse(payload({}, { full_name: 'Sara <b>Khan</b>', company: 'Acme & Co' })), { ip: null, userAgent: null });
       await saveTemplate(a.db, 'default', 'Hello {first_name}', 'Hi {full_name},\nAbout {company}.', 'admin@example.com');
-      const caller = { db: a.db, brand: BRANDS[0] } as ApiCaller;
+      const caller = { db: a.db, brand: BUILT_IN_BRANDS[0] } as ApiCaller;
       const query = () => listForApi(caller, { status: 'unreplied', limit: 100 });
       expect((await query()).data[0]?.reply).not.toHaveProperty('html');
       await saveSignature(a.db, signature, 'admin@example.com');
