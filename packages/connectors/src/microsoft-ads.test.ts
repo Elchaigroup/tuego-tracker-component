@@ -43,6 +43,8 @@ const user = (url: string) =>
 
 const config = { clientId: "cid", clientSecret: "secret", developerToken: "dev", pollIntervalMs: 0 };
 
+const msManage = (group: string) => ({ thumbnailUrl: null, links: [{ kind: "manage", url: `https://ui.ads.microsoft.com/campaign/vnext/ads?aid=188534156&cid=555&campaignId=10&adGroupId=${group}` }] });
+
 describe("Microsoft Advertising connector", () => {
   it("lists the accounts the signed-in user can reach", async () => {
     const { impl, calls } = mock(user);
@@ -74,8 +76,8 @@ describe("Microsoft Advertising connector", () => {
     expect(campaigns).toEqual([{
       id: "10", name: "TUEGO Search UAE", status: "ACTIVE", utmCampaigns: ["tuego-search-uae"], startedAt: "2026-11-18T00:00:00.000Z",
       creatives: [
-        { id: "30", name: "Book a TUEGO walkthrough", utmContent: ["rsa-a"], status: "PAUSED", startedAt: "2026-11-20T00:00:00.000Z" }, // its ad group is paused
-        { id: "31", name: "ResponsiveSearch ad", utmContent: ["rsa-b"], status: "PAUSED", startedAt: "2026-11-18T00:00:00.000Z" },
+        { id: "30", name: "Book a TUEGO walkthrough", utmContent: ["rsa-a"], status: "PAUSED", startedAt: "2026-11-20T00:00:00.000Z", preview: msManage("20") }, // its ad group is paused
+        { id: "31", name: "ResponsiveSearch ad", utmContent: ["rsa-b"], status: "PAUSED", startedAt: "2026-11-18T00:00:00.000Z", preview: msManage("21") },
       ],
     }]);
     const campaignCall = calls.find((c) => c.url.endsWith("/Campaigns/QueryByAccountId"))!;

@@ -19,6 +19,8 @@ const ok = (data: unknown) => ({ code: 0, message: "OK", data });
 const config = { appId: "app1", appSecret: "sec1" };
 const ctx = { accessToken: "tok", accountId: "7714243006689394740" };
 
+const manage = { thumbnailUrl: null, links: [{ kind: "manage", url: "https://ads.tiktok.com/i18n/perf/creative?aadvid=7714243006689394740" }] };
+
 describe("TikTok connector", () => {
   it("exchanges the auth code for a token that never expires, and lists advertisers", async () => {
     const { impl, calls } = mock((url) =>
@@ -61,8 +63,8 @@ describe("TikTok connector", () => {
     expect(campaigns).toEqual([{
       id: "1", name: "TUEGO UAE Video", status: "ACTIVE", utmCampaigns: ["tuego-uae"], startedAt: "2026-11-19T08:00:00.000Z",
       creatives: [
-        { id: "11", name: "Walkthrough 15s", utmContent: ["walkthrough-15s"], status: "ACTIVE", startedAt: "2026-11-20T09:30:00.000Z" },
-        { id: "12", name: "HR 30s", utmContent: [], status: "PAUSED", startedAt: null },
+        { id: "11", name: "Walkthrough 15s", utmContent: ["walkthrough-15s"], status: "ACTIVE", startedAt: "2026-11-20T09:30:00.000Z", preview: manage },
+        { id: "12", name: "HR 30s", utmContent: [], status: "PAUSED", startedAt: null, preview: manage },
       ],
     }]);
   });
@@ -101,6 +103,31 @@ describe("TikTok connector", () => {
     });
     const rows = await createTikTokConnector({ ...config, fetch: impl }).fetchDailyInsights(ctx, { from: "2026-12-08", to: "2026-12-08" });
     expect(rows.map((r) => [r.creativeId, r.landingPageViews, r.conversions])).toEqual([["11", 40, 0], ["12", 40, 40]]);
+  });
+
+  it("links each ad to its video in TikTok's player, with the cover as thumbnail when TikTok allows it", async () => {
+    const ads = [
+      { ad_id: "11", campaign_id: "1", tiktok_item_id: "7717301705494269192", video_id: "v1" },
+      { ad_id: "12", campaign_id: "1", tiktok_item_id: "7716503213318409473", video_id: null },
+    ];
+    const run = (videoInfo: unknown) => {
+      const { impl } = mock((url) =>
+        url.pathname.endsWith("/campaign/get/") ? ok({ list: [{ campaign_id: "1", campaign_name: "C", operation_status: "ENABLE" }] })
+        : url.pathname.endsWith("/ad/get/") ? ok({ list: ads })
+        : url.pathname.endsWith("/file/video/ad/info/") ? videoInfo
+        : undefined,
+      );
+      return createTikTokConnector({ ...config, fetch: impl }).fetchCampaigns(ctx).then(([c]) => c!.creatives.map((cr) => cr.preview));
+    };
+    const player = (id: string) => ({ kind: "video", url: `https://www.tiktok.com/player/v1/${id}` });
+    expect(await run(ok({ list: [{ video_id: "v1", video_cover_url: "https://p16.tiktokcdn.com/cover.jpg" }] }))).toEqual([
+      { thumbnailUrl: "https://p16.tiktokcdn.com/cover.jpg", links: [player("7717301705494269192"), manage.links[0]] },
+      { thumbnailUrl: null, links: [player("7716503213318409473"), manage.links[0]] },
+    ]);
+    // Without TikTok's creative permission the links stay and there is no thumbnail.
+    const refused = await run({ code: 40001, message: "advertiser does not grant you /file/video/ad/info/:GET permission" });
+    expect(refused.map((p) => p?.thumbnailUrl)).toEqual([null, null]);
+    expect(refused[0]!.links[0]).toEqual(player("7717301705494269192"));
   });
 
   it("treats a non-zero code as an error even with HTTP 200", async () => {

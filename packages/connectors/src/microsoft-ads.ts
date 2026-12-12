@@ -214,6 +214,10 @@ export function createMicrosoftAdsConnector(config: MicrosoftAdsConfig): AdPlatf
             id: String(a.Id),
             name: adName(a),
             utmContent: tags.content,
+            preview: {
+              thumbnailUrl: null,
+              links: [{ kind: "manage", url: `https://ui.ads.microsoft.com/campaign/vnext/ads?aid=${who.accountId}&cid=${who.customerId}&campaignId=${c.Id}&adGroupId=${g.Id}` }],
+            },
             // An ad in a paused ad group or a paused campaign doesn't run either.
             status: own === "ACTIVE" && (groupStatus === "PAUSED" || campaignStatus === "PAUSED") ? "PAUSED" : own,
             // Microsoft gives no date per ad: the ad group's start date is when the ad could first run.

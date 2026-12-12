@@ -1,4 +1,4 @@
-import type { DailyInsight, DateRange } from "@tuego/core";
+import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
 import { num, requestJson } from "./http";
 import { isoDate, ConnectorError, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike, type TokenSet } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
@@ -35,7 +35,11 @@ type TtAd = {
   create_time?: string;
   landing_page_url?: string | null;
   landing_page_urls?: { landing_page_url?: string }[] | null;
+  /** The TikTok post the ad plays (Spark ads and ads posted from a TikTok account). */
+  tiktok_item_id?: string | null;
+  video_id?: string | null;
 };
+type TtVideo = { video_id: string; video_cover_url?: string; poster_url?: string };
 type TtAdGroup = { adgroup_id: string; optimization_goal?: string };
 type TtReportRow = { dimensions: { ad_id?: string; stat_time_day?: string }; metrics: Record<string, string | number | undefined> };
 
@@ -58,6 +62,21 @@ export function ttStatus(operation?: string, secondary?: string): string | null 
  * page view, a click, a video view), so it isn't counted as a conversion. The figure is already shown as page views or clicks.
  */
 const NOT_A_RESULT = new Set(["TRAFFIC_LANDING_PAGE_VIEW", "CLICK", "REACH", "SHOW", "VIDEO_VIEW", "ENGAGED_VIEW", "ENGAGED_VIEW_FIFTEEN", "FOLLOWERS", "PROFILE_VIEWS", "PAGE_VISIT", "ENGAGEMENT_SESSION"]);
+
+const httpsUrl = (v: string | null | undefined) => (v && /^https:\/\//.test(v) ? v : undefined);
+
+/**
+ * The ad's video in TikTok's own player (it plays without signing in, also for ad-only posts), the ad in TikTok Ads Manager,
+ * and the video's cover as the thumbnail when TikTok gives it.
+ */
+export function ttAdPreview(a: TtAd, advertiserId: string, cover?: string): AdPreview | undefined {
+  const links: AdPreview["links"] = [];
+  const item = a.tiktok_item_id ? String(a.tiktok_item_id) : "";
+  if (/^\d+$/.test(item)) links.push({ kind: "video", url: `https://www.tiktok.com/player/v1/${item}` });
+  if (/^\d+$/.test(advertiserId)) links.push({ kind: "manage", url: `https://ads.tiktok.com/i18n/perf/creative?aadvid=${advertiserId}` });
+  const thumbnailUrl = httpsUrl(cover) ?? null;
+  return links.length || thumbnailUrl ? { thumbnailUrl, links } : undefined;
+}
 
 function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
@@ -90,12 +109,34 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
     return out;
   }
 
+  /**
+   * Video covers, as thumbnails. Optional: reading video files needs TikTok's creative permission, which an advertiser may not
+   * have granted; without it the ads keep their links and show no thumbnail.
+   */
+  async function videoCovers(ctx: ConnectionContext, ads: TtAd[]): Promise<Map<string, string>> {
+    const ids = [...new Set(ads.map((a) => a.video_id).filter((v): v is string => !!v))];
+    const out = new Map<string, string>();
+    try {
+      for (let i = 0; i < ids.length; i += 60) {
+        const data = await call<{ list?: TtVideo[] }>(ctx.accessToken, "/file/video/ad/info/", { advertiser_id: ctx.accountId, video_ids: ids.slice(i, i + 60) });
+        for (const v of data.list ?? []) {
+          const url = httpsUrl(v.video_cover_url) ?? httpsUrl(v.poster_url);
+          if (url) out.set(String(v.video_id), url);
+        }
+      }
+    } catch {
+      // Previews are a convenience; campaigns and spend still sync.
+    }
+    return out;
+  }
+
   async function fetchCampaigns(ctx: ConnectionContext): Promise<CampaignInfo[]> {
     const advertiser_id = ctx.accountId;
     const [campaigns, ads] = await Promise.all([
       all<TtCampaign>(ctx.accessToken, "/campaign/get/", { advertiser_id }),
       all<TtAd>(ctx.accessToken, "/ad/get/", { advertiser_id }),
     ]);
+    const covers = await videoCovers(ctx, ads);
     const adTags = (a: TtAd) => utmFrom(a.landing_page_url, ...(a.landing_page_urls ?? []).map((u) => u.landing_page_url));
     return campaigns
       .map((c) => ({ c, status: ttStatus(c.operation_status, c.secondary_status) }))
@@ -112,6 +153,7 @@ export function createTikTokConnector(config: TikTokConfig): AdPlatformConnector
             id: String(a.ad_id),
             name: a.ad_name || null,
             utmContent: adTags(a).content,
+            preview: ttAdPreview(a, String(advertiser_id), a.video_id ? covers.get(a.video_id) : undefined),
             status: ttStatus(a.operation_status, a.secondary_status),
             startedAt: isoDate(a.create_time),
           })),

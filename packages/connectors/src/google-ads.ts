@@ -23,6 +23,14 @@ export const GOOGLE_ADS_SCOPES = ["https://www.googleapis.com/auth/adwords"] as 
 
 const digits = (id: string) => id.replace(/\D/g, "");
 
+/** Adds the link to the campaign's ads in Google Ads, so every ad, video or not, can be opened there. */
+export function withManage(preview: AdPreview | undefined, accountId: string, campaignId: string): AdPreview | undefined {
+  const customer = accountId.replace(/\D/g, "");
+  if (!customer || !/^\d+$/.test(campaignId)) return preview;
+  const manage = { kind: "manage" as const, url: `https://ads.google.com/aw/ads?campaignId=${campaignId}&__e=${customer}` };
+  return { thumbnailUrl: preview?.thumbnailUrl ?? null, links: [...(preview?.links ?? []), manage] };
+}
+
 export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformConnector {
   const f = config.fetch ?? fetch;
   const base = `https://googleads.googleapis.com/${config.apiVersion ?? "v26"}`;
@@ -117,7 +125,7 @@ export function createGoogleAdsConnector(config: GoogleAdsConfig): AdPlatformCon
           id: String(a.adGroupAd.ad.id),
           name: a.adGroupAd.ad.name || null,
           utmContent: adTags(a).content,
-          preview: previews.get(String(a.adGroupAd.ad.id)),
+          preview: withManage(previews.get(String(a.adGroupAd.ad.id)), ctx.accountId, String(r.campaign.id)),
           // An ad in a paused ad group or a paused campaign doesn't run either.
           status: (a.adGroup?.status === "PAUSED" || r.campaign.status === "PAUSED") && a.adGroupAd.status === "ENABLED" ? "PAUSED" : (a.adGroupAd.status ?? null),
         })),

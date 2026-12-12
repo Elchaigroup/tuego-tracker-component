@@ -34,11 +34,15 @@ describe("ad previews", () => {
     const byId = Object.fromEntries(campaign!.creatives.map((c) => [c.id, c.preview]));
     expect(byId["11"]).toEqual({
       thumbnailUrl: "https://i.ytimg.com/vi/IcOOicgxfhQ/mqdefault.jpg",
-      links: [{ kind: "video", url: "https://www.youtube.com/watch?v=IcOOicgxfhQ" }],
+      links: [
+        { kind: "video", url: "https://www.youtube.com/watch?v=IcOOicgxfhQ" },
+        { kind: "manage", url: "https://ads.google.com/aw/ads?campaignId=1&__e=9" },
+      ],
     });
-    // An unusable video ID and an ad without video get no preview.
-    expect(byId["12"]).toBeUndefined();
-    expect(byId["13"]).toBeUndefined();
+    // An unusable video ID and an ad without video still open in Google Ads.
+    const manageOnly = { thumbnailUrl: null, links: [{ kind: "manage", url: "https://ads.google.com/aw/ads?campaignId=1&__e=9" }] };
+    expect(byId["12"]).toEqual(manageOnly);
+    expect(byId["13"]).toEqual(manageOnly);
   });
 
   it("still syncs Google campaigns when the preview fields are refused", async () => {
@@ -51,7 +55,7 @@ describe("ad previews", () => {
     }) as typeof fetch;
     const g = createGoogleAdsConnector({ clientId: "c", clientSecret: "s", fetch: impl });
     const [campaign] = await g.fetchCampaigns({ accessToken: "t", accountId: "9" });
-    expect(campaign!.creatives).toEqual([expect.objectContaining({ id: "11", preview: undefined })]);
+    expect(campaign!.creatives).toEqual([expect.objectContaining({ id: "11", preview: { thumbnailUrl: null, links: [{ kind: "manage", url: "https://ads.google.com/aw/ads?campaignId=1&__e=9" }] } })]);
   });
 
   it("gives a Meta ad its preview link, posts and Ads Manager link", () => {
