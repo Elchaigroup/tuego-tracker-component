@@ -99,6 +99,8 @@ export const UI: Dictionary = {
   // Center AI Vision GPU capacity request
   "GPU request": "Richiesta GPU",
   Walkthrough: "Dimostrazione",
+  "Select NFC in the brand menu to open this enquiry queue.": "Seleziona NFC nel menu dei brand per aprire questa coda di richieste.",
+  "Request type": "Tipo di richiesta",
   "Dealer application": "Candidatura concessionario",
   "Buyer request": "Richiesta acquirente",
   Request: "Richiesta",
