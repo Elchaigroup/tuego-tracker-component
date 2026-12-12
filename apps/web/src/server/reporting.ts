@@ -216,6 +216,27 @@ export function previousRange(range: DateRange): DateRange {
   return { from: isoDate(new Date(from - days * 86400_000)), to: isoDate(new Date(from - 86400_000)) };
 }
 
+/** Nothing at all in a period: no spend, impressions, enquiries or site traffic. */
+export function isEmptyPeriod(d: DashboardData): boolean {
+  return d.report.totals.spend === 0 && d.report.totals.impressions === 0 && d.allEnquiries === 0 && !d.report.hasTraffic;
+}
+
+/**
+ * For a brand that has just started, so the period before is empty: its latest days against as many days just
+ * before them, counted from its first day of ads (or of any activity), so changes still show. Null with under two days.
+ */
+export function recentComparison(series: DailySeries): { current: DateRange; previous: DateRange } | null {
+  const days = series.dates.length;
+  const ads = series.dates.findIndex((_, i) => series.spend[i]! > 0 || series.impressions[i]! > 0);
+  const first = ads >= 0 ? ads : series.dates.findIndex((_, i) => series.sessions[i]! > 0 || series.enquiries[i]! > 0);
+  const k = first < 0 ? 0 : Math.floor((days - first) / 2);
+  if (k < 1) return null;
+  return {
+    current: { from: series.dates[days - k]!, to: series.dates[days - 1]! },
+    previous: { from: series.dates[days - 2 * k]!, to: series.dates[days - k - 1]! },
+  };
+}
+
 export interface DailySeries {
   dates: string[];
   spend: number[];
