@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { setBrandAction } from "@/app/brand-actions";
 
 /** The brand name in the header, opening a menu of the other brands (same look as the Export menu). */
-export function BrandSwitch({ current, brands, label }: { current: string; brands: { id: string; name: string }[]; label: string }) {
+/** `addLabel` (admins, main tracker) adds "+ Add company" under the brands. */
+export function BrandSwitch({ current, brands, label, addLabel }: { current: string; brands: { id: string; name: string }[]; label: string; addLabel?: string }) {
   const path = usePathname();
   const active = brands.find((b) => b.id === current) ?? brands[0]!;
   return (
@@ -18,6 +19,11 @@ export function BrandSwitch({ current, brands, label }: { current: string; brand
             {b.name}
           </button>
         ))}
+        {addLabel && (
+          <a href="/companies/new" className="brand-option brand-option-add">
+            + {addLabel}
+          </a>
+        )}
       </form>
     </details>
   );
