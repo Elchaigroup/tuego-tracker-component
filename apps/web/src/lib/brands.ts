@@ -52,7 +52,7 @@ const TRACKER_BRANDS = [
     short: "nfc",
     schema: "nfc",
     envPrefix: "NFC_",
-    about: "NFC, which helps UAE dealers with unsold premium cars compare the local offer with what they could net in other markets (e.g. Saudi Arabia) and connects them with buyers who asked for that car; in its first pilot, ad platforms not set yet",
+    about: "NFC, which helps UAE dealers with unsold premium cars compare the local offer with what they could net in other markets (e.g. Saudi Arabia) and connects them with buyers who asked for that car; first pilot in the UAE, advertising on Meta and TikTok since 11 Dec 2026, enquiries from the nfcars.ai forms (dealer pilot application, buyer request)",
     website: "the NFC website forms",
     logo: "/brands/nfc.png",
   },
