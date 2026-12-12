@@ -1,5 +1,6 @@
 import { getDb } from "@/db/client";
-import { BRANDS } from "@/lib/brands";
+import { brands } from "@/lib/brands";
+import { refreshCompanies } from "@/server/companies";
 import { env } from "@/lib/env";
 import { DbSyncService } from "@/server/sync-service";
 
@@ -15,9 +16,15 @@ export async function GET(req: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const out = [];
-  for (const brand of BRANDS) {
-    const results = await new DbSyncService(getDb(brand.id), undefined, brand.id).refreshStatuses();
-    out.push(...results.map((r) => ({ brand: brand.id, ...r })));
+  await refreshCompanies(true);
+  for (const brand of brands()) {
+    try {
+      const results = await new DbSyncService(getDb(brand.id), undefined, brand.id).refreshStatuses();
+      out.push(...results.map((r) => ({ brand: brand.id, ...r })));
+    } catch (err) {
+      // One brand's problem (a company still being set up) never stops the others.
+      out.push({ brand: brand.id, error: (err instanceof Error ? err.message : String(err)).slice(0, 300) });
+    }
   }
   return Response.json({ statuses: out });
 }

@@ -3,8 +3,9 @@ import { PLATFORMS, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { jobs } from "@/db/schema";
 import { getDb } from "@/db/client";
-import { BRANDS, includesReportSource, type BrandId } from "@/lib/brands";
+import { brands, includesReportSource, type BrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
+import { refreshCompanies } from "./companies";
 import { listConnections } from "./connections";
 
 export type AlertKind = "reconnect" | "expiring" | "choose_account" | "failing" | "stale";
@@ -90,11 +91,17 @@ export async function lastSyncs(db: Db): Promise<Partial<Record<Platform, string
 
 /** Connection problems in every brand of this tracker, so one seen from another brand isn't missed. */
 export async function connectionAlerts(): Promise<ConnectionAlert[]> {
+  await refreshCompanies();
   const all = await Promise.all(
-    BRANDS.map(async (b) => {
-      const db = getDb(b.id);
-      const [connections, last] = await Promise.all([listConnections(db), lastSyncs(db)]);
-      return alertsFor(b.id, b.name, connections, Date.now(), last);
+    brands().map(async (b) => {
+      try {
+        const db = getDb(b.id);
+        const [connections, last] = await Promise.all([listConnections(db), lastSyncs(db)]);
+        return alertsFor(b.id, b.name, connections, Date.now(), last);
+      } catch {
+        // A company whose tables are still being set up has nothing to flag yet; never break every page over it.
+        return [];
+      }
     }),
   );
   return all.flat();
