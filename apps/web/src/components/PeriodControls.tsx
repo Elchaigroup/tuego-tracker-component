@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatDateTime, type Locale, type Translate } from "@tuego/ui";
+import { formatDateTime, formatDubaiDateTime, type Locale, type Translate } from "@tuego/ui";
+import type { BrandId } from "@/lib/brands";
 import { syncAllAction } from "@/app/(app)/settings/actions";
 import { ExportMenu } from "./ExportMenu";
 
@@ -7,6 +8,7 @@ export const PRESETS = [7, 30, 90] as const;
 
 /** 7D / 30D / 90D chips, a custom date range and "Sync all now", shared by Overview and Paid ads. `keep` carries other filters through. */
 export function PeriodControls({
+  brandId,
   basePath,
   days,
   custom,
@@ -16,6 +18,7 @@ export function PeriodControls({
   t,
   locale,
 }: {
+  brandId: BrandId;
   basePath: "/" | "/ads";
   days: number;
   custom: boolean;
@@ -25,6 +28,7 @@ export function PeriodControls({
   t: Translate;
   locale: Locale;
 }) {
+  const dubaiSync = brandId === "nfc" && lastSync ? `${formatDubaiDateTime(lastSync)} (Dubai)` : null;
   return (
     <div className="page-tools">
       <form method="get" action={basePath} className="range">
@@ -44,9 +48,9 @@ export function PeriodControls({
           {t("Apply")}
         </button>
       </form>
-      <form action={syncAllAction} className="range" title={lastSync ? t("Last sync {when}", { when: lastSync }) : t("Never synced")}>
+      <form action={syncAllAction} className="range" title={lastSync ? t("Last sync {when}", { when: dubaiSync ?? lastSync }) : t("Never synced")}>
         <input type="hidden" name="back" value={basePath} />
-        <span className="muted">{t("Last sync {when}", { when: lastSync ? formatDateTime(lastSync) : t("never") })}</span>
+        <span className="muted">{t("Last sync {when}", { when: lastSync ? (dubaiSync ?? formatDateTime(lastSync)) : t("never") })}</span>
         <button className="tt-button tt-button-ghost" type="submit">
           {t("Sync all now")}
         </button>

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { PLATFORMS, trailingRange } from "@tuego/core";
+import { PLATFORMS } from "@tuego/core";
 import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
@@ -14,6 +14,7 @@ import { chooseAccount, disconnect } from "@/server/connections";
 import { setCampaignUtm } from "@/server/reporting";
 import { addReviewer, setReviewerActive } from "@/server/reviewers";
 import { syncAnalytics } from "@/server/analytics";
+import { syncRange } from "@/server/sync-range";
 import { DbSyncService } from "@/server/sync-service";
 
 const platform = z.enum(PLATFORMS);
@@ -48,7 +49,7 @@ export async function syncNowAction(fd: FormData) {
   const admin = await requireAdmin();
   const p = platform.parse(fd.get("platform"));
   const { db, brandId } = await brandDb();
-  const job = await new DbSyncService(db, undefined, brandId).syncPlatform({ platform: p, range: trailingRange(env.syncLookbackDays()) }, "manual", admin.email);
+  const job = await new DbSyncService(db, undefined, brandId).syncPlatform({ platform: p, range: syncRange(brandId, env.syncLookbackDays()) }, "manual", admin.email);
   done(`synced=${p}&job=${job.status}`);
 }
 
@@ -57,8 +58,8 @@ const SYNC_RETURN = new Set(["/", "/ads"]);
 
 export async function syncAllAction(fd?: FormData) {
   const admin = await requireAdmin();
-  const range = trailingRange(env.syncLookbackDays());
   const { db, brandId } = await brandDb();
+  const range = syncRange(brandId, env.syncLookbackDays());
   const jobs = await new DbSyncService(db, undefined, brandId).syncAll(range, "manual", admin.email);
   jobs.push(await syncAnalytics(db, range, "manual", admin.email, undefined, brandId));
   const ok = jobs.filter((j) => j.status === "succeeded").length;
@@ -72,7 +73,7 @@ export async function syncAllAction(fd?: FormData) {
 export async function syncAnalyticsAction() {
   const admin = await requireAdmin();
   const { db, brandId } = await brandDb();
-  const job = await syncAnalytics(db, trailingRange(env.syncLookbackDays()), "manual", admin.email, undefined, brandId);
+  const job = await syncAnalytics(db, syncRange(brandId, env.syncLookbackDays()), "manual", admin.email, undefined, brandId);
   done(`synced=ga4&job=${job.status}`);
 }
 
