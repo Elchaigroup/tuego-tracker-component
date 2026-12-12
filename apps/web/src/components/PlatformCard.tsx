@@ -12,6 +12,7 @@ const last14 = <T,>(arr: T[]) => arr.slice(-14);
 export function PlatformCard({
   platform,
   data,
+  now = data,
   before,
   series,
   dates,
@@ -21,6 +22,8 @@ export function PlatformCard({
 }: {
   platform: Platform;
   data: Dashboard;
+  /** The figures the changes start from: `data`, or the latest days for a brand that has just started. */
+  now?: Dashboard;
   before: Dashboard;
   series: number[];
   dates: string[];
@@ -31,6 +34,7 @@ export function PlatformCard({
   const shortDate = (d: string) =>
     new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const m = data.report.platforms[platform];
+  const n = now.report.platforms[platform];
   const b = before.report.platforms[platform];
   const enabled = env.platformEnabled(platform);
   return (
@@ -38,7 +42,7 @@ export function PlatformCard({
       title={t(LABELS.platform[platform])}
       badge={!enabled ? <span className="tt-badge">{t("Off")}</span> : undefined}
       empty={m ? undefined : enabled ? t("No data synced for this period. Connect it in Settings.") : t("Switched off for this release.")}
-      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: pctChange(m?.spend ?? null, b?.spend ?? null), lowerIsBetter: true }}
+      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: pctChange(n?.spend ?? null, b?.spend ?? null), lowerIsBetter: true }}
       ring={
         m
           ? {
@@ -51,15 +55,15 @@ export function PlatformCard({
       stats={
         m
           ? [
-              { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(m.impressions, b?.impressions ?? null) },
-              { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(m.clicks, b?.clicks ?? null) },
+              { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(n?.impressions ?? null, b?.impressions ?? null) },
+              { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(n?.clicks ?? null, b?.clicks ?? null) },
               { label: "CTR", value: formatPct(ratio(m.clicks, m.impressions) ?? 0) },
               { label: t("Video views"), value: formatInt(m.videoViews) },
               { label: t("Platform conversions"), value: formatInt(Math.round(m.platformConversions)) },
               {
                 label: t("Cost / qualified"),
                 value: m.costPerQualified == null ? "—" : money(m.costPerQualified),
-                change: pctChange(m.costPerQualified, b?.costPerQualified ?? null),
+                change: pctChange(n?.costPerQualified ?? null, b?.costPerQualified ?? null),
                 lowerIsBetter: true,
               },
             ]
