@@ -17,11 +17,13 @@ import {
   addReviewerAction,
   chooseAccountAction,
   disconnectAction,
+  createSiteAction,
   setCampaignUtmAction,
   syncAnalyticsAction,
   syncNowAction,
   toggleReviewerAction,
 } from "./actions";
+import { saveCompanyAction } from "../companies/actions";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -75,6 +77,64 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       )}
       {sp.synced === "ga4" && <p className="banner">{t("GA4 sync finished: {status}.", { status: t(sp.job ?? "") })}</p>}
       {sp.synced && sp.synced !== "ga4" && <p className="banner">{t("Sync finished: {status}.", { status: t(sp.job ?? "") })}</p>}
+
+      {sp.added && <p className="banner">{t("{brand} is added. Its pages are ready; fill in its details and connect its accounts below.", { brand: brand.name })}</p>}
+      {sp.saved === "company" && <p className="banner">{t("Company details saved.")}</p>}
+      {sp.saved === "site" && <p className="banner">{t("Website key saved. Give it to the website; it is in the list below.")}</p>}
+
+      {!hr && (
+        <section className="tt-card" id="company">
+          <div className="tt-panel-head">
+            <h3 className="tt-h3">{t("Company")}</h3>
+            {brand.logo && <img className="company-logo-preview" src={brand.logo} alt="" />}
+          </div>
+          {brand.added ? (
+            <form action={saveCompanyAction} className="tt-form">
+              <label>
+                {t("Company name")}
+                <input name="name" required maxLength={60} defaultValue={brand.name} disabled={!isAdmin} />
+              </label>
+              <label>
+                {t("Logo")}
+                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" disabled={!isAdmin} />
+                <span className="tt-sub">{t("PNG, JPEG or WebP, up to 800 KB. Leave empty to keep the current logo.")}</span>
+              </label>
+              <label>
+                {t("What the company sells, and to whom")}
+                <textarea name="about" rows={3} maxLength={1000} defaultValue={brand.about === brand.name ? "" : brand.about} disabled={!isAdmin} placeholder={t("e.g. B2B software for UAE retailers, advertised on Meta and Google Ads")} />
+                <span className="tt-sub">{t("Ask and Insights read this to understand the numbers.")}</span>
+              </label>
+              <label>
+                {t("Where its enquiries come from")}
+                <input name="website" maxLength={200} defaultValue={brand.website} disabled={!isAdmin} placeholder={t("e.g. the example.com contact form")} />
+              </label>
+              <label>
+                {t("Google Analytics property ID")}
+                <input name="ga4PropertyId" inputMode="numeric" pattern="[0-9]*" maxLength={20} defaultValue={brand.settings?.GA4_PROPERTY_ID ?? ""} disabled={!isAdmin} placeholder="123456789" />
+                <span className="tt-sub">
+                  {ga4.serviceAccountEmail
+                    ? withCode(t, "In Google Analytics, add {email} as a Viewer on this property.", { email: ga4.serviceAccountEmail })
+                    : t("In Google Analytics, add the tracker's service account as a Viewer on this property.")}
+                </span>
+              </label>
+              <label className="tt-check">
+                <input type="checkbox" name="morningAnalysis" defaultChecked={brand.morningAnalysis === true} disabled={!isAdmin} />
+                {t("Daily analysis at 05:00 (Insights). Turn on once the company has ads running.")}
+              </label>
+              {isAdmin && (
+                <div className="tt-form-inline">
+                  <button className="tt-button" type="submit">
+                    {t("Save company")}
+                  </button>
+                </div>
+              )}
+            </form>
+          ) : (
+            <p className="tt-sub">{t("{brand} is built into the tracker; its name, logo and Google Analytics are set by a developer.", { brand: brand.name })}</p>
+          )}
+          <p className="tt-sub">{t("Ad accounts: Data sources below. Website forms: Sites that can post enquiries.")}</p>
+        </section>
+      )}
 
       {!hr && <ReviewerList
         reviewers={reviewers}
@@ -223,12 +283,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <p className="tt-sub">{t("The reply the mail team sends each client, by topic, and the API keys their system uses to read new enquiries.")}</p>
       </section>
 
-      <section className="tt-card">
+      <section className="tt-card" id="sites">
         <h3 className="tt-h3">{t("Sites that can post enquiries")}</h3>
         <p className="tt-sub">
           {t("The site key is public (it ships in the site's JavaScript). Browsers may only post from the listed origins.")}{" "}
-          {withCode(t, "Add a site with {command}.", { command: "pnpm site:create" })}
         </p>
+        {isAdmin && (
+          <form action={createSiteAction} className="tt-form tt-form-inline">
+            <label>
+              {t("Website address")}
+              <input name="slug" required placeholder="example.com" />
+            </label>
+            <label>
+              {t("Allowed origins")}
+              <input name="origins" required placeholder="https://example.com https://www.example.com" />
+            </label>
+            <button className="tt-button" type="submit">
+              {t("Create website key")}
+            </button>
+          </form>
+        )}
         <div className="tt-table-wrap">
           <table className="tt-table">
             <thead>

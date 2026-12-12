@@ -6,7 +6,7 @@ import { handleIngestPost } from "@/server/ingest";
 import { listEnquiries, toEnquiry } from "@/server/enquiries";
 import { loadReportData } from "@/server/report-data";
 import { toApiEnquiry } from "@/server/team-api";
-import { BRANDS } from "@/lib/brands";
+import { BUILT_IN_BRANDS } from "@/lib/brands";
 import { CAV_ORIGIN, CAV_SITE_KEY, gpuPayload, payload, post, seedCavSite, seedSite, testBrandDb, testDb } from "./helpers";
 
 // Center AI Vision's site posts GPU capacity requests with its own site key; they land in the `cav` schema.
@@ -118,7 +118,7 @@ describe("gpu_capacity enquiries (Center AI Vision)", () => {
     const [row] = await cav.select().from(enquiries).where(eq(enquiries.fullName, "Omar Nasser")).limit(1);
     expect(toEnquiry(row!).details).toMatchObject({ org_type: "university" });
 
-    const api = toApiEnquiry(row!, [{ topic: "default", subject: "{brand}: {request}", body: "Hi {first_name}, {topic}.", updatedBy: null, updatedAt: "" }], BRANDS[1]!);
+    const api = toApiEnquiry(row!, [{ topic: "default", subject: "{brand}: {request}", body: "Hi {first_name}, {topic}.", updatedBy: null, updatedAt: "" }], BUILT_IN_BRANDS[1]!);
     expect(api.enquiry).toMatchObject({ topic: "gpu_capacity", topic_label: "GPU capacity request", form: "gpu_capacity", request: "100 × H200 · 1–3 months · from 2027-01", message: "Fine-tuning a 70B model" });
     expect(api.client).toMatchObject({ role: null, city: null, company_size: null });
     expect(api.reply).toMatchObject({ subject: "Center AI Vision: 100 × H200 · 1–3 months · from 2027-01", body: "Hi Omar, GPU capacity request.", template: "default" });

@@ -5,7 +5,7 @@ import { BrandSwitch } from "@/components/BrandSwitch";
 import { ConnectionAlerts } from "@/components/ConnectionAlerts";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { brandDb } from "@/lib/brand";
-import { BRANDS } from "@/lib/brands";
+import { brands } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import type { CurrentUser } from "@/lib/session";
@@ -32,7 +32,7 @@ export async function MarketingShell({ user, children }: { user: CurrentUser; ch
       logo={
         <div className="mk-brand">
           <span className="hr-mark">{brand.logo ? <img className="brand-logo-img" src={brand.logo} alt="" /> : <BrandLogo size={26} />}</span>
-          <BrandSwitch current={brandId} brands={BRANDS.map((b) => ({ id: b.id, name: b.name }))} label={t("Switch brand")} />
+          <BrandSwitch current={brandId} brands={brands().map((b) => ({ id: b.id, name: b.name }))} label={t("Switch brand")} addLabel={user.role === "admin" ? t("Add company") : undefined} />
         </div>
       }
       actions={

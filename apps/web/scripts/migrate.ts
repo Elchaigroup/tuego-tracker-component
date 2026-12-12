@@ -1,10 +1,10 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import { BRANDS } from "../src/lib/brands";
+import { BUILT_IN_BRANDS } from "../src/lib/brands";
+import { COMPANIES_TABLE_SQL, migrateBrandSchema } from "../src/server/migrate-schema";
 
 // Applies drizzle/*.sql to DATABASE_URL. Run on deploy (see README) or locally with `pnpm db:migrate`.
 // TUEGO's tables are in `public`. Every other brand gets the same tables in its own schema (see src/lib/brands.ts),
@@ -18,24 +18,22 @@ await migrate(drizzle(client), { migrationsFolder: folder });
 await client.end();
 console.log("Migrations applied (public).");
 
-for (const brand of BRANDS) {
+for (const brand of BUILT_IN_BRANDS) {
   if (brand.schema === "public") continue;
-  if (!/^[a-z][a-z0-9_]*$/.test(brand.schema)) throw new Error(`Bad schema name for ${brand.id}`);
-  // drizzle-kit writes foreign keys as "public"."table"; point them at the brand's schema instead.
-  const dir = mkdtempSync(path.join(tmpdir(), `migrations-${brand.schema}-`));
-  cpSync(folder, dir, { recursive: true });
-  for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql"))) {
-    const file = path.join(dir, f);
-    writeFileSync(file, readFileSync(file, "utf8").replaceAll('"public".', `"${brand.schema}".`));
-  }
-  const admin = postgres(url, { max: 1 });
-  await admin.unsafe(`create schema if not exists "${brand.schema}"`);
-  await admin.end();
-  const c = postgres(url, { max: 1, connection: { search_path: brand.schema } });
-  await migrate(drizzle(c), { migrationsFolder: dir, migrationsSchema: `drizzle_${brand.schema}` });
-  await c.end();
-  rmSync(dir, { recursive: true, force: true });
+  await migrateBrandSchema(url, brand.schema, folder);
   console.log(`Migrations applied (${brand.schema}, ${brand.name}).`);
+}
+
+// Companies added from the brand menu: their schemas get every new migration too.
+if (process.env.TRACKER_INSTANCE !== "hr") {
+  const c = postgres(url, { max: 1, onnotice: () => {} });
+  await c.unsafe(COMPANIES_TABLE_SQL);
+  const added = await c<{ schema: string; name: string }[]>`select schema, name from public.companies order by created_at`;
+  await c.end();
+  for (const co of added) {
+    await migrateBrandSchema(url, co.schema, folder);
+    console.log(`Migrations applied (${co.schema}, ${co.name}).`);
+  }
 }
 
 // The HR tracker's own tables. Never created in the main tracker's database.

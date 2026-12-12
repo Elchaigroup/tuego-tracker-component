@@ -2,8 +2,8 @@
 // the others in a schema named after them), so brands never mix and every query stays the same.
 // Sign-in (reviewers) is shared and always read from `public`.
 //
-// To add a brand: add it here, deploy (the migrate script creates its schema), then connect its ad accounts
-// in Settings while that brand is selected.
+// The brands below are built in. More are added from the brand menu ("+ Add company"): they live in
+// public.companies (server/companies.ts) and join this list at run time, each with its own schema too.
 
 export interface Brand {
   id: string;
@@ -19,10 +19,14 @@ export interface Brand {
   about: string;
   /** Where its enquiries come from, for the analyst's notes on how numbers are produced. */
   website: string;
-  /** Logo image under public/ for the header and report cover; null uses the built-in TUEGO mark. */
+  /** Logo image for the header and report cover; null uses the built-in TUEGO mark. */
   logo: string | null;
   /** False keeps the brand out of the paid 05:00 analysis (Claude API), e.g. while it has no data yet. Default true. */
   morningAnalysis?: boolean;
+  /** Settings kept with an added company (Settings → Company), read before the environment, e.g. GA4_PROPERTY_ID. */
+  settings?: Readonly<Record<string, string>>;
+  /** Added from the brand menu, so editable in Settings; the built-in brands are set here in code. */
+  added?: boolean;
 }
 
 const TRACKER_BRANDS = [
@@ -85,31 +89,47 @@ const HR_BRANDS = [
   },
 ] as const satisfies readonly Brand[];
 
-export type BrandId = (typeof TRACKER_BRANDS)[number]["id"] | (typeof HR_BRANDS)[number]["id"];
+/** A brand's id: a built-in one, or an added company's. */
+export type BrandId = string;
 
-/** The brands of this deployment. TRACKER_INSTANCE=hr makes it the HR tracker; anything else is the main tracker. */
-export const BRANDS: readonly [Brand & { id: BrandId }, ...(Brand & { id: BrandId })[]] =
-  process.env.TRACKER_INSTANCE === "hr" ? HR_BRANDS : TRACKER_BRANDS;
+/** The built-in brands of this deployment. TRACKER_INSTANCE=hr makes it the HR tracker; anything else is the main tracker. */
+export const BUILT_IN_BRANDS: readonly [Brand, ...Brand[]] = process.env.TRACKER_INSTANCE === "hr" ? HR_BRANDS : TRACKER_BRANDS;
 
-export const DEFAULT_BRAND: BrandId = BRANDS[0].id;
+// Kept on globalThis: Next.js may load this module more than once in one server process.
+const store = globalThis as unknown as { __addedCompanies?: readonly Brand[] };
+
+/** The added companies, as server/companies.ts last read them. */
+export function setAddedCompanies(companies: readonly Brand[]): void {
+  store.__addedCompanies = companies;
+}
+
+/** Every brand: the built-in ones, then the added companies. */
+export function brands(): readonly Brand[] {
+  return [...BUILT_IN_BRANDS, ...(store.__addedCompanies ?? [])];
+}
+
+export const DEFAULT_BRAND: BrandId = BUILT_IN_BRANDS[0].id;
 
 export function isBrandId(v: unknown): v is BrandId {
-  return typeof v === "string" && BRANDS.some((b) => b.id === v);
+  return typeof v === "string" && brands().some((b) => b.id === v);
 }
 
 export function brandById(id: string | null | undefined): Brand {
-  return BRANDS.find((b) => b.id === id) ?? BRANDS[0];
+  return brands().find((b) => b.id === id) ?? BUILT_IN_BRANDS[0];
 }
 
 /** Brands the morning analysis runs for: the one named in ?brand= (even if switched off), else every brand with it on. */
 export function morningAnalysisBrands(wanted: string | null): BrandId[] {
   if (isBrandId(wanted)) return [wanted];
-  return BRANDS.map((b) => b.id).filter((id) => brandById(id).morningAnalysis !== false);
+  return brands()
+    .filter((b) => b.morningAnalysis !== false)
+    .map((b) => b.id);
 }
 
-/** A brand's own setting: CAV_GA4_PROPERTY_ID for Center AI Vision, GA4_PROPERTY_ID for TUEGO. */
+/** A brand's own setting: an added company's saved value, else CAV_GA4_PROPERTY_ID for Center AI Vision, GA4_PROPERTY_ID for TUEGO. */
 export function brandEnv(brand: BrandId, name: string): string {
-  return (process.env[`${brandById(brand).envPrefix}${name}`] ?? "").trim();
+  const b = brandById(brand);
+  return (b.settings?.[name] || process.env[`${b.envPrefix}${name}`] || "").trim();
 }
 
 /** CAV Rental reports only on its two advertising channels. */
