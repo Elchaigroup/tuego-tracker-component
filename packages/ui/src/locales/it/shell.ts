@@ -44,4 +44,9 @@ export const SHELL: Dictionary = {
   "1 hour ago": "1 ora fa",
   "{n} hours ago": "{n} ore fa",
   "{n} days ago": "{n} giorni fa",
+  "{platform} has paused the tracker's requests until {time} ({brand}): its daily request limit is used up. Nothing to reconnect; figures already synced stay, and new ones resume on their own.":
+    "{platform} ha sospeso le richieste del tracker fino a {time} ({brand}): il limite giornaliero di richieste è esaurito. Non serve ricollegare; i dati già sincronizzati restano e i nuovi riprendono da soli.",
+  "Dubai time": "ora di Dubai",
+  "Raise the limit": "Aumenta il limite",
+  "Apply for Basic access there to raise the limit to 15,000 a day.": "Lì puoi richiedere l'accesso Basic per portare il limite a 15.000 al giorno.",
 };

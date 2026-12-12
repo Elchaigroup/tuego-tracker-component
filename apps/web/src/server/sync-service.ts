@@ -16,7 +16,7 @@ import { adCampaigns, adCreatives, adInsightsDaily, jobs, platformConnections } 
 import { env } from "@/lib/env";
 import { DEFAULT_BRAND, includesReportSource, type BrandId } from "@/lib/brands";
 import { adState, campaignState } from "@tuego/ui";
-import type { CampaignInfo } from "@tuego/connectors";
+import { ConnectorError, type CampaignInfo } from "@tuego/connectors";
 import { needsReconnect } from "./connection-alerts";
 import { connectorFromEnv, freshAccessToken, getConnection, type ConnectorFactory } from "./connections";
 
@@ -119,6 +119,36 @@ async function saveCampaigns(tx: Tx, platform: Platform, campaigns: CampaignInfo
   return removedCampaigns;
 }
 
+/**
+ * How often the automatic sync may call each platform. Google Ads' API allows the tracker's developer token 2,880
+ * operations a day ("explorer access"), shared by every brand and HR; a sync uses about 7, so Google runs every 30
+ * minutes and its statuses come with that sync rather than every minute. The others allow far more.
+ */
+export const AUTO_SYNC_EVERY_MIN: Partial<Record<Platform, number>> = { google_ads: 30 };
+export const NO_STATUS_REFRESH: ReadonlySet<Platform> = new Set<Platform>(["google_ads"]);
+
+// When a platform says "too many requests", nothing calls it again before the time it gives. Kept on globalThis so every
+// copy of this module in the server process shares it; one developer token serves every brand.
+const store = globalThis as unknown as { __ttPausedUntil?: Map<Platform, number> };
+const pausedUntil = (store.__ttPausedUntil ??= new Map<Platform, number>());
+
+/** For a "too many requests" answer, when to try again: the platform's own retry delay, else in 30 minutes. Null otherwise. */
+export function retryAt(err: unknown, now = Date.now()): number | null {
+  const status = err instanceof ConnectorError ? err.status : undefined;
+  const text = `${err instanceof Error ? err.message : String(err)} ${err instanceof ConnectorError ? (err.body ?? "") : ""}`;
+  if (status !== 429 && !/RESOURCE_EXHAUSTED|rate limit|too many requests/i.test(text)) return null;
+  const delay = Number(text.match(/"retryDelay":\s*"(\d+)s"/)?.[1] ?? text.match(/Retry in (\d+) seconds/i)?.[1] ?? 1800);
+  return now + Math.min(Math.max(delay, 60), 26 * 3600) * 1000;
+}
+
+/** The connection's error for a paused platform: the alerts read the time back from it. */
+export const pausedError = (until: number, message: string) => `rate_limited until ${new Date(until).toISOString()}: ${message}`.slice(0, 1000);
+
+export function pausedPlatformUntil(platform: Platform, now = Date.now()): number | null {
+  const until = pausedUntil.get(platform);
+  return until && until > now ? until : null;
+}
+
 type JobRow = typeof jobs.$inferSelect;
 
 const toRecord = (j: JobRow): JobRecord => ({
@@ -150,9 +180,22 @@ export class DbSyncService implements SyncService {
     const out: JobRecord[] = [];
     for (const platform of PLATFORMS) {
       if (!includesReportSource(this.brand, platform) || !env.platformEnabled(platform)) continue;
+      if (trigger === "cron" && (pausedPlatformUntil(platform) || (await this.syncedWithin(platform, AUTO_SYNC_EVERY_MIN[platform])))) continue;
       out.push(await this.syncPlatform({ platform, range }, trigger, actor));
     }
     return out;
+  }
+
+  /** True when the platform last synced (or tried to) less than `minutes` ago. */
+  private async syncedWithin(platform: Platform, minutes: number | undefined): Promise<boolean> {
+    if (!minutes) return false;
+    const since = new Date(Date.now() - minutes * 60_000).toISOString();
+    const [row] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.kind, "platform_sync"), sql`${jobs.params}->>'platform' = ${platform}`, gte(jobs.startedAt, since), sql`${jobs.status} in ('succeeded', 'failed', 'running')`))
+      .limit(1);
+    return Boolean(row);
   }
 
   /**
@@ -164,6 +207,7 @@ export class DbSyncService implements SyncService {
     const out: { platform: Platform; campaigns?: number; error?: string }[] = [];
     for (const platform of PLATFORMS) {
       if (!includesReportSource(this.brand, platform) || !env.platformEnabled(platform)) continue;
+      if (NO_STATUS_REFRESH.has(platform) || pausedPlatformUntil(platform)) continue;
       const connector = (this.connectors ?? ((p) => connectorFromEnv(p, this.brand)))(platform);
       const connection = await getConnection(this.db, platform);
       if (!connector || !connection?.accessTokenEnc || !connection.accountId) continue;
@@ -179,6 +223,13 @@ export class DbSyncService implements SyncService {
         out.push({ platform, campaigns: campaigns.length });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        const until = retryAt(err);
+        if (until) {
+          pausedUntil.set(platform, until);
+          await this.db.update(platformConnections).set({ lastError: pausedError(until, message), updatedAt: new Date().toISOString() }).where(eq(platformConnections.platform, platform));
+          out.push({ platform, error: message.slice(0, 300) });
+          continue;
+        }
         // Only a sign-in problem is recorded from here, so it shows as "reconnect" within a minute; a passing hiccup is not.
         if (needsReconnect(message)) {
           await this.db.update(platformConnections).set({ lastError: message.slice(0, 1000), updatedAt: new Date().toISOString() }).where(eq(platformConnections.platform, platform));
@@ -275,11 +326,13 @@ export class DbSyncService implements SyncService {
       return finish("succeeded", { result });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      const until = retryAt(err);
+      if (until) pausedUntil.set(platform, until);
       await this.db
         .update(platformConnections)
-        .set({ lastError: message.slice(0, 1000), updatedAt: new Date().toISOString() })
+        .set({ lastError: until ? pausedError(until, message) : message.slice(0, 1000), updatedAt: new Date().toISOString() })
         .where(eq(platformConnections.platform, platform));
-      return finish("failed", { error: message.slice(0, 2000) });
+      return finish("failed", { error: (until ? pausedError(until, message) : message).slice(0, 2000) });
     }
   }
 }

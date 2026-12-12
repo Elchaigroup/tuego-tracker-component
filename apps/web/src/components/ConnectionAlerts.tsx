@@ -5,6 +5,7 @@ import type { BrandId } from "@/lib/brands";
 import type { ConnectionAlert } from "@/server/connection-alerts";
 
 const MESSAGE: Record<ConnectionAlert["kind"], string> = {
+  limited: "{platform} has paused the tracker's requests until {time} ({brand}): its daily request limit is used up. Nothing to reconnect; figures already synced stay, and new ones resume on their own.",
   reconnect: "{platform} has stopped syncing for {brand}: its login expired or was revoked. Ads, spend and statuses are not updating.",
   choose_account: "{platform} is connected for {brand}, but no ad account is chosen, so nothing syncs.",
   expiring: "The {platform} login for {brand} ends on {date}. Reconnect before then so syncing doesn't stop.",
@@ -19,14 +20,24 @@ const MESSAGE: Record<ConnectionAlert["kind"], string> = {
  */
 export function ConnectionAlerts({ alerts, current, isAdmin, hr, t, locale, updatedAt }: { alerts: ConnectionAlert[]; current: BrandId; isAdmin: boolean; hr?: boolean; t: Translate; locale: string; updatedAt?: string | null }) {
   const fresh = updatedAt ? <p className="conn-fresh">{t("Ad data updated {ago}, automatically every 5 minutes; statuses every minute.", { ago: ago(updatedAt, t) })}</p> : null;
-  if (!alerts.length) return fresh;
+  // A request limit belongs to the whole tracker, not one brand: one bar names every brand it affects.
+  const shown: ConnectionAlert[] = [];
+  for (const a of alerts) {
+    const same = a.kind === "limited" ? shown.find((x) => x.kind === "limited" && x.platform === a.platform) : undefined;
+    if (same) same.brandName = `${same.brandName}, ${a.brandName}`;
+    else shown.push({ ...a });
+  }
+  if (!shown.length) return fresh;
   return (
     <>
     <div className="conn-alerts" role="alert">
-      {alerts.map((a) => {
+      {shown.map((a) => {
         const platform = t(LABELS.platform[a.platform]);
         const date = a.expiresAt ? new Date(a.expiresAt).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "long", timeZone: "Asia/Dubai" }) : "";
-        const time = a.lastSync ? ago(a.lastSync, t) : t("it was connected");
+        const time =
+          a.kind === "limited" && a.expiresAt
+            ? new Date(a.expiresAt).toLocaleString(locale === "it" ? "it-IT" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }) + " " + t("Dubai time")
+            : a.lastSync ? ago(a.lastSync, t) : t("it was connected");
         const urgent = a.kind === "reconnect" || a.kind === "choose_account" || a.kind === "stale";
         const toSettings = a.kind === "choose_account" || a.kind === "stale";
         const action = a.kind === "choose_account" ? t("Choose the ad account") : a.kind === "stale" ? t("Open Settings") : t("Reconnect {platform}", { platform });
@@ -34,7 +45,13 @@ export function ConnectionAlerts({ alerts, current, isAdmin, hr, t, locale, upda
           <div key={`${a.brandId}:${a.platform}`} className={`conn-alert${urgent ? " conn-alert-urgent" : ""}`} title={a.detail}>
             <span className="conn-alert-dot" aria-hidden />
             <p>{t(MESSAGE[a.kind], { platform, brand: a.brandName, date, time })}</p>
-            {hr ? (
+            {a.kind === "limited" ? (
+              a.platform === "google_ads" && isAdmin && !hr ? (
+                <a className="conn-alert-btn" href="https://ads.google.com/aw/apicenter" target="_blank" rel="noopener noreferrer" title={t("Apply for Basic access there to raise the limit to 15,000 a day.")}>
+                  {t("Raise the limit")}
+                </a>
+              ) : null
+            ) : hr ? (
               <span className="conn-alert-note">{t("Reconnect it in the marketing tracker's Settings (TUEGO); HR picks it up automatically.")}</span>
             ) : !isAdmin ? (
               <span className="conn-alert-note">{t("Ask an admin to reconnect it in Settings.")}</span>

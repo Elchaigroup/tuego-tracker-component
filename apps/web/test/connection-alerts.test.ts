@@ -53,4 +53,12 @@ describe("connection alerts", () => {
     const alerts = alertsFor("tuego", "TUEGO", [conn("meta"), conn("tiktok"), conn("linkedin", { connectedAt: "2026-12-12T08:50:00Z" })], now, fresh);
     expect(alerts.map((a) => [a.platform, a.kind, a.lastSync])).toEqual([["tiktok", "stale", "2026-12-12T07:00:00Z"]]);
   });
+
+  it("shows a request limit as a pause until the platform's time, never as a reconnect", () => {
+    const err = "rate_limited until 2026-12-13T08:00:00.000Z: google_ads API 429 for https://googleads.googleapis.com/v26/customers/1/googleAds:searchStream";
+    expect(needsReconnect(err)).toBe(false);
+    expect(alertsFor("cav", "CAV", [conn("google_ads", { lastError: err })], now)).toEqual([expect.objectContaining({ kind: "limited", expiresAt: "2026-12-13T08:00:00.000Z" })]);
+    // Once the time has passed, nothing shows until the next sync says otherwise.
+    expect(alertsFor("cav", "CAV", [conn("google_ads", { lastError: err })], Date.parse("2026-12-13T09:00:00Z"))).toEqual([]);
+  });
 });

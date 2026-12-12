@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { refreshCompanies } from "./companies";
 import { listConnections } from "./connections";
 
-export type AlertKind = "reconnect" | "expiring" | "choose_account" | "failing" | "stale";
+export type AlertKind = "reconnect" | "limited" | "expiring" | "choose_account" | "failing" | "stale";
 
 export interface ConnectionAlert {
   brandId: BrandId;
@@ -17,7 +17,7 @@ export interface ConnectionAlert {
   kind: AlertKind;
   /** The platform's own error, for the hover text. */
   detail?: string;
-  /** When the login stops working, for "expiring". */
+  /** When the login stops working, for "expiring"; when the platform takes requests again, for "limited". */
   expiresAt?: string;
   /** The last successful sync, for "stale". */
   lastSync?: string;
@@ -28,13 +28,14 @@ export interface ConnectionAlert {
  * permission. Network hiccups and platform outages are not: the next run usually succeeds on its own.
  */
 export function needsReconnect(error: string | null | undefined): boolean {
-  if (!error) return false;
+  if (!error || error.startsWith("rate_limited")) return false;
   return /token|oauth|unauthori[sz]ed|invalid_grant|AADSTS|revoked|expired|reconnect|permission|not available to the signed-in user|API (400|401|403) for https:\/\/(login\.microsoftonline\.com|oauth2\.googleapis\.com|www\.linkedin\.com\/oauth)|error (40100|40101|40102|40104|40105)|code":\s*190/i.test(error);
 }
 
 const WARN_DAYS = 7;
-/** The sync runs every 5 minutes; data older than this means it has stopped. */
+/** The sync runs every 5 minutes (Google Ads every 30); data older than this means it has stopped. */
 export const STALE_MINUTES = 30;
+const STALE_MINUTES_FOR: Partial<Record<Platform, number>> = { google_ads: 75 };
 
 /** What needs someone's attention in one brand's ad connections, most urgent first. */
 export function alertsFor(
@@ -50,6 +51,12 @@ export function alertsFor(
     const c = connections.find((x) => x.platform === platform);
     if (!c?.accessTokenEnc) continue;
     const base = { brandId, brandName, platform };
+    // The platform asked us to slow down: nothing to fix, it resumes on its own at the time it gave.
+    const limited = c.lastError?.match(/^rate_limited until (\S+): /);
+    if (limited) {
+      if (Date.parse(limited[1]!) > now) out.push({ ...base, kind: "limited", expiresAt: limited[1]!, detail: c.lastError!.slice(0, 300) });
+      continue;
+    }
     if (c.lastError && needsReconnect(c.lastError)) {
       out.push({ ...base, kind: "reconnect", detail: c.lastError.slice(0, 300) });
       continue;
@@ -73,9 +80,9 @@ export function alertsFor(
     // Connected and without errors, yet no fresh data: the automatic sync itself has stopped.
     const last = lastSync[platform];
     const since = last ? Date.parse(last) : Date.parse(c.connectedAt ?? "");
-    if (Number.isFinite(since) && now - since > STALE_MINUTES * 60_000) out.push({ ...base, kind: "stale", lastSync: last });
+    if (Number.isFinite(since) && now - since > (STALE_MINUTES_FOR[platform] ?? STALE_MINUTES) * 60_000) out.push({ ...base, kind: "stale", lastSync: last });
   }
-  const order: AlertKind[] = ["reconnect", "choose_account", "expiring", "failing", "stale"];
+  const order: AlertKind[] = ["reconnect", "choose_account", "limited", "expiring", "failing", "stale"];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 

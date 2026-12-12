@@ -5,7 +5,8 @@ import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, jobs, platformConnections } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto";
 import { loadDashboard } from "@/server/reporting";
-import { DbSyncService, effectiveAdStatus, effectiveCampaignStatus } from "@/server/sync-service";
+import { ConnectorError } from "@tuego/connectors";
+import { DbSyncService, effectiveAdStatus, effectiveCampaignStatus, retryAt } from "@/server/sync-service";
 import { testDb } from "./helpers";
 
 // What happened in Microsoft Advertising: campaigns deleted there kept showing as Active, and an Active ad in a
@@ -45,6 +46,17 @@ describe("effectiveAdStatus", () => {
     expect(effectiveAdStatus("ACTIVE", "ACTIVE")).toBe("ACTIVE");
     expect(effectiveAdStatus("PAUSED", "ACTIVE")).toBe("PAUSED");
     expect(effectiveAdStatus("ACTIVE", null)).toBe("ACTIVE");
+  });
+});
+
+describe("retryAt", () => {
+  it("waits as long as the platform asks after a request limit, and ignores other errors", () => {
+    const now = Date.parse("2026-12-12T10:46:00Z");
+    const body = '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[{"errors":[{"details":{"quotaErrorDetails":{"retryDelay": "76395s"}}}]}]}}';
+    expect(retryAt(new ConnectorError("google_ads API 429 for https://x", "google_ads", 429, body), now)).toBe(now + 76395_000);
+    expect(retryAt(new ConnectorError("tiktok API 429", "tiktok", 429, ""), now)).toBe(now + 1800_000);
+    expect(retryAt(new ConnectorError("google_ads API 500", "google_ads", 500, ""), now)).toBeNull();
+    expect(retryAt(new Error("fetch failed"), now)).toBeNull();
   });
 });
 
