@@ -77,7 +77,7 @@
 .tt-table a:hover { text-decoration: underline; }
 .tt-num-table td:not(:first-child), .tt-num-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 6px; padding-right: 10px; }
 .tt-num-table th:not(:first-child) { white-space: normal; vertical-align: bottom; line-height: 1.25; }
-.tt-num-table th:first-child, .tt-num-table td:first-child { min-width: 220px; max-width: 280px; overflow-wrap: anywhere; }
+.tt-num-table th:first-child, .tt-num-table td:first-child { min-width: 220px; max-width: 280px; overflow-wrap: anywhere; word-break: break-word; }
 .tt-row-muted { opacity: 0.55; }
 .tt-row-nested td:first-child { padding-left: 28px; }
 .tt-row-over { background: var(--tt-surface-2); }
