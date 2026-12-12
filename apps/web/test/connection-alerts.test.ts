@@ -47,4 +47,10 @@ describe("connection alerts", () => {
   it("ignores LinkedIn for CAV, which doesn't report it", () => {
     expect(alertsFor("cav", "Center AI Vision", [conn("linkedin", { lastError: "token expired" })], now)).toEqual([]);
   });
+
+  it("warns when a healthy connection's data stops updating, which means the automatic sync has stopped", () => {
+    const fresh = { meta: "2026-12-12T08:55:00Z", tiktok: "2026-12-12T07:00:00Z" } as const;
+    const alerts = alertsFor("tuego", "TUEGO", [conn("meta"), conn("tiktok"), conn("linkedin", { connectedAt: "2026-12-12T08:50:00Z" })], now, fresh);
+    expect(alerts.map((a) => [a.platform, a.kind, a.lastSync])).toEqual([["tiktok", "stale", "2026-12-12T07:00:00Z"]]);
+  });
 });

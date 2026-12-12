@@ -5,10 +5,11 @@ import { env } from "@/lib/env";
 import { isHr } from "@/lib/hr";
 import { syncAnalytics } from "@/server/analytics";
 import { purgeOldApplicants } from "@/server/hr/applicants";
+import { pruneCronJobs } from "@/server/connection-alerts";
 import { pruneRateLimits } from "@/server/rate-limit";
 import { DbSyncService } from "@/server/sync-service";
 
-// Vercel Cron calls this daily (vercel.json) with "Authorization: Bearer $CRON_SECRET".
+// The server calls this every 5 minutes (deploy/cron-sync.sh) with "Authorization: Bearer $CRON_SECRET".
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
     const jobs = await new DbSyncService(db, undefined, brand.id).syncAll(range, "cron", "vercel-cron");
     jobs.push(await syncAnalytics(db, range, "cron", "vercel-cron", undefined, brand.id));
     await pruneRateLimits(db);
+    await pruneCronJobs(db);
     out.push(...jobs.map((j) => ({ brand: brand.id, id: j.id, status: j.status, error: j.error, result: j.result })));
   }
   if (isHr()) await purgeOldApplicants(getDb());

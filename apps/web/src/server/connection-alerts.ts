@@ -1,10 +1,13 @@
+import { and, eq, lt, sql } from "drizzle-orm";
 import { PLATFORMS, type Platform } from "@tuego/core";
+import type { Db } from "@/db/client";
+import { jobs } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { BRANDS, includesReportSource, type BrandId } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { listConnections } from "./connections";
 
-export type AlertKind = "reconnect" | "expiring" | "choose_account" | "failing";
+export type AlertKind = "reconnect" | "expiring" | "choose_account" | "failing" | "stale";
 
 export interface ConnectionAlert {
   brandId: BrandId;
@@ -15,6 +18,8 @@ export interface ConnectionAlert {
   detail?: string;
   /** When the login stops working, for "expiring". */
   expiresAt?: string;
+  /** The last successful sync, for "stale". */
+  lastSync?: string;
 }
 
 /**
@@ -27,6 +32,8 @@ export function needsReconnect(error: string | null | undefined): boolean {
 }
 
 const WARN_DAYS = 7;
+/** The sync runs every 5 minutes; data older than this means it has stopped. */
+export const STALE_MINUTES = 30;
 
 /** What needs someone's attention in one brand's ad connections, most urgent first. */
 export function alertsFor(
@@ -34,6 +41,7 @@ export function alertsFor(
   brandName: string,
   connections: Awaited<ReturnType<typeof listConnections>>,
   now = Date.now(),
+  lastSync: Partial<Record<Platform, string>> = {},
 ): ConnectionAlert[] {
   const out: ConnectionAlert[] = [];
   for (const platform of PLATFORMS) {
@@ -57,14 +65,49 @@ export function alertsFor(
       out.push({ ...base, kind: endsAt <= now ? "reconnect" : "expiring", expiresAt: ends! });
       continue;
     }
-    if (c.lastError) out.push({ ...base, kind: "failing", detail: c.lastError.slice(0, 300) });
+    if (c.lastError) {
+      out.push({ ...base, kind: "failing", detail: c.lastError.slice(0, 300) });
+      continue;
+    }
+    // Connected and without errors, yet no fresh data: the automatic sync itself has stopped.
+    const last = lastSync[platform];
+    const since = last ? Date.parse(last) : Date.parse(c.connectedAt ?? "");
+    if (Number.isFinite(since) && now - since > STALE_MINUTES * 60_000) out.push({ ...base, kind: "stale", lastSync: last });
   }
-  const order: AlertKind[] = ["reconnect", "choose_account", "expiring", "failing"];
+  const order: AlertKind[] = ["reconnect", "choose_account", "expiring", "failing", "stale"];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+}
+
+/** When each platform last synced successfully. */
+export async function lastSyncs(db: Db): Promise<Partial<Record<Platform, string>>> {
+  const rows = await db
+    .select({ platform: sql<string>`${jobs.params}->>'platform'`, at: sql<string>`max(${jobs.finishedAt})` })
+    .from(jobs)
+    .where(and(eq(jobs.kind, "platform_sync"), eq(jobs.status, "succeeded")))
+    .groupBy(sql`${jobs.params}->>'platform'`);
+  return Object.fromEntries(rows.filter((r) => r.platform && r.at).map((r) => [r.platform, new Date(r.at).toISOString()]));
 }
 
 /** Connection problems in every brand of this tracker, so one seen from another brand isn't missed. */
 export async function connectionAlerts(): Promise<ConnectionAlert[]> {
-  const all = await Promise.all(BRANDS.map(async (b) => alertsFor(b.id, b.name, await listConnections(getDb(b.id)))));
+  const all = await Promise.all(
+    BRANDS.map(async (b) => {
+      const db = getDb(b.id);
+      const [connections, last] = await Promise.all([listConnections(db), lastSyncs(db)]);
+      return alertsFor(b.id, b.name, connections, Date.now(), last);
+    }),
+  );
   return all.flat();
+}
+
+/** The latest successful ad sync in one brand, for "updated N minutes ago". */
+export async function lastAdSync(db: Db): Promise<string | null> {
+  const times = Object.values(await lastSyncs(db));
+  return times.length ? times.sort().at(-1)! : null;
+}
+
+/** Automatic sync records are kept 14 days; the ones a person started stay. Runs every 5 minutes add up otherwise. */
+export async function pruneCronJobs(db: Db, days = 14): Promise<void> {
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
+  await db.delete(jobs).where(and(eq(jobs.trigger, "cron"), lt(jobs.createdAt, cutoff)));
 }

@@ -32,4 +32,16 @@ export const SHELL: Dictionary = {
   "Choose the ad account": "Scegli l'account pubblicitario",
   "Open {brand} Settings": "Apri le impostazioni di {brand}",
   "Ask an admin to reconnect it in Settings.": "Chiedi a un amministratore di ricollegarlo nelle Impostazioni.",
+  "{platform} data for {brand} hasn't updated since {time}. The automatic sync has stopped; check Settings.":
+    "I dati di {platform} per {brand} non si aggiornano da {time}. La sincronizzazione automatica si è fermata; controlla le Impostazioni.",
+  "it was connected": "il collegamento",
+  "Open Settings": "Apri le impostazioni",
+  "Ad data updated {ago}, automatically every 5 minutes; statuses every minute.":
+    "Dati degli annunci aggiornati {ago}, in automatico ogni 5 minuti; stati ogni minuto.",
+  "just now": "proprio ora",
+  "1 minute ago": "1 minuto fa",
+  "{n} minutes ago": "{n} minuti fa",
+  "1 hour ago": "1 ora fa",
+  "{n} hours ago": "{n} ore fa",
+  "{n} days ago": "{n} giorni fa",
 };

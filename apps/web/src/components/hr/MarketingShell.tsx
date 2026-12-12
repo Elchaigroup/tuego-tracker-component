@@ -9,7 +9,7 @@ import { BRANDS } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import type { CurrentUser } from "@/lib/session";
-import { connectionAlerts } from "@/server/connection-alerts";
+import { connectionAlerts, lastAdSync } from "@/server/connection-alerts";
 import { listRecentLeads } from "@/server/enquiries";
 import { lastDays } from "@/server/reporting";
 import { hrFont } from "./font";
@@ -19,7 +19,7 @@ import { Frame } from "./Frame";
 export async function MarketingShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
   const { locale, t } = await getT();
   const { brand, brandId, db } = await brandDb();
-  const [{ counts }, alerts] = await Promise.all([listRecentLeads(db, lastDays(30), "all", 1), connectionAlerts()]);
+  const [{ counts }, alerts, updatedAt] = await Promise.all([listRecentLeads(db, lastDays(30), "all", 1), connectionAlerts(), lastAdSync(db)]);
   const initials = (user.name ?? user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
   const now = new Date();
   const hour = Number(now.toLocaleString("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", hour12: false }));
@@ -86,7 +86,7 @@ export async function MarketingShell({ user, children }: { user: CurrentUser; ch
         { path: "/settings", kicker: brand.name, title: t("Settings") },
       ]}
     >
-      <ConnectionAlerts alerts={alerts} current={brandId} isAdmin={user.role === "admin"} t={t} locale={locale} />
+      <ConnectionAlerts alerts={alerts} current={brandId} isAdmin={user.role === "admin"} t={t} locale={locale} updatedAt={updatedAt} />
       {children}
     </Frame>
   );
