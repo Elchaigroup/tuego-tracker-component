@@ -167,7 +167,9 @@ export function changeOf(current: number | null, previous: number | null): Chang
 export function Delta({ value, lowerIsBetter = false, t = englishT }: { value: Change; lowerIsBetter?: boolean; t?: Translate }) {
   if (value === "new") {
     return (
-      <span className="tt-delta tt-delta-new" title={t("Nothing in the period before, so there is no percentage yet")}>
+      // Coloured like any increase (green, or red for a cost), with "New" for the figure a percentage can't give.
+      <span className={cx("tt-delta", lowerIsBetter ? "tt-delta-down" : "tt-delta-up")} title={t("Nothing in the period before, so there is no percentage yet")}>
+        <span aria-hidden="true">↑</span>
         {t("New|change")}
       </span>
     );

@@ -159,7 +159,8 @@ describe("change badges", () => {
     expect(changeOf(1269.79, 0)).toBe("new");
     expect(changeOf(150, 100)).toBeCloseTo(0.5);
     expect(changeOf(0, 0)).toBeNull();
-    expect(renderToStaticMarkup(<Delta value="new" />)).toContain(">New<");
+    expect(renderToStaticMarkup(<Delta value="new" />)).toMatch(/tt-delta-up.*↑.*New/);
+    expect(renderToStaticMarkup(<Delta value="new" lowerIsBetter />)).toContain("tt-delta-down");
     expect(renderToStaticMarkup(<Delta value={null} />)).toContain("—");
   });
 });
