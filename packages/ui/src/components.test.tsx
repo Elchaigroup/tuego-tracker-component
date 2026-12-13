@@ -151,3 +151,15 @@ describe("CampaignStatusBadge", () => {
     expect(campaignState(null)).toBe("unknown");
   });
 });
+
+describe("change badges", () => {
+  it("shows New when there was nothing before, a percentage otherwise, and a dash when neither period has anything", async () => {
+    const { changeOf, Delta } = await import("./Dashboard");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    expect(changeOf(1269.79, 0)).toBe("new");
+    expect(changeOf(150, 100)).toBeCloseTo(0.5);
+    expect(changeOf(0, 0)).toBeNull();
+    expect(renderToStaticMarkup(<Delta value="new" />)).toContain(">New<");
+    expect(renderToStaticMarkup(<Delta value={null} />)).toContain("—");
+  });
+});

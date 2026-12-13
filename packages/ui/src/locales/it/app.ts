@@ -112,5 +112,5 @@ export const APP: Dictionary = {
   "you@{domain}": "nome@{domain}",
   "Sign in without Google": "Accedi senza Google",
   "Qualified|count": "Qualificati",
-  "nothing ran in {prevFrom} – {prevTo}, so there is no change to show": "nel periodo {prevFrom} – {prevTo} non c'era nulla, quindi non c'è variazione da mostrare",
+  "nothing ran in {prevFrom} – {prevTo}, so figures show as New": "nel periodo {prevFrom} – {prevTo} non c'era nulla, quindi i dati risultano Nuovi",
 };

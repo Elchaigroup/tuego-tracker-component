@@ -153,7 +153,25 @@ export function pctChange(current: number | null, previous: number | null): numb
   return (current - previous) / Math.abs(previous);
 }
 
-export function Delta({ value, lowerIsBetter = false }: { value: number | null; lowerIsBetter?: boolean }) {
+/**
+ * The change shown on a card: a percentage, "new" when there was nothing before and there is something now (a brand or
+ * platform that has just started), or null when neither period has anything.
+ */
+export type Change = number | "new" | null;
+
+export function changeOf(current: number | null, previous: number | null): Change {
+  if (current != null && previous === 0 && current > 0) return "new";
+  return pctChange(current, previous);
+}
+
+export function Delta({ value, lowerIsBetter = false, t = englishT }: { value: Change; lowerIsBetter?: boolean; t?: Translate }) {
+  if (value === "new") {
+    return (
+      <span className="tt-delta tt-delta-new" title={t("Nothing in the period before, so there is no percentage yet")}>
+        {t("New|change")}
+      </span>
+    );
+  }
   if (value == null || !Number.isFinite(value)) return <span className="tt-delta tt-delta-flat">—</span>;
   const good = lowerIsBetter ? value < 0 : value > 0;
   const flat = Math.abs(value) < 0.0005;
@@ -168,7 +186,7 @@ export function Delta({ value, lowerIsBetter = false }: { value: number | null; 
 export interface Kpi {
   label: string;
   value: string;
-  change?: number | null;
+  change?: Change;
   lowerIsBetter?: boolean;
   /** Highlight the cell, e.g. cost above benchmark. */
   alert?: boolean;
@@ -186,7 +204,7 @@ export function KpiStrip({ items, caption, t = englishT }: { items: Kpi[]; capti
             <span className="tt-kpi-cell-value" style={{ ["--chars" as string]: Math.max(6, k.value.length) }}>
               {k.value}
             </span>
-            {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} />}
+            {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} t={t} />}
           </div>
           {k.hint && <div className="tt-kpi-cell-hint">{k.hint}</div>}
         </div>
@@ -463,9 +481,9 @@ export function BenchmarkTracker({
 export interface SourceCardProps {
   title: string;
   badge?: ReactNode;
-  headline: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean };
+  headline: { label: string; value: string; change?: Change; lowerIsBetter?: boolean };
   ring?: { value: number | null; label: string; caption: string };
-  stats: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean }[];
+  stats: { label: string; value: string; change?: Change; lowerIsBetter?: boolean }[];
   bars?: { title: string; values: number[]; labels?: string[]; format?: (v: number) => string };
   empty?: string;
   /** All text arrives through props; accepted so every card shares one contract. */
@@ -487,7 +505,7 @@ export function SourceCard(p: SourceCardProps) {
             <div className="tt-source-headline">
               <div className="tt-sub">{p.headline.label}</div>
               <div className="tt-source-value">
-                {p.headline.value} {p.headline.change !== undefined && <Delta value={p.headline.change} lowerIsBetter={p.headline.lowerIsBetter} />}
+                {p.headline.value} {p.headline.change !== undefined && <Delta value={p.headline.change} lowerIsBetter={p.headline.lowerIsBetter} t={p.t} />}
               </div>
             </div>
             {p.ring && (
@@ -503,7 +521,7 @@ export function SourceCard(p: SourceCardProps) {
                 <dt>{s.label}</dt>
                 <dd>
                   {s.value}
-                  {s.change !== undefined && <Delta value={s.change} lowerIsBetter={s.lowerIsBetter} />}
+                  {s.change !== undefined && <Delta value={s.change} lowerIsBetter={s.lowerIsBetter} t={p.t} />}
                 </dd>
               </div>
             ))}

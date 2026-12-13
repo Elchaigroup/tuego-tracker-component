@@ -159,6 +159,7 @@
 .tt-kpi-cell-row .tt-delta { margin-left: 0; }
 .tt-delta-up { color: var(--tt-ok); }
 .tt-delta-down { color: var(--tt-over); }
+.tt-delta-new { color: var(--tt-tint-text); }
 .tt-delta-flat { color: var(--tt-muted); border-color: transparent; padding: 0; }
 
 .tt-trend-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }

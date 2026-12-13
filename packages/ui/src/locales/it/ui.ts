@@ -308,4 +308,6 @@ export const UI: Dictionary = {
   "No delivery yet": "Nessuna erogazione finora",
   "In tracker since {date}": "Nel tracker dal {date}",
   "ID {id}": "ID {id}",
+  "New|change": "Nuovo",
+  "Nothing in the period before, so there is no percentage yet": "Nel periodo precedente non c'era nulla, quindi non c'è ancora una percentuale",
 };
