@@ -228,7 +228,10 @@ export function isEmptyPeriod(d: DashboardData): boolean {
 export function recentComparison(series: DailySeries): { current: DateRange; previous: DateRange } | null {
   const days = series.dates.length;
   const ads = series.dates.findIndex((_, i) => series.spend[i]! > 0 || series.impressions[i]! > 0);
-  const first = ads >= 0 ? ads : series.dates.findIndex((_, i) => series.sessions[i]! > 0 || series.enquiries[i]! > 0);
+  // Ads usually start partway through their first day. A first day with under half the next day's delivery is such a part
+  // day: comparing with it would show +1,000% where nothing changed, so counting starts the day after.
+  const partStart = ads >= 0 && ads + 1 < days && (series.spend[ads]! < series.spend[ads + 1]! / 2 || series.impressions[ads]! < series.impressions[ads + 1]! / 2);
+  const first = ads >= 0 ? ads + (partStart ? 1 : 0) : series.dates.findIndex((_, i) => series.sessions[i]! > 0 || series.enquiries[i]! > 0);
   const k = first < 0 ? 0 : Math.floor((days - first) / 2);
   if (k < 1) return null;
   return {
@@ -334,4 +337,68 @@ async function deliverySpans(db: Db): Promise<Map<string, { first: string; last:
     }
   }
   return out;
+}
+
+/** What the change badges compare: the two periods' figures, and how today (still running) was handled. */
+export interface Comparison {
+  recent: { current: DateRange; previous: DateRange } | null;
+  now: DashboardData;
+  then: DashboardData;
+  /**
+   * When the compared period ends today: "same_time" compares today until now with the earlier day until the same time
+   * of day (`at`); "so_far" means no reading from that time exists yet, so today so far stands against the whole day.
+   */
+  today: { mode: "same_time" | "so_far"; at?: string } | null;
+}
+
+type DayFigures = { spend: number; impressions: number; clicks: number; videoViews: number; platformConversions: number };
+const DAY_FIELDS = ["spend", "impressions", "clicks", "videoViews", "platformConversions"] as const;
+
+/** Each platform's running totals for `day` as the sync read them closest before `at` (within 40 minutes), or null if a platform with delivery that day has none. */
+export async function figuresAt(db: Db, day: string, at: Date, delivered: Platform[]): Promise<Partial<Record<Platform, DayFigures>> | null> {
+  const rows = (await db.execute(sql`
+    select distinct on (params->>'platform') params->>'platform' as platform, result->'today' as today
+    from jobs
+    where kind = 'platform_sync' and status = 'succeeded' and result->'today'->>'day' = ${day}
+      and finished_at <= ${at.toISOString()} and finished_at >= ${new Date(at.getTime() - 40 * 60_000).toISOString()}
+    order by params->>'platform', finished_at desc`)) as unknown as { rows?: { platform: Platform; today: DayFigures }[] } | { platform: Platform; today: DayFigures }[];
+  const list = Array.isArray(rows) ? rows : (rows.rows ?? []);
+  const out: Partial<Record<Platform, DayFigures>> = {};
+  for (const r of list) out[r.platform] = r.today;
+  return delivered.every((p) => out[p]) ? out : null;
+}
+
+/** `then` with its last day's full figures replaced by that day's figures at an earlier moment. */
+export function withDayAt(then: DashboardData, fullDay: DashboardData, at: Partial<Record<Platform, DayFigures>>): DashboardData {
+  const report = structuredClone(then.report);
+  for (const [p, fig] of Object.entries(at) as [Platform, DayFigures][]) {
+    const full = fullDay.report.platforms[p];
+    const row = report.platforms[p];
+    for (const f of DAY_FIELDS) {
+      const delta = (fig[f] ?? 0) - (full?.[f] ?? 0);
+      if (row) row[f] += delta;
+      report.totals[f] += delta;
+    }
+  }
+  return { ...then, report };
+}
+
+/**
+ * The periods the change badges compare. A brand that has just started compares its latest days with the days just
+ * before; and when the period ends today, today until now is compared with the earlier day until the same time of day,
+ * so a morning look doesn't read as a collapse and a launch day doesn't read as a boom.
+ */
+export async function comparisonFor(db: Db, brand: BrandId, range: DateRange, data: DashboardData, before: DashboardData, series: DailySeries, clock = new Date()): Promise<Comparison> {
+  const recent = isEmptyPeriod(before) ? recentComparison(series) : null;
+  const [now, then0] = recent ? await Promise.all([loadDashboard(db, recent.current, { brand }), loadDashboard(db, recent.previous, { brand })]) : [data, before];
+  const cur = recent?.current ?? range;
+  const prev = recent?.previous ?? previousRange(range);
+  if (cur.to !== dubaiDate(clock)) return { recent, now, then: then0, today: null };
+  const shift = Math.round((Date.parse(`${cur.to}T00:00:00Z`) - Date.parse(`${prev.to}T00:00:00Z`)) / 86_400_000);
+  const at = new Date(clock.getTime() - shift * 86_400_000);
+  const fullDay = await loadDashboard(db, { from: prev.to, to: prev.to }, { brand });
+  const delivered = (Object.entries(fullDay.report.platforms) as [Platform, DayFigures][]).filter(([, m]) => m.spend > 0 || m.impressions > 0).map(([p]) => p);
+  const figures = delivered.length ? await figuresAt(db, prev.to, at, delivered) : null;
+  if (!figures) return { recent, now, then: then0, today: { mode: "so_far" } };
+  return { recent, now, then: withDayAt(then0, fullDay, figures), today: { mode: "same_time", at: at.toISOString() } };
 }

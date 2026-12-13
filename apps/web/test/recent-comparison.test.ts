@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { recentComparison, type DailySeries } from "@/server/reporting";
+import { recentComparison, withDayAt, type DailySeries, type DashboardData } from "@/server/reporting";
+import { daySoFar } from "@/server/sync-service";
 
 const series = (spend: number[], sessions: number[] = spend.map(() => 0)): DailySeries => {
   const dates = spend.map((_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`);
@@ -26,5 +27,31 @@ describe("recent comparison, for a brand that has just started", () => {
   it("has nothing to compare with one day of data, or none", () => {
     expect(recentComparison(series([0, 0, 0, 0, 9]))).toBeNull();
     expect(recentComparison(series([0, 0, 0]))).toBeNull();
+  });
+  it("skips a launch day that ran only part of the day, so it never reads as +1,000%", () => {
+    // NFC: 11 Dec AED 47 (launched in the evening), 12 Dec AED 524, 13 Dec AED 658.
+    const nfc = series([0, 47, 524, 658]);
+    expect(recentComparison(nfc)).toEqual({ current: { from: "2026-12-04", to: "2026-12-04" }, previous: { from: "2026-12-03", to: "2026-12-03" } });
+    // Up to 12 Dec there is only one full day: nothing to compare yet, rather than a false jump.
+    expect(recentComparison(series([0, 47, 524]))).toBeNull();
+  });
+});
+
+describe("today against the same time on the earlier day", () => {
+  it("replaces the earlier day's full figures with its figures at the same time", () => {
+    const m = (spend: number, impressions: number) => ({ spend, impressions, clicks: 10, videoViews: 0, platformConversions: 0 });
+    const dash = (meta: ReturnType<typeof m>) => ({ report: { totals: { ...meta }, platforms: { meta: { ...meta } } } }) as unknown as DashboardData;
+    const then = dash(m(524, 127_000));
+    const out = withDayAt(then, dash(m(524, 127_000)), { meta: m(400, 90_000) });
+    expect(out.report.totals.spend).toBe(400);
+    expect(out.report.platforms.meta!.impressions).toBe(90_000);
+    expect(then.report.totals.spend).toBe(524);
+  });
+
+  it("records a day's running totals in AED with each sync", () => {
+    const row = (date: string, spend: number, currency = "AED") => ({ date, spend, currency, impressions: 100, clicks: 5, videoViews: 50, conversions: 1 });
+    expect(daySoFar([row("2026-12-13", 100), row("2026-12-13", 10, "USD"), row("2026-12-12", 999)], "2026-12-13")).toEqual({
+      day: "2026-12-13", spend: 136.73, impressions: 200, clicks: 10, videoViews: 100, platformConversions: 2,
+    });
   });
 });

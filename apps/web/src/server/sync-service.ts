@@ -149,6 +149,30 @@ export function pausedPlatformUntil(platform: Platform, now = Date.now()): numbe
   return until && until > now ? until : null;
 }
 
+/** A day's running totals at the moment of a sync. Kept in the job's result, so "yesterday by this time" can be read back. */
+export interface DaySoFar {
+  day: string;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  videoViews: number;
+  platformConversions: number;
+}
+
+export function daySoFar(insights: { date: string; spend: number; currency: string; impressions: number; clicks: number; videoViews: number; conversions: number }[], day: string): DaySoFar {
+  const out: DaySoFar = { day, spend: 0, impressions: 0, clicks: 0, videoViews: 0, platformConversions: 0 };
+  for (const i of insights) {
+    if (i.date !== day) continue;
+    out.spend += toAed(i.spend, i.currency).amount;
+    out.impressions += i.impressions;
+    out.clicks += i.clicks;
+    out.videoViews += i.videoViews;
+    out.platformConversions += i.conversions;
+  }
+  out.spend = Math.round(out.spend * 100) / 100;
+  return out;
+}
+
 type JobRow = typeof jobs.$inferSelect;
 
 const toRecord = (j: JobRow): JobRecord => ({
@@ -322,7 +346,7 @@ export class DbSyncService implements SyncService {
         await tx.update(platformConnections).set({ lastError: null, updatedAt: now }).where(eq(platformConnections.platform, platform));
       });
 
-      const result: SyncResult & { removedCampaigns: number } = { platform, range, campaigns: campaigns.length, insightRows: insights.length, removedCampaigns };
+      const result: SyncResult & { removedCampaigns: number; today: DaySoFar } = { platform, range, campaigns: campaigns.length, insightRows: insights.length, removedCampaigns, today: daySoFar(insights, range.to) };
       return finish("succeeded", { result });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

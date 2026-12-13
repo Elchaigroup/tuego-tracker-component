@@ -23,7 +23,7 @@ import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { listRecentLeads } from "@/server/enquiries";
-import { isEmptyPeriod, lastDays, loadDailySeries, loadDashboard, previousRange, recentComparison } from "@/server/reporting";
+import { comparisonFor, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 
@@ -65,8 +65,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
   // The changes compare `now` with `then`: this period with the one before, or for a brand that has just started
   // (nothing before) its latest days with the days just before them.
-  const recent = isEmptyPeriod(before) ? recentComparison(series) : null;
-  const [now, then] = recent ? await Promise.all([loadDashboard(db, recent.current), loadDashboard(db, recent.previous)]) : [data, before];
+  const cmp = await comparisonFor(db, brandId, range, data, before, series);
+  const { recent, now, then } = cmp;
   const { report } = data;
   const tot = report.totals;
   const n = now.report.totals;
@@ -147,6 +147,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                   prevFrom: shortDate(prev.from),
                   prevTo: shortDate(prev.to),
                 })}
+            {cmp.today && (cmp.today.mode === "same_time" || recent) && (
+              <>
+                {" · "}
+                {cmp.today.mode === "same_time"
+                  ? t("today until {time} against the same time on {day}", {
+                      time: new Date().toLocaleTimeString(locale === "it" ? "it-IT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }),
+                      day: shortDate((recent?.previous ?? prev).to),
+                    })
+                  : t("today is still running: its figures so far stand against all of {day}", { day: shortDate((recent?.previous ?? prev).to) })}
+              </>
+            )}
           </p>
         </div>
         <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />

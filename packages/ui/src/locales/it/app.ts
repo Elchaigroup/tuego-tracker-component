@@ -112,4 +112,6 @@ export const APP: Dictionary = {
   "you@{domain}": "nome@{domain}",
   "Sign in without Google": "Accedi senza Google",
   "Qualified|count": "Qualificati",
+  "today until {time} against the same time on {day}": "oggi fino alle {time} rispetto alla stessa ora del {day}",
+  "today is still running: its figures so far stand against all of {day}": "oggi è ancora in corso: i suoi dati finora sono confrontati con l'intero {day}",
 };

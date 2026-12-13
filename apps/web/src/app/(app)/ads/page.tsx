@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 import { PlatformCard } from "@/components/PlatformCard";
-import { isEmptyPeriod, lastDays, loadDailySeries, loadDashboard, previousRange, recentComparison } from "@/server/reporting";
+import { comparisonFor, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 
 export async function generateMetadata() {
@@ -116,8 +116,8 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
   // As on the Overview: for a brand that has just started, changes compare its latest days with the days just before.
-  const recent = isEmptyPeriod(before) ? recentComparison(series) : null;
-  const [now, then] = recent ? await Promise.all([loadDashboard(db, recent.current, { brand }), loadDashboard(db, recent.previous, { brand })]) : [data, before];
+  const cmp = await comparisonFor(db, brand, range, data, before, series);
+  const { recent, now, then } = cmp;
   const { report } = data;
   const shownPlatforms = PLATFORMS.filter((pl) => includesReportSource(brand, pl) && (env.platformEnabled(pl) || report.platforms[pl]));
   const platform = shownPlatforms.find((pl) => pl === sp.platform) ?? null;
@@ -194,6 +194,17 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
                   prevFrom: shortDate(prev.from),
                   prevTo: shortDate(prev.to),
                 })}
+            {cmp.today && (cmp.today.mode === "same_time" || recent) && (
+              <>
+                {" · "}
+                {cmp.today.mode === "same_time"
+                  ? t("today until {time} against the same time on {day}", {
+                      time: new Date().toLocaleTimeString(locale === "it" ? "it-IT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }),
+                      day: shortDate((recent?.previous ?? prev).to),
+                    })
+                  : t("today is still running: its figures so far stand against all of {day}", { day: shortDate((recent?.previous ?? prev).to) })}
+              </>
+            )}
           </p>
         </div>
         <PeriodControls brandId={brand} basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />
