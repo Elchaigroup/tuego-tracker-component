@@ -1,13 +1,23 @@
 import type { Platform } from "@tuego/core";
 import { ConnectorError, type FetchLike, type TokenSet } from "./types";
 
+/** Wait before retrying a request whose connection failed. */
+export const RETRY_MS = 2_000;
+
 export async function requestJson<T>(
   fetchImpl: FetchLike,
   platform: Platform | "ga4",
   url: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const res = await fetchImpl(url, init);
+  let res: Response;
+  try {
+    res = await fetchImpl(url, init);
+  } catch {
+    // A dropped connection or DNS blip ("fetch failed"): one more try after a moment before it counts as a failure.
+    await new Promise((r) => setTimeout(r, RETRY_MS));
+    res = await fetchImpl(url, init);
+  }
   const text = await res.text();
   if (!res.ok) {
     throw new ConnectorError(`${platform} API ${res.status} for ${redact(url)}`, platform, res.status, text.slice(0, 2000));

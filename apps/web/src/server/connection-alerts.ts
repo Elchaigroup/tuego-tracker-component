@@ -35,6 +35,8 @@ export function needsReconnect(error: string | null | undefined): boolean {
 const WARN_DAYS = 7;
 /** The sync runs every 5 minutes (Google Ads every 30); data older than this means it has stopped. */
 export const STALE_MINUTES = 30;
+/** How long a platform may go without a successful sync, while erroring, before it shows as failing. */
+export const FAILING_MINUTES = 20;
 const STALE_MINUTES_FOR: Partial<Record<Platform, number>> = { google_ads: 75 };
 
 /** What needs someone's attention in one brand's ad connections, most urgent first. */
@@ -73,13 +75,15 @@ export function alertsFor(
       out.push({ ...base, kind: endsAt <= now ? "reconnect" : "expiring", expiresAt: ends! });
       continue;
     }
+    const last = lastSync[platform];
+    const since = last ? Date.parse(last) : Date.parse(c.connectedAt ?? "");
+    // One failed run among many good ones is a passing hiccup the next run fixes: flag it only once the platform has gone
+    // FAILING_MINUTES without a successful sync.
     if (c.lastError) {
-      out.push({ ...base, kind: "failing", detail: c.lastError.slice(0, 300) });
+      if (!Number.isFinite(since) || now - since > FAILING_MINUTES * 60_000) out.push({ ...base, kind: "failing", detail: c.lastError.slice(0, 300) });
       continue;
     }
     // Connected and without errors, yet no fresh data: the automatic sync itself has stopped.
-    const last = lastSync[platform];
-    const since = last ? Date.parse(last) : Date.parse(c.connectedAt ?? "");
     if (Number.isFinite(since) && now - since > (STALE_MINUTES_FOR[platform] ?? STALE_MINUTES) * 60_000) out.push({ ...base, kind: "stale", lastSync: last });
   }
   const order: AlertKind[] = ["reconnect", "choose_account", "limited", "expiring", "failing", "stale"];

@@ -61,4 +61,10 @@ describe("connection alerts", () => {
     // Once the time has passed, nothing shows until the next sync says otherwise.
     expect(alertsFor("cav", "CAV", [conn("google_ads", { lastError: err })], Date.parse("2026-12-13T09:00:00Z"))).toEqual([]);
   });
+
+  it("ignores a single failed run when the platform synced a moment ago, and flags it once failures go on", () => {
+    const meta = conn("meta", { lastError: "fetch failed" });
+    expect(alertsFor("nfc", "NFC", [meta], now, { meta: "2026-12-12T08:55:00Z" })).toEqual([]);
+    expect(alertsFor("nfc", "NFC", [meta], now, { meta: "2026-12-12T08:30:00Z" }).map((a) => a.kind)).toEqual(["failing"]);
+  });
 });
