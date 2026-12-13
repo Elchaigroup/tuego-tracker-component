@@ -142,7 +142,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
   const ctr = m.impressions ? m.clicks / m.impressions : 0;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(m.spend), change: changeOf(n.spend, b.spend), lowerIsBetter: true },
+    { label: t("Spend"), value: money(m.spend), change: changeOf(n.spend, b.spend, money), lowerIsBetter: true },
     { label: t("Impressions"), value: formatInt(m.impressions), change: changeOf(n.impressions, b.impressions) },
     { label: t("Clicks"), value: formatInt(m.clicks), change: changeOf(n.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
     { label: t("Video views"), value: formatInt(m.videoViews), change: changeOf(n.videoViews, b.videoViews) },
@@ -161,7 +161,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
     {
       label: t("Cost / qualified"),
       value: m.costPerQualified == null ? t("Not calculable") : money(m.costPerQualified),
-      change: changeOf(n.costPerQualified, b.costPerQualified),
+      change: changeOf(n.costPerQualified, b.costPerQualified, money),
       lowerIsBetter: true,
     },
   ];
@@ -186,7 +186,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
               prevFrom: shortDate(prev.from),
               prevTo: shortDate(prev.to),
             })}
-            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so figures show as New", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
+            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so changes show the amount added", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
           </p>
         </div>
         <PeriodControls brandId={brand} basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />

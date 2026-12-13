@@ -153,14 +153,15 @@ describe("CampaignStatusBadge", () => {
 });
 
 describe("change badges", () => {
-  it("shows New when there was nothing before, a percentage otherwise, and a dash when neither period has anything", async () => {
+  it("shows the amount added when there was nothing before, a percentage otherwise, and a dash when neither period has anything", async () => {
     const { changeOf, Delta } = await import("./Dashboard");
     const { renderToStaticMarkup } = await import("react-dom/server");
-    expect(changeOf(1269.79, 0)).toBe("new");
+    expect(changeOf(46, 0)).toEqual({ added: "+46" });
+    expect(changeOf(379027, 0)).toEqual({ added: "+379,027" });
     expect(changeOf(150, 100)).toBeCloseTo(0.5);
     expect(changeOf(0, 0)).toBeNull();
-    expect(renderToStaticMarkup(<Delta value="new" />)).toMatch(/tt-delta-up.*↑.*New/);
-    expect(renderToStaticMarkup(<Delta value="new" lowerIsBetter />)).toContain("tt-delta-down");
+    expect(renderToStaticMarkup(<Delta value={{ added: "+46" }} />)).toMatch(/tt-delta-up.*↑.*\+46/);
+    expect(renderToStaticMarkup(<Delta value={{ added: "+AED 1,339.34" }} lowerIsBetter />)).toContain("tt-delta-down");
     expect(renderToStaticMarkup(<Delta value={null} />)).toContain("—");
   });
 });

@@ -92,7 +92,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const qualifiedNow = n.qualifiedContacts + now.report.unattributed.qualifiedContacts;
   const qualifiedAllBefore = p.qualifiedContacts + pu.qualifiedContacts;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(tot.spend), change: changeOf(n.spend, p.spend), lowerIsBetter: true, hint: t("Paid ads") },
+    { label: t("Spend"), value: money(tot.spend), change: changeOf(n.spend, p.spend, money), lowerIsBetter: true, hint: t("Paid ads") },
     { label: t("Impressions"), value: formatInt(tot.impressions), change: changeOf(n.impressions, p.impressions), hint: t("Paid ads") },
     { label: t("Clicks"), value: formatInt(tot.clicks), change: changeOf(n.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
     { label: t("Video views"), value: formatInt(tot.videoViews), change: changeOf(n.videoViews, p.videoViews), hint: t("Paid ads") },
@@ -102,7 +102,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     {
       label: t("Cost / qualified"),
       value: tot.costPerQualified == null ? t("Not calculable") : money(tot.costPerQualified),
-      change: changeOf(n.costPerQualified, p.costPerQualified),
+      change: changeOf(n.costPerQualified, p.costPerQualified, money),
       lowerIsBetter: true,
     },
   ];
@@ -139,7 +139,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
               prevFrom: shortDate(prev.from),
               prevTo: shortDate(prev.to),
             })}
-            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so figures show as New", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
+            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so changes show the amount added", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
           </p>
         </div>
         <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />

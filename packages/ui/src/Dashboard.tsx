@@ -154,23 +154,24 @@ export function pctChange(current: number | null, previous: number | null): numb
 }
 
 /**
- * The change shown on a card: a percentage, "new" when there was nothing before and there is something now (a brand or
- * platform that has just started), or null when neither period has anything.
+ * The change shown on a card: a percentage; or, when there was nothing before and there is something now (a brand or
+ * platform that has just started), the amount added, since a percentage of nothing can't be given; or null when
+ * neither period has anything.
  */
-export type Change = number | "new" | null;
+export type Change = number | { added: string } | null;
 
-export function changeOf(current: number | null, previous: number | null): Change {
-  if (current != null && previous === 0 && current > 0) return "new";
+export function changeOf(current: number | null, previous: number | null, format: (v: number) => string = formatInt): Change {
+  if (current != null && previous === 0 && current > 0) return { added: `+${format(current)}` };
   return pctChange(current, previous);
 }
 
 export function Delta({ value, lowerIsBetter = false, t = englishT }: { value: Change; lowerIsBetter?: boolean; t?: Translate }) {
-  if (value === "new") {
+  if (value != null && typeof value === "object") {
     return (
-      // Coloured like any increase (green, or red for a cost), with "New" for the figure a percentage can't give.
-      <span className={cx("tt-delta", lowerIsBetter ? "tt-delta-down" : "tt-delta-up")} title={t("Nothing in the period before, so there is no percentage yet")}>
+      // Coloured like any increase (green, or red for a cost); the amount added, as nothing came before it.
+      <span className={cx("tt-delta", lowerIsBetter ? "tt-delta-down" : "tt-delta-up")} title={t("Nothing in the period before, so this is the amount added rather than a percentage")}>
         <span aria-hidden="true">↑</span>
-        {t("New|change")}
+        {value.added}
       </span>
     );
   }

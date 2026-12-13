@@ -42,7 +42,7 @@ export function PlatformCard({
       title={t(LABELS.platform[platform])}
       badge={!enabled ? <span className="tt-badge">{t("Off")}</span> : undefined}
       empty={m ? undefined : enabled ? t("No data synced for this period. Connect it in Settings.") : t("Switched off for this release.")}
-      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: changeOf(n?.spend ?? null, b?.spend ?? null), lowerIsBetter: true }}
+      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: changeOf(n?.spend ?? null, b?.spend ?? null, money), lowerIsBetter: true }}
       ring={
         m
           ? {
@@ -63,7 +63,7 @@ export function PlatformCard({
               {
                 label: t("Cost / qualified"),
                 value: m.costPerQualified == null ? "—" : money(m.costPerQualified),
-                change: changeOf(n?.costPerQualified ?? null, b?.costPerQualified ?? null),
+                change: changeOf(n?.costPerQualified ?? null, b?.costPerQualified ?? null, money),
                 lowerIsBetter: true,
               },
             ]
