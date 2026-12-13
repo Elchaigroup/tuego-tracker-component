@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 import { PlatformCard } from "@/components/PlatformCard";
-import { comparisonFor, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { isEmptyPeriod, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 
 export async function generateMetadata() {
@@ -116,8 +116,10 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
   // As on the Overview: for a brand that has just started, changes compare its latest days with the days just before.
-  const cmp = await comparisonFor(db, brand, range, data, before, series);
-  const { recent, now, then } = cmp;
+  // Every brand compares the chosen period with the period of the same length just before it.
+  const now = data;
+  const then = before;
+  const nothingBefore = isEmptyPeriod(before);
   const { report } = data;
   const shownPlatforms = PLATFORMS.filter((pl) => includesReportSource(brand, pl) && (env.platformEnabled(pl) || report.platforms[pl]));
   const platform = shownPlatforms.find((pl) => pl === sp.platform) ?? null;
@@ -132,7 +134,6 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const { open: openCampaigns, closed: closedCampaigns } = splitByStatus(campaigns);
   const tabCampaigns = status === "closed" ? closedCampaigns : openCampaigns;
   const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-  const dayRange = (r: { from: string; to: string }) => (r.from === r.to ? shortDate(r.from) : `${shortDate(r.from)} – ${shortDate(r.to)}`);
   const rangeQuery: Record<string, string> = custom ? { from: range.from, to: range.to } : { days: String(days) };
   const statusQuery: Record<string, string> = status === "closed" ? { status } : {};
   const tabHref = (pl: string | null) => `/ads?${new URLSearchParams({ ...rangeQuery, ...(pl ? { platform: pl } : {}), ...statusQuery })}`;
@@ -179,32 +180,13 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
         <div>
           <h1>{t("Paid ads")}</h1>
           <p className="muted">
-            {recent
-              ? t("{from} – {to} · nothing in {prevFrom} – {prevTo}, so changes compare {cur} with {before} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  prevFrom: shortDate(prev.from),
-                  prevTo: shortDate(prev.to),
-                  cur: dayRange(recent.current),
-                  before: dayRange(recent.previous),
-                })
-              : t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  prevFrom: shortDate(prev.from),
-                  prevTo: shortDate(prev.to),
-                })}
-            {cmp.today && (cmp.today.mode === "same_time" || recent) && (
-              <>
-                {" · "}
-                {cmp.today.mode === "same_time"
-                  ? t("today until {time} against the same time on {day}", {
-                      time: new Date().toLocaleTimeString(locale === "it" ? "it-IT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }),
-                      day: shortDate((recent?.previous ?? prev).to),
-                    })
-                  : t("today is still running: its figures so far stand against all of {day}", { day: shortDate((recent?.previous ?? prev).to) })}
-              </>
-            )}
+            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
+              from: shortDate(range.from),
+              to: shortDate(range.to),
+              prevFrom: shortDate(prev.from),
+              prevTo: shortDate(prev.to),
+            })}
+            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so there is no change to show", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
           </p>
         </div>
         <PeriodControls brandId={brand} basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />

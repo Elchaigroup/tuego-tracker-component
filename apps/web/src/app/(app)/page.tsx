@@ -23,7 +23,7 @@ import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { listRecentLeads } from "@/server/enquiries";
-import { comparisonFor, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { isEmptyPeriod, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 
@@ -65,8 +65,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
   // The changes compare `now` with `then`: this period with the one before, or for a brand that has just started
   // (nothing before) its latest days with the days just before them.
-  const cmp = await comparisonFor(db, brandId, range, data, before, series);
-  const { recent, now, then } = cmp;
+  // Every brand compares the chosen period with the period of the same length just before it.
+  const now = data;
+  const then = before;
+  const nothingBefore = isEmptyPeriod(before);
   const { report } = data;
   const tot = report.totals;
   const n = now.report.totals;
@@ -106,7 +108,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   ];
 
   const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-  const dayRange = (r: { from: string; to: string }) => (r.from === r.to ? shortDate(r.from) : `${shortDate(r.from)} – ${shortDate(r.to)}`);
   const last14 = <T,>(arr: T[]) => arr.slice(-14);
   const shownPlatforms = PLATFORMS.filter((pl) => env.platformEnabled(pl) || report.platforms[pl]);
 
@@ -132,32 +133,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <div>
           <h1>{t("Campaign performance")}</h1>
           <p className="muted">
-            {recent
-              ? t("{from} – {to} · nothing in {prevFrom} – {prevTo}, so changes compare {cur} with {before} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  prevFrom: shortDate(prev.from),
-                  prevTo: shortDate(prev.to),
-                  cur: dayRange(recent.current),
-                  before: dayRange(recent.previous),
-                })
-              : t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  prevFrom: shortDate(prev.from),
-                  prevTo: shortDate(prev.to),
-                })}
-            {cmp.today && (cmp.today.mode === "same_time" || recent) && (
-              <>
-                {" · "}
-                {cmp.today.mode === "same_time"
-                  ? t("today until {time} against the same time on {day}", {
-                      time: new Date().toLocaleTimeString(locale === "it" ? "it-IT" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }),
-                      day: shortDate((recent?.previous ?? prev).to),
-                    })
-                  : t("today is still running: its figures so far stand against all of {day}", { day: shortDate((recent?.previous ?? prev).to) })}
-              </>
-            )}
+            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
+              from: shortDate(range.from),
+              to: shortDate(range.to),
+              prevFrom: shortDate(prev.from),
+              prevTo: shortDate(prev.to),
+            })}
+            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so there is no change to show", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
           </p>
         </div>
         <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />

@@ -112,6 +112,5 @@ export const APP: Dictionary = {
   "you@{domain}": "nome@{domain}",
   "Sign in without Google": "Accedi senza Google",
   "Qualified|count": "Qualificati",
-  "today until {time} against the same time on {day}": "oggi fino alle {time} rispetto alla stessa ora del {day}",
-  "today is still running: its figures so far stand against all of {day}": "oggi è ancora in corso: i suoi dati finora sono confrontati con l'intero {day}",
+  "nothing ran in {prevFrom} – {prevTo}, so there is no change to show": "nel periodo {prevFrom} – {prevTo} non c'era nulla, quindi non c'è variazione da mostrare",
 };
