@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BrandLogo, formatInt, Icon } from "@tuego/ui";
 import { signOut } from "@/auth";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { BrandSwitch } from "@/components/BrandSwitch";
 import { ConnectionAlerts } from "@/components/ConnectionAlerts";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
@@ -86,6 +87,7 @@ export async function MarketingShell({ user, children }: { user: CurrentUser; ch
         { path: "/settings", kicker: brand.name, title: t("Settings") },
       ]}
     >
+      <AutoRefresh />
       <ConnectionAlerts alerts={alerts} current={brandId} isAdmin={user.role === "admin"} t={t} locale={locale} updatedAt={updatedAt} />
       {children}
     </Frame>
