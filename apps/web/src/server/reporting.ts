@@ -3,6 +3,7 @@ import { buildPerformanceReport, isoDate, type DateRange, type InsightRow, type 
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, enquiries, siteTrafficDaily } from "@/db/schema";
 import { DEFAULT_BRAND, includesReportSource, reportCampaignAliases, type BrandId } from "@/lib/brands";
+import { loadCreativeTags } from "./campaigns";
 import { dubaiDate, dubaiDayEnd, dubaiDayStart, REPORT_TIME_ZONE } from "./report-calendar";
 
 export interface DashboardData {
@@ -19,7 +20,8 @@ const compact = (...values: (string | null | undefined)[]) => values.filter((v):
 const noDelivery = { metadataOnly: true, spend: 0, impressions: 0, clicks: 0, videoViews: 0, conversions: 0 };
 
 /** Join enquiries by paid source and UTM tags. Provider date buckets keep the source timezone. */
-export async function loadDashboard(db: Db, range: DateRange, { includeUndeliveredAds = false, brand = DEFAULT_BRAND }: { includeUndeliveredAds?: boolean; brand?: BrandId } = {}): Promise<DashboardData> {
+export async function loadDashboard(db: Db, range: DateRange, { includeUndeliveredAds = false, brand: requestedBrand }: { includeUndeliveredAds?: boolean; brand?: BrandId } = {}): Promise<DashboardData> {
+  const brand = requestedBrand ?? DEFAULT_BRAND;
   const allInsights = await db
     .select({
       platform: adInsightsDaily.platform,
@@ -54,7 +56,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     .where(and(gte(adInsightsDaily.date, range.from), lte(adInsightsDaily.date, range.to)));
 
   const insightRows = allInsights.filter((row) => includesReportSource(brand, row.platform));
-  const span = await deliverySpans(db);
+  const [span, creativeTags] = await Promise.all([deliverySpans(db), loadCreativeTags(db, requestedBrand)]);
   const datesOf = (platform: string, campaignId: string, creativeId: string | null, startedAt: string | null | undefined, firstSeenAt: string | null | undefined) => {
     const s = span.get(`${platform}:${campaignId}:${creativeId ?? ""}`);
     return { startedAt: startedAt ?? null, firstSeenAt: firstSeenAt ?? null, firstDelivery: s?.first ?? null, lastDelivery: s?.last ?? null };
@@ -70,7 +72,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     utmCampaign: compact(r.campaignUtm, ...(r.campaignDetected ?? []), ...reportCampaignAliases(brand, r.platform, r.campaignId), r.campaignId),
     creativeId: r.creativeId || null,
     creativeName: r.creativeName ?? (r.creativeId || null),
-    utmContent: r.creativeId ? compact(r.creativeUtm, ...(r.creativeDetected ?? []), r.creativeId) : null,
+    utmContent: r.creativeId ? creativeTags(r.platform, r.campaignId, r.creativeId, r.creativeUtm, r.creativeDetected) : null,
     preview: r.creativeId ? r.creativePreview : null,
     creativeStatus: r.creativeId ? r.creativeStatus : null,
     spend: Number(r.spend),
@@ -121,7 +123,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
         preview: ad.preview,
         creativeStatus: ad.status,
         creativeDates: datesOf(c.platform, c.id, ad.id, ad.startedAt, ad.firstSeenAt),
-        utmContent: compact(ad.utmContent, ...(ad.detectedUtmContent ?? []), ad.id),
+        utmContent: creativeTags(ad.platform, c.id, ad.id, ad.utmContent, ad.detectedUtmContent),
       });
     }
     if (!withData.has(key) && ads.length === 0) {
