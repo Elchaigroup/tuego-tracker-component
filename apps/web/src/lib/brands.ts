@@ -138,3 +138,20 @@ export const includesReportSource = (brand: BrandId, source: string) => brand !=
 export function reportCampaignAliases(brand: BrandId, platform: string, campaignId: string): string[] {
   return brand === "cav" && platform === "google_ads" && campaignId === "24557033648" ? ["cav_rental_search_us"] : [];
 }
+
+// NFC's 13 Dec 2026 TikTok test. These are tracker reporting IDs, not ad group or video IDs.
+// The landing URLs use these utm_content values even when the ad feed returns only the IDs.
+const nfcTikTokContent = new Map([
+  ["1884456151216178", "a1_cullinan_15s_tt"],
+  ["1884456152981602", "a2_senna_15s_tt"],
+  ["1884456152435841", "a3_300sl_15s_tt"],
+  ["1884456150869041", "b1_cullinan_15s_tt"],
+  ["1884456152343617", "b2_senna_15s_tt"],
+  ["1884456150897762", "b3_300sl_15s_tt"],
+]);
+
+export function reportCreativeAliases(brand: BrandId, platform: string, accountId: string | null, campaignId: string, creativeId: string): string[] {
+  if (brand !== "nfc" || platform !== "tiktok" || accountId !== "7715735287674109972" || campaignId !== "1884452323253250") return [];
+  const tag = nfcTikTokContent.get(creativeId);
+  return tag ? [tag] : [];
+}
