@@ -91,24 +91,24 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const qualifiedNow = n.qualifiedContacts + now.report.unattributed.qualifiedContacts;
   const qualifiedAllBefore = p.qualifiedContacts + pu.qualifiedContacts;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(tot.spend), change: delta(n.spend, p.spend), changeNote: note(money, n.spend, p.spend), lowerIsBetter: true, hint: t("Paid ads") },
-    { label: t("Impressions"), value: formatInt(tot.impressions), change: delta(n.impressions, p.impressions), changeNote: note(formatInt, n.impressions, p.impressions), hint: t("Paid ads") },
-    { label: t("Clicks"), value: formatInt(tot.clicks), change: delta(n.clicks, p.clicks), changeNote: note(formatInt, n.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
-    { label: t("Video views"), value: formatInt(tot.videoViews), change: delta(n.videoViews, p.videoViews), changeNote: note(formatInt, n.videoViews, p.videoViews), hint: t("Paid ads") },
+    { label: t("Spend"), value: money(tot.spend), change: delta(n.spend, p.spend), changeNote: note(money, n.spend, p.spend, "spend"), lowerIsBetter: true, hint: t("Paid ads") },
+    { label: t("Impressions"), value: formatInt(tot.impressions), change: delta(n.impressions, p.impressions), changeNote: note(formatInt, n.impressions, p.impressions, "impressions"), hint: t("Paid ads") },
+    { label: t("Clicks"), value: formatInt(tot.clicks), change: delta(n.clicks, p.clicks), changeNote: note(formatInt, n.clicks, p.clicks, "clicks"), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
+    { label: t("Video views"), value: formatInt(tot.videoViews), change: delta(n.videoViews, p.videoViews), changeNote: note(formatInt, n.videoViews, p.videoViews, "videoViews"), hint: t("Paid ads") },
     {
       label: t("Site sessions"),
       value: formatInt(report.hasTraffic ? sessionsAll : null),
       change: now.report.hasTraffic && then.report.hasTraffic ? delta(sessionsNow, sessionsAllBefore) : null,
-      changeNote: note(formatInt, now.report.hasTraffic ? sessionsNow : null, then.report.hasTraffic ? sessionsAllBefore : null),
+      changeNote: note(formatInt, now.report.hasTraffic ? sessionsNow : null, then.report.hasTraffic ? sessionsAllBefore : null, "sessions"),
       hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }),
     },
-    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: delta(now.allEnquiries, then.allEnquiries), changeNote: note(formatInt, now.allEnquiries, then.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
-    { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: delta(qualifiedNow, qualifiedAllBefore), changeNote: note(formatInt, qualifiedNow, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
+    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: delta(now.allEnquiries, then.allEnquiries), changeNote: note(formatInt, now.allEnquiries, then.allEnquiries, "enquiries"), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
+    { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: delta(qualifiedNow, qualifiedAllBefore), changeNote: note(formatInt, qualifiedNow, qualifiedAllBefore, "qualifiedContacts"), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
     {
       label: t("Cost / qualified"),
       value: tot.costPerQualified == null ? t("Not calculable") : money(tot.costPerQualified),
       change: delta(n.costPerQualified, p.costPerQualified),
-      changeNote: note(money, n.costPerQualified, p.costPerQualified),
+      changeNote: note(money, n.costPerQualified, p.costPerQualified, "costPerQualified"),
       lowerIsBetter: true,
     },
   ];
@@ -295,7 +295,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           title="Google Analytics 4"
           badge={<span className="tt-pill">{t("{n}D", { n: days })}</span>}
           empty={data.traffic.length ? undefined : t("No GA4 traffic yet. Add the service account in Settings.")}
-          headline={{ label: t("Sessions"), value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: delta(sessionsNow, sessionsAllBefore), changeNote: note(formatInt, sessionsNow, sessionsAllBefore) }}
+          headline={{ label: t("Sessions"), value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: delta(sessionsNow, sessionsAllBefore), changeNote: note(formatInt, sessionsNow, sessionsAllBefore, "sessions") }}
           ring={{
             value: ratio(sum(data.traffic.map((r) => r.engagedSessions)), sum(data.traffic.map((r) => r.sessions))),
             label: t("engaged"),

@@ -4,7 +4,7 @@ import { changeWords } from "@/lib/change-notes";
 import { growthWindows, type changeBasis } from "@/server/reporting";
 
 const basis = (w: ReturnType<typeof growthWindows>) =>
-  ("reason" in w ? { windows: null, why: w, now: null, then: null } : { windows: w, why: null, now: {}, then: {} }) as unknown as Awaited<ReturnType<typeof changeBasis>>;
+  ("reason" in w ? { windows: null, why: w, now: null, then: null, startOf: () => null } : { windows: w, why: null, now: {}, then: {}, startOf: (f: string) => (f === "enquiries" ? "2026-12-12" : w.launch) }) as unknown as Awaited<ReturnType<typeof changeBasis>>;
 const fmt = (v: number) => v.toLocaleString("en-GB");
 
 describe("growth since launch, the same for every brand", () => {
@@ -28,8 +28,8 @@ describe("growth since launch, the same for every brand", () => {
     const w = changeWords(basis(growthWindows(range, "2026-12-11")), range, englishT, "en");
     expect(w.delta(19364, 999)).toBeCloseTo(18.383, 3);
     expect(w.note(fmt, 19364, 999)).toBe("Since launch 11 Dec – 14 Dec: 19,364 · launch day 11 Dec: 999");
-    expect(w.note(fmt, 4, 0)).toBe("Since launch 11 Dec – 14 Dec: 4 · launch day 11 Dec: 0 · nothing on the launch day to measure growth from");
-    expect(w.line).toBe("Totals: 15 Nov – 14 Dec · badges: growth since launch on 11 Dec (total 11 Dec – 14 Dec against the launch day) · hover a badge for both values · Dubai enquiry dates");
+    expect(w.note(fmt, 4, 0)).toBe("Since launch 11 Dec – 14 Dec: 4 · launch day 11 Dec: 0 · nothing recorded yet to measure growth from");
+    expect(w.line).toBe("Totals: 15 Nov – 14 Dec · badges: growth since launch on 11 Dec, each figure from its first recorded day (total to date against that day) · hover a badge for both values · Dubai enquiry dates");
   });
 
   it("explains a missing badge instead of an unexplained dash", () => {
@@ -37,5 +37,11 @@ describe("growth since launch, the same for every brand", () => {
     const w = changeWords(basis(growthWindows(range, null)), range, englishT, "en");
     expect(w.delta(5, 1)).toBeNull();
     expect(w.note(fmt, 5, 1)).toBe("No ads have run yet, so there is no growth since launch to show.");
+  });
+
+  it("measures a figure recorded later than launch from its own first day", () => {
+    const range = { from: "2026-11-15", to: "2026-12-14" };
+    const w = changeWords(basis(growthWindows(range, "2026-12-11")), range, englishT, "en");
+    expect(w.note(fmt, 9, 3, "enquiries")).toBe("Since first recorded 12 Dec – 14 Dec: 9 · first day 12 Dec: 3");
   });
 });

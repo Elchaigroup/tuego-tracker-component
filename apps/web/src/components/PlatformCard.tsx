@@ -1,7 +1,7 @@
 import { LABELS, type Platform } from "@tuego/core";
 import { SourceCard, formatInt, formatPct, pctChange, type Locale, type Translate } from "@tuego/ui";
 import { env } from "@/lib/env";
-import type { loadDashboard } from "@/server/reporting";
+import type { Figure, loadDashboard } from "@/server/reporting";
 
 type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
 
@@ -32,7 +32,7 @@ export function PlatformCard({
   money: (v: number) => string;
   /** The change between the compared windows, and what it compares (for its tooltip): from changeWords. */
   delta?: (current: number | null, previous: number | null) => number | null;
-  note?: (format: (v: number) => string, current: number | null, previous: number | null) => string;
+  note?: (format: (v: number) => string, current: number | null, previous: number | null, figure?: Figure, platform?: Platform) => string;
   locale: Locale;
   t: Translate;
 }) {
@@ -47,7 +47,7 @@ export function PlatformCard({
       title={t(LABELS.platform[platform])}
       badge={!enabled ? <span className="tt-badge">{t("Off")}</span> : undefined}
       empty={m ? undefined : enabled ? t("No data synced for this period. Connect it in Settings.") : t("Switched off for this release.")}
-      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: delta(n?.spend ?? null, b?.spend ?? null), changeNote: note?.(money, n?.spend ?? null, b?.spend ?? null), lowerIsBetter: true }}
+      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: delta(n?.spend ?? null, b?.spend ?? null), changeNote: note?.(money, n?.spend ?? null, b?.spend ?? null, "spend", platform), lowerIsBetter: true }}
       ring={
         m
           ? {
@@ -60,8 +60,8 @@ export function PlatformCard({
       stats={
         m
           ? [
-              { label: t("Impressions"), value: formatInt(m.impressions), change: delta(n?.impressions ?? null, b?.impressions ?? null), changeNote: note?.(formatInt, n?.impressions ?? null, b?.impressions ?? null) },
-              { label: t("Clicks"), value: formatInt(m.clicks), change: delta(n?.clicks ?? null, b?.clicks ?? null), changeNote: note?.(formatInt, n?.clicks ?? null, b?.clicks ?? null) },
+              { label: t("Impressions"), value: formatInt(m.impressions), change: delta(n?.impressions ?? null, b?.impressions ?? null), changeNote: note?.(formatInt, n?.impressions ?? null, b?.impressions ?? null, "impressions", platform) },
+              { label: t("Clicks"), value: formatInt(m.clicks), change: delta(n?.clicks ?? null, b?.clicks ?? null), changeNote: note?.(formatInt, n?.clicks ?? null, b?.clicks ?? null, "clicks", platform) },
               { label: "CTR", value: formatPct(ratio(m.clicks, m.impressions) ?? 0) },
               { label: t("Video views"), value: formatInt(m.videoViews) },
               { label: t("Platform conversions"), value: formatInt(Math.round(m.platformConversions)) },
@@ -69,7 +69,7 @@ export function PlatformCard({
                 label: t("Cost / qualified"),
                 value: m.costPerQualified == null ? "—" : money(m.costPerQualified),
                 change: delta(n?.costPerQualified ?? null, b?.costPerQualified ?? null),
-                changeNote: note?.(money, n?.costPerQualified ?? null, b?.costPerQualified ?? null),
+                changeNote: note?.(money, n?.costPerQualified ?? null, b?.costPerQualified ?? null, "costPerQualified", platform),
                 lowerIsBetter: true,
               },
             ]

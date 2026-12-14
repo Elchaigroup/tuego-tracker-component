@@ -346,10 +346,93 @@ export function growthWindows(range: DateRange, launch: string | null): ChangeWi
   return { current: { from: launch, to: range.to }, previous: { from: launch, to: launch }, launch };
 }
 
-/** The figures each change badge compares: the total since launch and the launch day, or why there are none. */
+/** Figures read from the ad platforms, each with the column that says it was recorded on a day. */
+const AD_FIGURES = {
+  spend: sql`${adInsightsDaily.spend} > 0 or ${adInsightsDaily.impressions} > 0`,
+  impressions: sql`${adInsightsDaily.impressions} > 0`,
+  clicks: sql`${adInsightsDaily.clicks} > 0`,
+  videoViews: sql`${adInsightsDaily.videoViews} > 0`,
+  platformConversions: sql`${adInsightsDaily.conversions} > 0`,
+  outboundClicks: sql`${adInsightsDaily.outboundClicks} > 0`,
+  landingPageViews: sql`${adInsightsDaily.landingPageViews} > 0`,
+} as const;
+type AdFigure = keyof typeof AD_FIGURES;
+/** Figures from enquiries and site visits, which start when the first enquiry or visit arrives. */
+const ENQUIRY_FIGURES = ["enquiries", "uniqueContacts", "qualifiedContacts", "walkthroughsHeld", "costPerQualified"] as const;
+const SESSION_FIGURES = ["sessions", "measuredSessions"] as const;
+export type Figure = AdFigure | (typeof ENQUIRY_FIGURES)[number] | (typeof SESSION_FIGURES)[number];
+
+/** Each ad figure's first recorded day, per platform. */
+async function firstDays(db: Db): Promise<Partial<Record<Platform, Partial<Record<AdFigure, string>>>>> {
+  const cols = Object.fromEntries(
+    Object.entries(AD_FIGURES).map(([k, cond]) => [k, sql<string | null>`min(${adInsightsDaily.date}) filter (where ${cond})`]),
+  ) as Record<AdFigure, ReturnType<typeof sql<string | null>>>;
+  const rows = await db
+    .select({ platform: adInsightsDaily.platform, ...cols })
+    .from(adInsightsDaily)
+    .where(eq(adInsightsDaily.isSample, false))
+    .groupBy(adInsightsDaily.platform);
+  const out: Partial<Record<Platform, Partial<Record<AdFigure, string>>>> = {};
+  for (const r of rows as unknown as ({ platform: Platform } & Record<AdFigure, string | null>)[]) {
+    const days: Partial<Record<AdFigure, string>> = {};
+    for (const k of Object.keys(AD_FIGURES) as AdFigure[]) if (r[k]) days[k] = String(r[k]).slice(0, 10);
+    out[r.platform] = days;
+  }
+  return out;
+}
+
+/**
+ * The figures each change badge compares: growth since launch, measured from the first day each figure was recorded
+ * (the brand's first day of ads; for enquiries the first enquiry; for site visits the first visit; per platform for ad
+ * figures), so a figure tracked later than launch still shows its growth. `startOf` names that day for the tooltip.
+ */
 export async function changeBasis(db: Db, brand: BrandId, range: DateRange) {
   const w = growthWindows(range, await launchDay(db));
-  if ("reason" in w) return { windows: null, why: w, now: null, then: null } as const;
-  const [now, then] = await Promise.all([loadDashboard(db, w.current, { brand }), loadDashboard(db, w.previous, { brand })]);
-  return { windows: w, why: null, now, then } as const;
+  if ("reason" in w) return { windows: null, why: w, now: null, then: null, startOf: () => null } as const;
+  const [now, first, series] = await Promise.all([loadDashboard(db, w.current, { brand }), firstDays(db), loadDailySeries(db, w.current, brand)]);
+  const firstSeriesDay = (values: number[]) => series.dates.find((_, i) => values[i]! > 0) ?? w.launch;
+  const enquiryStart = firstSeriesDay(series.enquiries);
+  const sessionStart = firstSeriesDay(series.sessions);
+  const totalStart = (f: AdFigure) => {
+    const days = Object.values(first).map((d) => d?.[f]).filter((d): d is string => !!d && d <= range.to);
+    return days.length ? days.sort()[0]! : w.launch;
+  };
+  /** The first recorded day of a figure, overall or for one platform; never after the end of the period. */
+  const startOf = (f: Figure, platform?: Platform): string => {
+    let day: string;
+    if (f in AD_FIGURES) day = (platform ? first[platform]?.[f as AdFigure] : undefined) ?? totalStart(f as AdFigure);
+    else day = (ENQUIRY_FIGURES as readonly string[]).includes(f) ? enquiryStart : sessionStart;
+    return day > range.to ? w.launch : day;
+  };
+
+  // One dashboard per distinct first day, then each figure taken from its own first day.
+  const days = new Set<string>([w.launch, enquiryStart, sessionStart]);
+  for (const f of Object.keys(AD_FIGURES) as AdFigure[]) {
+    days.add(startOf(f));
+    for (const p of Object.keys(first) as Platform[]) days.add(startOf(f, p));
+  }
+  const byDay = new Map<string, DashboardData>(
+    await Promise.all([...days].map(async (d) => [d, await loadDashboard(db, { from: d, to: d }, { brand })] as const)),
+  );
+  const at = (d: string) => byDay.get(d)!;
+  const base = at(w.launch);
+  const report = structuredClone(base.report);
+  const totals = report.totals as unknown as Record<string, number | null | undefined>;
+  for (const f of [...(Object.keys(AD_FIGURES) as AdFigure[]), ...ENQUIRY_FIGURES, ...SESSION_FIGURES]) {
+    totals[f] = (at(startOf(f)).report.totals as unknown as Record<string, number | null | undefined>)[f];
+  }
+  for (const p of Object.keys(now.report.platforms) as Platform[]) {
+    const row = (report.platforms[p] ??= structuredClone(now.report.platforms[p]!)) as unknown as Record<string, number | null | undefined>;
+    for (const f of [...(Object.keys(AD_FIGURES) as AdFigure[]), ...ENQUIRY_FIGURES, ...SESSION_FIGURES]) {
+      row[f] = (at(startOf(f, p)).report.platforms[p] as unknown as Record<string, number | null | undefined> | undefined)?.[f] ?? 0;
+    }
+  }
+  report.unattributed = at(enquiryStart).report.unattributed;
+  const then: DashboardData = {
+    ...base,
+    report: { ...report, hasTraffic: at(sessionStart).report.hasTraffic },
+    allEnquiries: at(enquiryStart).allEnquiries,
+    traffic: at(sessionStart).traffic,
+  };
+  return { windows: w, why: null, now, then, startOf } as const;
 }

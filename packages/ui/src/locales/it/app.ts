@@ -117,7 +117,8 @@ export const APP: Dictionary = {
   "No ads have run yet, so there is no growth since launch to show.": "Non è ancora stato pubblicato nessun annuncio, quindi non c'è crescita dal lancio da mostrare.",
   "Launched {launch}, after the end of this period.": "Avviato il {launch}, dopo la fine di questo periodo.",
   "Since launch {since}: {curValue} · launch day {launch}: {prevValue}": "Dal lancio {since}: {curValue} · giorno del lancio {launch}: {prevValue}",
-  "nothing on the launch day to measure growth from": "nel giorno del lancio non c'era nulla da cui misurare la crescita",
-  "badges: growth since launch on {launch} (total {since} against the launch day)": "indicatori: crescita dal lancio del {launch} (totale {since} rispetto al giorno del lancio)",
   "hover a badge for both values": "passa sopra un indicatore per vedere entrambi i valori",
+  "badges: growth since launch on {launch}, each figure from its first recorded day (total to date against that day)": "indicatori: crescita dal lancio del {launch}, ogni dato dal suo primo giorno registrato (totale ad oggi rispetto a quel giorno)",
+  "Since first recorded {since}: {curValue} · first day {launch}: {prevValue}": "Dal primo dato {since}: {curValue} · primo giorno {launch}: {prevValue}",
+  "nothing recorded yet to measure growth from": "non c'è ancora nulla da cui misurare la crescita",
 };
