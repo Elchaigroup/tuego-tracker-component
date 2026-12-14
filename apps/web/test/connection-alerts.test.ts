@@ -67,4 +67,13 @@ describe("connection alerts", () => {
     expect(alertsFor("nfc", "NFC", [meta], now, { meta: "2026-12-12T08:55:00Z" })).toEqual([]);
     expect(alertsFor("nfc", "NFC", [meta], now, { meta: "2026-12-12T08:30:00Z" }).map((a) => a.kind)).toEqual(["failing"]);
   });
+
+  it("treats a platform's own outage as nothing to reconnect, and a partial sync as a notice", () => {
+    const outage = "meta API 400: Service temporarily unavailable for https://graph.facebook.com/v24.0/act_1/insights?level=ad";
+    expect(needsReconnect(outage)).toBe(false);
+    expect(needsReconnect("microsoft_ads API 400: invalid_grant for https://login.microsoftonline.com/common/oauth2/v2.0/token")).toBe(true);
+    const old = { meta: "2026-12-12T08:00:00Z" };
+    expect(alertsFor("tuego", "TUEGO", [conn("meta", { lastError: outage })], now, old).map((a) => a.kind)).toEqual(["outage"]);
+    expect(alertsFor("tuego", "TUEGO", [conn("meta", { lastError: "partial: the platform answered spend, impressions and clicks only" })], now, { meta: "2026-12-12T08:58:00Z" }).map((a) => a.kind)).toEqual(["partial"]);
+  });
 });

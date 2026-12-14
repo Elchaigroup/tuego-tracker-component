@@ -186,6 +186,18 @@ describe("Meta end dates", () => {
   });
 });
 
+describe("Meta partial outage", () => {
+  it("syncs spend, impressions and clicks when Meta's actions service is down, marking the rows partial", async () => {
+    const outage = new Response(JSON.stringify({ error: { message: "Service temporarily unavailable", type: "OAuthException", code: 2, error_subcode: 1504043, is_transient: false } }), { status: 400 });
+    const impl = (async (url: string) => {
+      if (String(url).includes("actions")) return outage.clone();
+      return new Response(JSON.stringify({ data: [{ campaign_id: "c1", campaign_name: "C", ad_id: "a1", ad_name: "A", spend: "12.5", impressions: "1000", clicks: "20", account_currency: "AED", date_start: "2026-12-14" }] }));
+    }) as unknown as typeof fetch;
+    const rows = await createMetaConnector({ appId: "a", appSecret: "s", fetch: impl }).fetchDailyInsights({ accessToken: "t", accountId: "5" }, { from: "2026-12-14", to: "2026-12-14" });
+    expect(rows).toEqual([expect.objectContaining({ creativeId: "a1", spend: 12.5, impressions: 1000, clicks: 20, partial: true })]);
+  });
+});
+
 describe("GA4 connector", () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const key = { client_email: "tracker@project.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };

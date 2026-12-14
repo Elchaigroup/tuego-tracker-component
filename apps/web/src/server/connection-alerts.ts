@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { refreshCompanies } from "./companies";
 import { listConnections } from "./connections";
 
-export type AlertKind = "reconnect" | "limited" | "expiring" | "choose_account" | "failing" | "stale";
+export type AlertKind = "reconnect" | "limited" | "expiring" | "choose_account" | "outage" | "partial" | "failing" | "stale";
 
 export interface ConnectionAlert {
   brandId: BrandId;
@@ -27,9 +27,14 @@ export interface ConnectionAlert {
  * True for an error that only signing in again fixes: an expired or revoked login, a refused token renewal, or missing
  * permission. Network hiccups and platform outages are not: the next run usually succeeds on its own.
  */
+/** An error the platform says is on its side and passing: nothing to reconnect, the next runs catch up. */
+export function isOutage(error: string | null | undefined): boolean {
+  return !!error && /temporarily unavailable|intermittent error|service unavailable|internal (server )?error|API 5\d\d\b/i.test(error);
+}
+
 export function needsReconnect(error: string | null | undefined): boolean {
-  if (!error || error.startsWith("rate_limited")) return false;
-  return /token|oauth|unauthori[sz]ed|invalid_grant|AADSTS|revoked|expired|reconnect|permission|not available to the signed-in user|API (400|401|403) for https:\/\/(login\.microsoftonline\.com|oauth2\.googleapis\.com|www\.linkedin\.com\/oauth)|error (40100|40101|40102|40104|40105)|code":\s*190/i.test(error);
+  if (!error || error.startsWith("rate_limited") || error.startsWith("partial:") || isOutage(error)) return false;
+  return /token|oauth|unauthori[sz]ed|invalid_grant|AADSTS|revoked|expired|reconnect|permission|not available to the signed-in user|API (400|401|403)(: [^\n]*?)? for https:\/\/(login\.microsoftonline\.com|oauth2\.googleapis\.com|www\.linkedin\.com\/oauth)|error (40100|40101|40102|40104|40105)|code":\s*190/i.test(error);
 }
 
 const WARN_DAYS = 7;
@@ -77,16 +82,21 @@ export function alertsFor(
     }
     const last = lastSync[platform];
     const since = last ? Date.parse(last) : Date.parse(c.connectedAt ?? "");
+    // Synced, but the platform could give only part of the figures: say what is current and what is kept.
+    if (c.lastError?.startsWith("partial:")) {
+      out.push({ ...base, kind: "partial" });
+      continue;
+    }
     // One failed run among many good ones is a passing hiccup the next run fixes: flag it only once the platform has gone
     // FAILING_MINUTES without a successful sync.
     if (c.lastError) {
-      if (!Number.isFinite(since) || now - since > FAILING_MINUTES * 60_000) out.push({ ...base, kind: "failing", detail: c.lastError.slice(0, 300) });
+      if (!Number.isFinite(since) || now - since > FAILING_MINUTES * 60_000) out.push({ ...base, kind: isOutage(c.lastError) ? "outage" : "failing", detail: c.lastError.slice(0, 300) });
       continue;
     }
     // Connected and without errors, yet no fresh data: the automatic sync itself has stopped.
     if (Number.isFinite(since) && now - since > (STALE_MINUTES_FOR[platform] ?? STALE_MINUTES) * 60_000) out.push({ ...base, kind: "stale", lastSync: last });
   }
-  const order: AlertKind[] = ["reconnect", "choose_account", "limited", "expiring", "failing", "stale"];
+  const order: AlertKind[] = ["reconnect", "choose_account", "limited", "outage", "partial", "expiring", "failing", "stale"];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 

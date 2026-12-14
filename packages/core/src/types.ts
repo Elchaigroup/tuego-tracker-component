@@ -249,6 +249,11 @@ export interface DailyInsight {
   conversions: number;
   /** Canonical Meta website CompleteRegistration, separately from the account conversion metric. */
   metaWebsiteRegistrations?: number | null;
+  /**
+   * The platform gave only spend, impressions and clicks this time (part of its service was down): the sync keeps the
+   * last known video views, conversions, outbound clicks and landing page views for the day instead of zeroing them.
+   */
+  partial?: boolean;
 }
 
 export interface DateRange {

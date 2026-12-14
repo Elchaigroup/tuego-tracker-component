@@ -1,5 +1,5 @@
 import type { AdPreview, DailyInsight, DateRange } from "@tuego/core";
-import { num, requestJson, tokenRequest } from "./http";
+import { isPlatformOutage, num, requestJson, tokenRequest } from "./http";
 import { isoDate, type AdAccount, type AdPlatformConnector, type CampaignInfo, type ConnectionContext, type FetchLike } from "./types";
 import { mergeUtm, utmFrom } from "./utm";
 
@@ -72,6 +72,9 @@ export function adPreview(a: MetaAd, accountId: string): AdPreview | undefined {
   const thumbnailUrl = httpsUrl(cr.thumbnail_url) ?? null;
   return links.length || thumbnailUrl ? { thumbnailUrl, links } : undefined;
 }
+
+const BASIC_FIELDS = "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,account_currency,date_start";
+const FULL_FIELDS = `${BASIC_FIELDS},outbound_clicks,actions`;
 
 export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
   const f = config.fetch ?? fetch;
@@ -172,15 +175,16 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
     fetchCampaigns,
 
     async fetchDailyInsights(ctx, range: DateRange): Promise<DailyInsight[]> {
-      const params = new URLSearchParams({
-        level: "ad",
-        time_increment: "1",
-        time_range: JSON.stringify({ since: range.from, until: range.to }),
-        fields: "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,outbound_clicks,actions,account_currency,date_start",
-        limit: "500",
-        ...(config.trackWebsiteRegistrations && { use_unified_attribution_setting: "true", action_report_time: "impression" }),
-      });
-      const rows = await getAll<{
+      const query = (fields: string) =>
+        new URLSearchParams({
+          level: "ad",
+          time_increment: "1",
+          time_range: JSON.stringify({ since: range.from, until: range.to }),
+          fields,
+          limit: "500",
+          ...(config.trackWebsiteRegistrations && { use_unified_attribution_setting: "true", action_report_time: "impression" }),
+        });
+      type Row = {
         campaign_id: string;
         campaign_name: string;
         ad_id: string;
@@ -192,7 +196,31 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         account_currency?: string;
         date_start: string;
         actions?: { action_type: string; value: string }[];
-      }>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/insights?${params}`);
+      };
+      let rows: Row[];
+      try {
+        rows = await getAll<Row>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/insights?${query(FULL_FIELDS)}`);
+      } catch (err) {
+        // When Meta's actions service is down ("Service temporarily unavailable" for outbound clicks, actions and video
+        // views) spend, impressions and clicks still answer: sync those, and keep the rest as last known.
+        if (!isPlatformOutage(err)) throw err;
+        const basic = await getAll<Row>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/insights?${query(BASIC_FIELDS)}`);
+        return basic.map((r) => ({
+          platform: "meta" as const,
+          date: r.date_start,
+          campaignId: r.campaign_id,
+          campaignName: r.campaign_name,
+          creativeId: r.ad_id,
+          creativeName: r.ad_name,
+          spend: num(r.spend),
+          currency: r.account_currency ?? "USD",
+          impressions: num(r.impressions),
+          clicks: num(r.clicks),
+          videoViews: 0,
+          conversions: 0,
+          partial: true,
+        }));
+      }
       return rows.map((r) => {
         const actions = r.actions ?? [];
         // Meta's aggregate lead action already includes the website pixel leads.

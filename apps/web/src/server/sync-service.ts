@@ -149,6 +149,9 @@ export function pausedPlatformUntil(platform: Platform, now = Date.now()): numbe
   return until && until > now ? until : null;
 }
 
+/** The connection's note while a platform answers only part of a sync; the alerts read it. Cleared by the next full sync. */
+export const PARTIAL_NOTE = "partial: the platform answered spend, impressions and clicks only; other figures kept as last known";
+
 type JobRow = typeof jobs.$inferSelect;
 
 const toRecord = (j: JobRow): JobRecord => ({
@@ -273,6 +276,16 @@ export class DbSyncService implements SyncService {
       let removedCampaigns = 0;
       await this.db.transaction(async (tx) => {
         removedCampaigns = await saveCampaigns(tx, platform, campaigns, now);
+        // When the platform could give only spend, impressions and clicks, keep each day's last known other figures.
+        const partial = insights.some((i) => i.partial);
+        const known = new Map<string, typeof adInsightsDaily.$inferSelect>();
+        if (partial) {
+          const old = await tx
+            .select()
+            .from(adInsightsDaily)
+            .where(and(eq(adInsightsDaily.platform, platform), gte(adInsightsDaily.date, range.from), lte(adInsightsDaily.date, range.to)));
+          for (const o of old) known.set(`${o.date}|${o.campaignId}|${o.creativeId}`, o);
+        }
         // Platforms restate recent days, so replace the whole window.
         await tx
           .delete(adInsightsDaily)
@@ -280,7 +293,18 @@ export class DbSyncService implements SyncService {
         // Sum rows that share a key (e.g. the same ad in two ad groups) so each key is inserted once.
         const byKey = new Map<string, typeof adInsightsDaily.$inferInsert>();
         // Spend is kept in AED: a platform that reports in USD (e.g. a Microsoft account billed in dollars) is converted at the peg.
-        for (const raw of insights) {
+        for (const fetched of insights) {
+          const was = fetched.partial ? known.get(`${fetched.date}|${fetched.campaignId}|${fetched.creativeId ?? ""}`) : undefined;
+          const raw = fetched.partial
+            ? {
+                ...fetched,
+                videoViews: was?.videoViews ?? 0,
+                conversions: was?.conversions ?? 0,
+                outboundClicks: was?.outboundClicks ?? null,
+                landingPageViews: was?.landingPageViews ?? null,
+                metaWebsiteRegistrations: was?.metaWebsiteRegistrations ?? null,
+              }
+            : fetched;
           const aed = toAed(raw.spend, raw.currency);
           const i = { ...raw, spend: aed.amount, currency: aed.currency };
           const creativeId = i.creativeId ?? "";
@@ -319,7 +343,10 @@ export class DbSyncService implements SyncService {
         for (let k = 0; k < rows.length; k += 500) {
           await tx.insert(adInsightsDaily).values(rows.slice(k, k + 500));
         }
-        await tx.update(platformConnections).set({ lastError: null, updatedAt: now }).where(eq(platformConnections.platform, platform));
+        await tx
+          .update(platformConnections)
+          .set({ lastError: partial ? PARTIAL_NOTE : null, updatedAt: now })
+          .where(eq(platformConnections.platform, platform));
       });
 
       const result: SyncResult & { removedCampaigns: number } = { platform, range, campaigns: campaigns.length, insightRows: insights.length, removedCampaigns };

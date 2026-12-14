@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import type { AdPlatformConnector, CampaignInfo } from "@tuego/connectors";
+import type { DailyInsight } from "@tuego/core";
 import type { Db } from "@/db/client";
-import { adCampaigns, adCreatives, jobs, platformConnections } from "@/db/schema";
+import { adCampaigns, adCreatives, adInsightsDaily, jobs, platformConnections } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto";
 import { loadDashboard } from "@/server/reporting";
 import { ConnectorError } from "@tuego/connectors";
-import { DbSyncService, effectiveAdStatus, effectiveCampaignStatus, retryAt } from "@/server/sync-service";
+import { DbSyncService, effectiveAdStatus, effectiveCampaignStatus, PARTIAL_NOTE, retryAt } from "@/server/sync-service";
 import { testDb } from "./helpers";
 
 // What happened in Microsoft Advertising: campaigns deleted there kept showing as Active, and an Active ad in a
@@ -131,5 +132,16 @@ describe("sync follows the platform", () => {
     expect(await status(adCampaigns, "C")).toBe("PAUSED");
     expect(await status(adCreatives, "c1")).toBe("COMPLETED");
     expect((await db.select().from(jobs)).length).toBe(before.length);
+  });
+
+  it("keeps the last known video views and conversions when the platform answers only spend, impressions and clicks", async () => {
+    const day = { platform: "linkedin" as const, date: "2026-12-05", campaignId: "P", campaignName: "P", creativeId: "p1", currency: "AED", impressions: 1000, clicks: 10 };
+    const withInsights = (rows: DailyInsight[]): AdPlatformConnector => ({ ...connector([{ id: "P", name: "P", status: "ACTIVE", creatives: [{ id: "p1", name: "p1", status: "ACTIVE" }] }]), fetchDailyInsights: async () => rows });
+    await new DbSyncService(db, () => withInsights([{ ...day, spend: 50, videoViews: 400, conversions: 3, outboundClicks: 8 }])).syncPlatform({ platform: "linkedin", range }, "manual");
+    await new DbSyncService(db, () => withInsights([{ ...day, spend: 70, impressions: 1500, videoViews: 0, conversions: 0, partial: true }])).syncPlatform({ platform: "linkedin", range }, "manual");
+    const [row] = await db.select().from(adInsightsDaily).where(eq(adInsightsDaily.creativeId, "p1"));
+    expect(row).toMatchObject({ spend: 70, impressions: 1500, videoViews: 400, conversions: 3, outboundClicks: 8 });
+    const [conn] = await db.select().from(platformConnections).where(eq(platformConnections.platform, "linkedin"));
+    expect(conn!.lastError).toBe(PARTIAL_NOTE);
   });
 });

@@ -49,4 +49,8 @@ export const SHELL: Dictionary = {
   "Dubai time": "ora di Dubai",
   "Raise the limit": "Aumenta il limite",
   "Apply for Basic access there to raise the limit to 15,000 a day.": "Lì puoi richiedere l'accesso Basic per portare il limite a 15.000 al giorno.",
+  "{platform} is having a problem on its side for {brand}, so its figures aren't updating. Nothing to reconnect: the tracker retries every 5 minutes and catches up once it recovers.":
+    "{platform} ha un problema dal suo lato per {brand}, quindi i dati non si aggiornano. Non serve ricollegare: il tracker riprova ogni 5 minuti e recupera quando torna a funzionare.",
+  "{platform} is partly down on its side for {brand}: spend, impressions and clicks are up to date; video views, outbound clicks, landing page views and conversions show their last known figures until it recovers.":
+    "{platform} è in parte fuori servizio dal suo lato per {brand}: spesa, impression e clic sono aggiornati; visualizzazioni video, clic in uscita, visualizzazioni della pagina di destinazione e conversioni mostrano gli ultimi dati noti finché non torna a funzionare.",
 };
