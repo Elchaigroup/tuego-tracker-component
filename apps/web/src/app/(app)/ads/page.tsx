@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
-import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, type Kpi } from "@tuego/ui";
+import { CampaignPerformance, clampRange, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, type Kpi } from "@tuego/ui";
 import { includesReportSource } from "@/lib/brands";
 import { brandDb } from "@/lib/brand";
 import { isHr } from "@/lib/hr";
@@ -105,7 +105,8 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const { locale, t } = await getT();
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;
   const custom = Boolean(isDate(sp.from) && isDate(sp.to));
-  const range = custom ? { from: sp.from!, to: sp.to! } : lastDays(days);
+  const today = lastDays(1).to;
+  const range = custom ? clampRange(sp.from!, sp.to!, today) : lastDays(days);
 
   const { db, brandId: brand } = await brandDb();
   const [data, series, jobs] = await Promise.all([
@@ -184,7 +185,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
             {changeLine}
           </p>
         </div>
-        <PeriodControls brandId={brand} basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />
+        <PeriodControls brandId={brand} basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} today={today} t={t} locale={locale} />
       </div>
 
       {sp.synced && (

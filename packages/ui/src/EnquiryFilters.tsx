@@ -1,5 +1,6 @@
 import { CITIES, COMPANY_SIZES, FOLLOW_UP_STATES, LABELS, QUALIFICATION_STATUSES, WORKFLOWS } from "@tuego/core";
 import { englishT, type Translate } from "./i18n";
+import { DateRangeInputs } from "./DateRangeInputs";
 
 export interface EnquiryFilterValues {
   /** Free-text search on name, company and email. */
@@ -22,25 +23,20 @@ export interface EnquiryFiltersProps {
   campaigns: string[];
   /** Form action URL. The form submits with GET, so it works without client JavaScript. */
   action?: string;
+  /** Today's date (YYYY-MM-DD) in the reporting time zone: the latest "From" date. */
+  today: string;
   t?: Translate;
 }
 
 /** A plain GET form: filters live in the URL, which keeps them shareable and framework-agnostic. */
-export function EnquiryFilters({ values, campaigns, action = "", t = englishT }: EnquiryFiltersProps) {
+export function EnquiryFilters({ values, campaigns, action = "", today, t = englishT }: EnquiryFiltersProps) {
   return (
     <form method="get" action={action} className="tt-filters">
       <label>
         {t("Search")}
         <input type="search" name="q" defaultValue={values.q ?? ""} placeholder={t("Name, company, email")} />
       </label>
-      <label>
-        {t("From")}
-        <input type="date" name="from" defaultValue={values.from ?? ""} />
-      </label>
-      <label>
-        {t("To")}
-        <input type="date" name="to" defaultValue={values.to ?? ""} />
-      </label>
+      <DateRangeInputs from={values.from} to={values.to} today={today} fromLabel={t("From")} toLabel={t("To")} labelled />
       <Select name="campaign" label={t("Campaign")} value={values.campaign} options={campaigns.map((c) => [c, c])} extra={[["__none", t("(no campaign)")]]} allLabel={t("All")} />
       <Select name="status" label={t("Status")} value={values.status} options={QUALIFICATION_STATUSES.map((s) => [s, t(LABELS.status[s])])} allLabel={t("All")} />
       <Select name="followUp" label={t("Follow-up")} value={values.followUp} options={FOLLOW_UP_STATES.map((s) => [s, t(LABELS.followUp[s])])} allLabel={t("All")} />

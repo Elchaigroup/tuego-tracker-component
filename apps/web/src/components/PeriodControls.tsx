@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDateTime, formatDubaiDateTime, type Locale, type Translate } from "@tuego/ui";
+import { DateRangeInputs, formatDateTime, formatDubaiDateTime, type Locale, type Translate } from "@tuego/ui";
 import type { BrandId } from "@/lib/brands";
 import { syncAllAction } from "@/app/(app)/settings/actions";
 import { ExportMenu } from "./ExportMenu";
@@ -15,6 +15,7 @@ export function PeriodControls({
   range,
   lastSync,
   keep = {},
+  today,
   t,
   locale,
 }: {
@@ -25,6 +26,8 @@ export function PeriodControls({
   range: { from: string; to: string };
   lastSync: string | null;
   keep?: Record<string, string>;
+  /** Today in Dubai: the latest start date that can be picked. */
+  today: string;
   t: Translate;
   locale: Locale;
 }) {
@@ -39,8 +42,7 @@ export function PeriodControls({
             </Link>
           ))}
         </nav>
-        <input type="date" name="from" defaultValue={range.from} aria-label={t("From")} />
-        <input type="date" name="to" defaultValue={range.to} aria-label={t("To")} />
+        <DateRangeInputs key={`${range.from}:${range.to}`} from={range.from} to={range.to} today={today} fromLabel={t("From")} toLabel={t("To")} />
         {Object.entries(keep).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}

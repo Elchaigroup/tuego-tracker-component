@@ -3,6 +3,7 @@ import { EnquiryFilters, EnquiryTable, type EnquiryFilterValues, type Translate 
 import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { pageNumbers } from "@/lib/pages";
+import { lastDays } from "@/server/reporting";
 import { countEnquiries, listCampaignValues, listEnquiries } from "@/server/enquiries";
 import { setEnquiryTestStatusAction } from "./actions";
 
@@ -49,6 +50,10 @@ function Pager({ page, pages, href, t }: { page: number; pages: number; href: (p
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const values: EnquiryFilterValues = Object.fromEntries(KEYS.map((k) => [k, typeof sp[k] === "string" && sp[k] ? sp[k] : undefined]));
+  // Same limits as the date pickers: the start is today at the latest, the end the start or later.
+  const today = lastDays(1).to;
+  if (values.from && values.from > today) values.from = today;
+  if (values.from && values.to && values.to < values.from) values.to = values.from;
   const { db } = await brandDb();
   const [total, campaigns, { t }] = await Promise.all([countEnquiries(db, values), listCampaignValues(db), getT()]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -85,7 +90,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
   return (
     <div>
       <h1>{t("Enquiries")}</h1>
-      <EnquiryFilters values={values} campaigns={campaigns} action="/enquiries" t={t} />
+      <EnquiryFilters values={values} campaigns={campaigns} action="/enquiries" today={today} t={t} />
       {removed && (
         <p className="banner tt-banner-actions">
           {t("Enquiry removed from the list. It is kept as a test message and no longer counts in reports.")}{" "}

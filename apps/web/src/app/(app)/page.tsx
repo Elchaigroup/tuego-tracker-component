@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS } from "@tuego/core";
 import {
+  clampRange,
   AdName,
   AdStatusBadge,
   CampaignStatusBadge,
@@ -47,7 +48,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;
   const preset = lastDays(days);
   const custom = isDate(sp.from) && isDate(sp.to);
-  const range = custom ? { from: sp.from!, to: sp.to! } : preset;
+  const today = lastDays(1).to;
+  const range = custom ? clampRange(sp.from!, sp.to!, today) : preset;
   const prev = previousRange(range);
   const tab = TABS.find((x) => x.key === sp.leads)?.key ?? "review";
   const { locale, t } = await getT();
@@ -142,7 +144,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             {changeLine}
           </p>
         </div>
-        <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />
+        <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} today={today} t={t} locale={locale} />
       </div>
 
       {sp.synced && (

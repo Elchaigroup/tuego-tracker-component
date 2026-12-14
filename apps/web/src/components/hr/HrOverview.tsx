@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChannelBars, englishT, formatInt, formatMoney, FunnelChart, KpiStrip, pctChange, TrendChart, type Kpi } from "@tuego/ui";
+import { ChannelBars, clampRange, DateRangeInputs, englishT, formatInt, formatMoney, FunnelChart, KpiStrip, pctChange, TrendChart, type Kpi } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { hrApplicants, hrVisits } from "@/db/hr-schema";
 import { ago, dubaiDay, fmtDate, SOURCE_LABEL } from "@/lib/hr";
@@ -44,11 +44,14 @@ const totalsOf = (rows: ResultRow[]): Totals =>
 /** The HR dashboard: how many people saw an ad, clicked, came, started, applied and were hired, and from where. */
 export async function HrOverview({ search }: { search: HrOverviewSearch }) {
   const db = getDb();
-  const custom = isDate(search.from) && isDate(search.to) && search.from! <= search.to!;
+  const today = dubaiDay();
+  const custom = isDate(search.from) && isDate(search.to);
+  // The start is today at the latest, the end the start or later and not after today.
+  const picked = custom ? clampRange(search.from! > today ? today : search.from!, search.to! > today ? today : search.to!, today) : null;
   const wanted = PRESETS.find((d) => String(d) === search.days) ?? 30;
   const preset = lastDubaiDays(wanted);
   // A very long custom period is cut to its latest year.
-  const days = custom ? daysOf({ from: new Date(Math.max(Date.parse(search.from!), Date.parse(search.to!) - (MAX_DAYS - 1) * 86_400_000)).toISOString().slice(0, 10), to: search.to! }) : preset;
+  const days = custom ? daysOf({ from: new Date(Math.max(Date.parse(picked!.from), Date.parse(picked!.to) - (MAX_DAYS - 1) * 86_400_000)).toISOString().slice(0, 10), to: picked!.to }) : preset;
   const range = { from: days[0]!, to: days.at(-1)! };
   const prev = previousRange(range);
   const prevDays = daysOf(prev);
@@ -120,8 +123,7 @@ export async function HrOverview({ search }: { search: HrOverviewSearch }) {
         {PRESETS.map((d) => (
           <Link key={d} href={`/?days=${d}`} className={`hr-btn sm ${!custom && d === wanted ? "" : "white"}`} aria-current={!custom && d === wanted ? "true" : undefined}>{d} days</Link>
         ))}
-        <input className="hr-in hr-date" type="date" name="from" defaultValue={range.from} max={dubaiDay()} aria-label="From" />
-        <input className="hr-in hr-date" type="date" name="to" defaultValue={range.to} max={dubaiDay()} aria-label="To" />
+        <DateRangeInputs key={`${range.from}:${range.to}`} className="hr-in hr-date" from={range.from} to={range.to} today={today} toMax={today} fromLabel="From" toLabel="To" />
         <button className="hr-btn sm white" type="submit">Apply</button>
         <span className="hr-mut">Compared with {short(prev.from)} – {short(prev.to)}</span>
       </form>
