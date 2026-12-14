@@ -4,6 +4,7 @@ import { LABELS, type CampaignPerformance, type PerformanceMetrics } from "@tueg
 import { BrandLogo, campaignState, formatInt, formatMoney, formatPct, pctChange, translatorFor, type Locale, type Translate } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { getBrandId } from "@/lib/brand";
+import { refreshCompanies } from "@/server/companies";
 import { brandById, isBrandId, type Brand } from "@/lib/brands";
 import { authorizeReport, parseReportParams } from "@/lib/report-access";
 import { FORM_ONLY_DIMENSIONS, derive, hasMixedOutcomeCosts, loadReportData, type BreakdownDimension, type BreakdownRow, type ReportData, type ReportTotalsAllSources } from "@/server/report-data";
@@ -27,6 +28,7 @@ async function readParams(searchParams: Promise<SearchParams>) {
   const parsed = parseReportParams({ from: one(sp.from), to: one(sp.to), lang: one(sp.lang) }, () => lastDays(30));
   // ?brand from the export links (the headless browser has no cookie), else the brand picked in the header.
   const b = one(sp.brand);
+  await refreshCompanies();
   const brand = isBrandId(b) ? b : await getBrandId();
   return { ...parsed, brand, exp: one(sp.exp), token: one(sp.token) };
 }

@@ -1,9 +1,10 @@
 import { trailingRange } from "@tuego/core";
 import { getDb } from "@/db/client";
-import { BRANDS } from "@/lib/brands";
+import { brands } from "@/lib/brands";
 import { env } from "@/lib/env";
 import { isHr } from "@/lib/hr";
 import { syncAnalytics } from "@/server/analytics";
+import { refreshCompanies } from "@/server/companies";
 import { purgeOldApplicants } from "@/server/hr/applicants";
 import { pruneRateLimits } from "@/server/rate-limit";
 import { DbSyncService } from "@/server/sync-service";
@@ -20,7 +21,8 @@ export async function GET(req: Request) {
   const range = trailingRange(env.syncLookbackDays());
   // Every brand, one after another: each has its own connections and its own data.
   const out = [];
-  for (const brand of BRANDS) {
+  await refreshCompanies(true);
+  for (const brand of brands()) {
     const db = getDb(brand.id);
     const jobs = await new DbSyncService(db, undefined, brand.id).syncAll(range, "cron", "vercel-cron");
     jobs.push(await syncAnalytics(db, range, "cron", "vercel-cron", undefined, brand.id));

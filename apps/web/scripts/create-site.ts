@@ -4,10 +4,13 @@ import { getDb } from "../src/db/client";
 import { sites } from "../src/db/schema";
 import { isBrandId } from "../src/lib/brands";
 import { randomToken } from "../src/lib/crypto";
+import { refreshCompanies } from "../src/server/companies";
 
 // Another brand: add --brand cav (see src/lib/brands.ts). The site's enquiries then land in that brand's data.
 // pnpm site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://www.tuego.ai --origin https://tuego.ai
 // Prints the public site key to give the marketing site as NEXT_PUBLIC_TRACKER_SITE_KEY. Re-running updates origins.
+// Added companies (Settings → "+ Add company") are known only once read from the database.
+await refreshCompanies(true);
 const { values } = parseArgs({
   options: {
     slug: { type: "string", default: "tuego.ai" },

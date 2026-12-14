@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { PLATFORMS, type Platform } from "@tuego/core";
 import { getDb } from "@/db/client";
 import { isBrandId } from "@/lib/brands";
+import { refreshCompanies } from "@/server/companies";
 import { env, redirectUri } from "@/lib/env";
 import { currentUser } from "@/lib/session";
 import { connectorFromEnv, saveConnection } from "@/server/connections";
@@ -20,6 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
 
   const url = new URL(req.url);
   const jar = await cookies();
+  await refreshCompanies();
   const [brand, ...rest] = (jar.get("tt_oauth_state")?.value ?? "").split(":");
   jar.delete({ name: "tt_oauth_state", path: "/api/connect" });
   if (!isBrandId(brand) || rest.join(":") !== `${p}:${url.searchParams.get("state")}`) return back(`error=${p}_state_mismatch`);

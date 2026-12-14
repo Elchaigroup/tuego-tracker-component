@@ -3,6 +3,7 @@ import { buildPerformanceReport, isoDate, type DateRange, type InsightRow, type 
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, enquiries, siteTrafficDaily } from "@/db/schema";
 import { DEFAULT_BRAND, includesReportSource, reportCampaignAliases, type BrandId } from "@/lib/brands";
+import { loadCreativeTags } from "./campaigns";
 import { dubaiDate, dubaiDayEnd, dubaiDayStart, REPORT_TIME_ZONE } from "./report-calendar";
 
 export interface DashboardData {
@@ -19,7 +20,8 @@ const compact = (...values: (string | null | undefined)[]) => values.filter((v):
 const noDelivery = { metadataOnly: true, spend: 0, impressions: 0, clicks: 0, videoViews: 0, conversions: 0 };
 
 /** Join enquiries by paid source and UTM tags. Provider date buckets keep the source timezone. */
-export async function loadDashboard(db: Db, range: DateRange, { includeUndeliveredAds = false, brand = DEFAULT_BRAND }: { includeUndeliveredAds?: boolean; brand?: BrandId } = {}): Promise<DashboardData> {
+export async function loadDashboard(db: Db, range: DateRange, { includeUndeliveredAds = false, brand: requestedBrand }: { includeUndeliveredAds?: boolean; brand?: BrandId } = {}): Promise<DashboardData> {
+  const brand = requestedBrand ?? DEFAULT_BRAND;
   const allInsights = await db
     .select({
       platform: adInsightsDaily.platform,
@@ -54,7 +56,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     .where(and(gte(adInsightsDaily.date, range.from), lte(adInsightsDaily.date, range.to)));
 
   const insightRows = allInsights.filter((row) => includesReportSource(brand, row.platform));
-  const span = await deliverySpans(db);
+  const [span, creativeTags] = await Promise.all([deliverySpans(db), loadCreativeTags(db, requestedBrand)]);
   const datesOf = (platform: string, campaignId: string, creativeId: string | null, startedAt: string | null | undefined, firstSeenAt: string | null | undefined) => {
     const s = span.get(`${platform}:${campaignId}:${creativeId ?? ""}`);
     return { startedAt: startedAt ?? null, firstSeenAt: firstSeenAt ?? null, firstDelivery: s?.first ?? null, lastDelivery: s?.last ?? null };
@@ -70,7 +72,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     utmCampaign: compact(r.campaignUtm, ...(r.campaignDetected ?? []), ...reportCampaignAliases(brand, r.platform, r.campaignId), r.campaignId),
     creativeId: r.creativeId || null,
     creativeName: r.creativeName ?? (r.creativeId || null),
-    utmContent: r.creativeId ? compact(r.creativeUtm, ...(r.creativeDetected ?? []), r.creativeId) : null,
+    utmContent: r.creativeId ? creativeTags(r.platform, r.campaignId, r.creativeId, r.creativeUtm, r.creativeDetected) : null,
     preview: r.creativeId ? r.creativePreview : null,
     creativeStatus: r.creativeId ? r.creativeStatus : null,
     spend: Number(r.spend),
@@ -121,7 +123,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
         preview: ad.preview,
         creativeStatus: ad.status,
         creativeDates: datesOf(c.platform, c.id, ad.id, ad.startedAt, ad.firstSeenAt),
-        utmContent: compact(ad.utmContent, ...(ad.detectedUtmContent ?? []), ad.id),
+        utmContent: creativeTags(ad.platform, c.id, ad.id, ad.utmContent, ad.detectedUtmContent),
       });
     }
     if (!withData.has(key) && ads.length === 0) {
@@ -214,6 +216,27 @@ export function previousRange(range: DateRange): DateRange {
   const to = Date.parse(`${range.to}T00:00:00Z`);
   const days = Math.round((to - from) / 86400_000) + 1;
   return { from: isoDate(new Date(from - days * 86400_000)), to: isoDate(new Date(from - 86400_000)) };
+}
+
+/** Nothing at all in a period: no spend, impressions, enquiries or site traffic. */
+export function isEmptyPeriod(d: DashboardData): boolean {
+  return d.report.totals.spend === 0 && d.report.totals.impressions === 0 && d.allEnquiries === 0 && !d.report.hasTraffic;
+}
+
+/**
+ * For a brand that has just started, so the period before is empty: its latest days against as many days just
+ * before them, counted from its first day of ads (or of any activity), so changes still show. Null with under two days.
+ */
+export function recentComparison(series: DailySeries): { current: DateRange; previous: DateRange } | null {
+  const days = series.dates.length;
+  const ads = series.dates.findIndex((_, i) => series.spend[i]! > 0 || series.impressions[i]! > 0);
+  const first = ads >= 0 ? ads : series.dates.findIndex((_, i) => series.sessions[i]! > 0 || series.enquiries[i]! > 0);
+  const k = first < 0 ? 0 : Math.floor((days - first) / 2);
+  if (k < 1) return null;
+  return {
+    current: { from: series.dates[days - k]!, to: series.dates[days - 1]! },
+    previous: { from: series.dates[days - 2 * k]!, to: series.dates[days - k - 1]! },
+  };
 }
 
 export interface DailySeries {

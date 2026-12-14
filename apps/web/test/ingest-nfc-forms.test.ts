@@ -6,7 +6,7 @@ import * as schema from "@/db/schema";
 import { contacts, enquiries, rateLimits } from "@/db/schema";
 import { handleIngestPost } from "@/server/ingest";
 import { toApiEnquiry } from "@/server/team-api";
-import { BRANDS } from "@/lib/brands";
+import { BUILT_IN_BRANDS } from "@/lib/brands";
 import { seedSite, testBrandDb, testDb } from "./helpers";
 
 // NFC's forms service passes each form on server to server (no Origin header) with NFC's site key.
@@ -60,7 +60,7 @@ describe("NFC website forms", () => {
     expect(formatRequest(row!.details!)).toBe("dubai · 120 cars · Porsche 911");
     expect(await tuego.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id))).toHaveLength(0);
 
-    const api = toApiEnquiry(row!, [], BRANDS.find((b) => b.id === "nfc")!);
+    const api = toApiEnquiry(row!, [], BUILT_IN_BRANDS.find((b) => b.id === "nfc")!);
     expect(api.enquiry).toMatchObject({ form: "pilot_application", topic_label: "Dealer application", request: "dubai · 120 cars · Porsche 911", utm_campaign: "nfc_dealers_dec" });
 
     // The service retries until it hears back, so a replay stores nothing new.

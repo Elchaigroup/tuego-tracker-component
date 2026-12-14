@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRANDS } from "@/lib/brands";
+import { BUILT_IN_BRANDS } from "@/lib/brands";
 import { fillTemplate, pickTemplate, toApiEnquiry } from "@/server/team-api";
 
 const tpl = (topic: string, subject: string, body: string) => ({ topic, subject, body, updatedBy: null, updatedAt: "2026-11-28T00:00:00Z" });
@@ -39,7 +39,7 @@ describe("team API replies", () => {
   });
 
   it("returns the client, the enquiry and the filled-in reply", () => {
-    const out = toApiEnquiry(enquiry, [tpl("hr_hiring", "Your {brand} walkthrough, {first_name}", "Hi {first_name},\nabout {topic} in {city}.")], BRANDS[0]);
+    const out = toApiEnquiry(enquiry, [tpl("hr_hiring", "Your {brand} walkthrough, {first_name}", "Hi {first_name},\nabout {topic} in {city}.")], BUILT_IN_BRANDS[0]);
     expect(out.client).toMatchObject({ first_name: "Sara", email: "sara@acme.example", city: "Dubai" });
     expect(out.enquiry).toMatchObject({ topic: "hr_hiring", topic_label: "HR & hiring", message: "Screening takes too long" });
     expect(out.reply).toEqual({
@@ -51,7 +51,7 @@ describe("team API replies", () => {
   });
 
   it("sends no reply when no template applies", () => {
-    expect(toApiEnquiry(enquiry, [], BRANDS[0]).reply).toBeNull();
+    expect(toApiEnquiry(enquiry, [], BUILT_IN_BRANDS[0]).reply).toBeNull();
   });
 });
 

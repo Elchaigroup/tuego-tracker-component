@@ -8,6 +8,8 @@ import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { requireAdmin } from "@/lib/session";
+import { randomToken } from "@/lib/crypto";
+import { schema } from "@/db/client";
 import { chooseAccount, disconnect } from "@/server/connections";
 import { setCampaignUtm } from "@/server/reporting";
 import { addReviewer, setReviewerActive } from "@/server/reviewers";
@@ -91,4 +93,25 @@ export async function setCampaignUtmAction(fd: FormData) {
   const utm = String(fd.get("utmCampaign") ?? "").trim();
   await setCampaignUtm((await brandDb()).db, platform.parse(fd.get("platform")), String(fd.get("id") ?? ""), utm || null);
   done();
+}
+
+const origin = z.url().refine((u) => /^https?:\/\/[^/]+$/.test(u), "an origin is scheme and host only");
+
+/** Website forms: a site key for the selected brand. The same address again keeps its key and updates its origins. */
+export async function createSiteAction(fd: FormData) {
+  await requireAdmin();
+  const { db, brand } = await brandDb();
+  const slug = String(fd.get("slug") ?? "").trim().toLowerCase();
+  const origins = String(fd.get("origins") ?? "")
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map((o) => o.replace(/\/$/, ""));
+  if (!/^[a-z0-9.-]{3,100}$/.test(slug) || !origins.length || !origins.every((o) => origin.safeParse(o).success)) {
+    return done("error=site_invalid#sites");
+  }
+  await db
+    .insert(schema.sites)
+    .values({ slug, name: `${brand.name} website`, siteKey: `tsk_${randomToken(18)}`, allowedOrigins: origins })
+    .onConflictDoUpdate({ target: schema.sites.slug, set: { allowedOrigins: origins, active: true } });
+  done("saved=site#sites");
 }

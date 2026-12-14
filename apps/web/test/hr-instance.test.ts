@@ -10,14 +10,14 @@ describe("HR tracker deployment", () => {
     vi.stubEnv("TRACKER_INSTANCE", "hr");
     vi.resetModules();
     const b = await import("../src/lib/brands");
-    expect(b.BRANDS.map((x) => [x.id, x.schema])).toEqual([["hr", "public"]]);
+    expect(b.BUILT_IN_BRANDS.map((x) => [x.id, x.schema])).toEqual([["hr", "public"]]);
     expect(b.DEFAULT_BRAND).toBe("hr");
     expect(b.isBrandId("tuego")).toBe(false);
   });
   it("leaves the main tracker's brands alone", async () => {
     vi.resetModules();
     const b = await import("../src/lib/brands");
-    expect(b.BRANDS.map((x) => x.id)).toEqual(["tuego", "cav", "nfc", "openreal"]);
+    expect(b.BUILT_IN_BRANDS.map((x) => x.id)).toEqual(["tuego", "cav", "nfc", "openreal"]);
     expect(b.DEFAULT_BRAND).toBe("tuego");
   });
 });

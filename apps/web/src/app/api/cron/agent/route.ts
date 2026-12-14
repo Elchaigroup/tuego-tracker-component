@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { getDb } from "@/db/client";
 import { morningAnalysisBrands } from "@/lib/brands";
+import { refreshCompanies } from "@/server/companies";
 import { env } from "@/lib/env";
 import { executeAnalysis, startAnalysis } from "@/server/agent/analyst";
 import { translateRunEverywhere } from "@/server/agent/translate";
@@ -17,6 +18,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const lang = sp.get("lang") === "it" ? "it" : "en";
   // ?brand=cav for one brand; otherwise every brand with the morning analysis on. They run one after another after the response.
+  await refreshCompanies(true);
   const brands = morningAnalysisBrands(sp.get("brand"));
   const results = [];
   const started: { brand: (typeof brands)[number]; id: string }[] = [];

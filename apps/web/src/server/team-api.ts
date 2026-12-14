@@ -2,7 +2,8 @@ import { and, asc, eq, gte, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { LABELS, WORKFLOWS, formatRequest, isGpuRequest, type Workflow } from "@tuego/core";
 import { getDb, type Db } from "@/db/client";
 import { apiKeys, auditLog, enquiries, replyTemplates } from "@/db/schema";
-import { BRANDS, type Brand } from "@/lib/brands";
+import { brands, type Brand } from "@/lib/brands";
+import { refreshCompanies } from "./companies";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { checkRateLimit } from "./rate-limit";
 import { withSignature, type ReplySignature } from "@/lib/reply-signature";
@@ -55,7 +56,8 @@ export async function authenticate(req: Request): Promise<ApiCaller | null> {
   const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
   if (!match || !match[1]!.startsWith(KEY_PREFIX)) return null;
   const hash = sha256(match[1]!);
-  for (const brand of BRANDS) {
+  await refreshCompanies();
+  for (const brand of brands()) {
     const db = getDb(brand.id);
     const [key] = await db.select().from(apiKeys).where(eq(apiKeys.keyHash, hash)).limit(1);
     if (!key) continue;

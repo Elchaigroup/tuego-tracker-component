@@ -15,6 +15,8 @@ export const UI: Dictionary = {
   "Not reported by this platform": "Dato non fornito da questa piattaforma",
   "No GA4 sessions with this campaign's utm tags": "Nessuna sessione GA4 con i tag utm di questa campagna",
   "Cost per qualified enquiry = spend ÷ unique qualified contacts. A dash means the metric is unavailable.": "Il costo per qualificato è la spesa divisa per i contatti unici qualificati. Il trattino indica un dato non disponibile.",
+  "{from} – {to} · nothing in {prevFrom} – {prevTo}, so changes compare {cur} with {before} · Dubai enquiry dates":
+    "{from} – {to} · nessun dato in {prevFrom} – {prevTo}, quindi le variazioni confrontano {cur} con {before} · richieste in ora di Dubai",
   "{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates": "{from} – {to} · variazioni rispetto a {prevFrom} – {prevTo} · richieste in ora di Dubai",
   "All platforms. Enquiries are matched by paid source, campaign and creative tags.": "Tutte le piattaforme. Abbinamento per sorgente a pagamento, tag campagna e tag creatività.",
   "{platform} only. Enquiries are matched by paid source, campaign and creative tags.": "Solo {platform}. Abbinamento per sorgente a pagamento, tag campagna e tag creatività.",

@@ -3,11 +3,14 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "../src/db/client";
 import { auditLog, platformConnections } from "../src/db/schema";
 import { isBrandId } from "../src/lib/brands";
+import { refreshCompanies } from "../src/server/companies";
 
 // Reuse one brand's ad-platform login for another brand, with that brand's own ad account. Useful when the same
 // Google or Meta login can see both brands' accounts, so nobody has to sign in again.
 //   pnpm --filter @tuego/web exec tsx scripts/share-connection.ts --from tuego --to cav --platform google_ads --account 144-472-3405
 // The account must be one the login can see (Settings lists them). Tokens stay encrypted; nothing is printed.
+// Added companies (Settings → "+ Add company") are known only once read from the database.
+await refreshCompanies(true);
 const { values } = parseArgs({
   options: {
     from: { type: "string", default: "tuego" },

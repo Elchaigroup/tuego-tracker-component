@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 import { PlatformCard } from "@/components/PlatformCard";
-import { lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { isEmptyPeriod, lastDays, loadDailySeries, loadDashboard, previousRange, recentComparison } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 
 export async function generateMetadata() {
@@ -115,12 +115,16 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
+  // As on the Overview: for a brand that has just started, changes compare its latest days with the days just before.
+  const recent = isEmptyPeriod(before) ? recentComparison(series) : null;
+  const [now, then] = recent ? await Promise.all([loadDashboard(db, recent.current, { brand }), loadDashboard(db, recent.previous, { brand })]) : [data, before];
   const { report } = data;
   const shownPlatforms = PLATFORMS.filter((pl) => includesReportSource(brand, pl) && (env.platformEnabled(pl) || report.platforms[pl]));
   const platform = shownPlatforms.find((pl) => pl === sp.platform) ?? null;
 
   const m = platform ? (report.platforms[platform] ?? NO_DATA) : report.totals;
-  const b = platform ? (before.report.platforms[platform] ?? NO_DATA) : before.report.totals;
+  const n = platform ? (now.report.platforms[platform] ?? NO_DATA) : now.report.totals;
+  const b = platform ? (then.report.platforms[platform] ?? NO_DATA) : then.report.totals;
   const currency = data.currencies.length === 1 ? data.currencies[0]! : "AED";
   const money = (v: number) => formatMoney(v, currency);
   const campaigns = report.campaigns.filter((c) => !platform || c.platform === platform);
@@ -128,6 +132,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const { open: openCampaigns, closed: closedCampaigns } = splitByStatus(campaigns);
   const tabCampaigns = status === "closed" ? closedCampaigns : openCampaigns;
   const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const dayRange = (r: { from: string; to: string }) => (r.from === r.to ? shortDate(r.from) : `${shortDate(r.from)} – ${shortDate(r.to)}`);
   const rangeQuery: Record<string, string> = custom ? { from: range.from, to: range.to } : { days: String(days) };
   const statusQuery: Record<string, string> = status === "closed" ? { status } : {};
   const tabHref = (pl: string | null) => `/ads?${new URLSearchParams({ ...rangeQuery, ...(pl ? { platform: pl } : {}), ...statusQuery })}`;
@@ -136,26 +141,26 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
   const ctr = m.impressions ? m.clicks / m.impressions : 0;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(m.spend), change: pctChange(m.spend, b.spend), lowerIsBetter: true },
-    { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(m.impressions, b.impressions) },
-    { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(m.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
-    { label: t("Video views"), value: formatInt(m.videoViews), change: pctChange(m.videoViews, b.videoViews) },
+    { label: t("Spend"), value: money(m.spend), change: pctChange(n.spend, b.spend), lowerIsBetter: true },
+    { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(n.impressions, b.impressions) },
+    { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(n.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
+    { label: t("Video views"), value: formatInt(m.videoViews), change: pctChange(n.videoViews, b.videoViews) },
     {
       label: t("Platform conversions"),
       value: formatInt(Math.round(m.platformConversions)),
-      change: pctChange(m.platformConversions, b.platformConversions),
+      change: pctChange(n.platformConversions, b.platformConversions),
       hint: t("Platform goals can include video activity"),
     },
     { label: t("Outbound clicks"), value: formatInt(m.outboundClicks) },
     { label: t("Landing page views"), value: formatInt(m.landingPageViews) },
     { label: t("GA4 sessions"), value: formatInt(m.measuredSessions) },
     { label: t("Walkthroughs held"), value: formatInt(m.walkthroughsHeld) },
-    { label: t("Enquiries"), value: formatInt(m.enquiries), change: pctChange(m.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
-    { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: pctChange(m.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
+    { label: t("Enquiries"), value: formatInt(m.enquiries), change: pctChange(n.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
+    { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: pctChange(n.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
     {
       label: t("Cost / qualified"),
       value: m.costPerQualified == null ? t("Not calculable") : money(m.costPerQualified),
-      change: pctChange(m.costPerQualified, b.costPerQualified),
+      change: pctChange(n.costPerQualified, b.costPerQualified),
       lowerIsBetter: true,
     },
   ];
@@ -174,12 +179,21 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
         <div>
           <h1>{t("Paid ads")}</h1>
           <p className="muted">
-            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
-              from: shortDate(range.from),
-              to: shortDate(range.to),
-              prevFrom: shortDate(prev.from),
-              prevTo: shortDate(prev.to),
-            })}
+            {recent
+              ? t("{from} – {to} · nothing in {prevFrom} – {prevTo}, so changes compare {cur} with {before} · Dubai enquiry dates", {
+                  from: shortDate(range.from),
+                  to: shortDate(range.to),
+                  prevFrom: shortDate(prev.from),
+                  prevTo: shortDate(prev.to),
+                  cur: dayRange(recent.current),
+                  before: dayRange(recent.previous),
+                })
+              : t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
+                  from: shortDate(range.from),
+                  to: shortDate(range.to),
+                  prevFrom: shortDate(prev.from),
+                  prevTo: shortDate(prev.to),
+                })}
           </p>
         </div>
         <PeriodControls basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />
@@ -262,7 +276,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
       <div className="tt-panels" aria-label={t("Platforms")}>
         {!hr && cardPlatforms.map((pl) => (
-          <PlatformCard key={pl} platform={pl} data={data} before={before} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} locale={locale} t={t} />
+          <PlatformCard key={pl} platform={pl} data={data} now={now} before={then} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} locale={locale} t={t} />
         ))}
       </div>
     </div>

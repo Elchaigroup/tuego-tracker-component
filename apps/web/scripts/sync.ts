@@ -4,12 +4,15 @@ import { getDb } from "../src/db/client";
 import { DEFAULT_BRAND, isBrandId } from "../src/lib/brands";
 import { syncAnalytics } from "../src/server/analytics";
 import { DbSyncService } from "../src/server/sync-service";
+import { refreshCompanies } from "../src/server/companies";
 
 // Sync now, optionally over a longer window (backfill). Same work as the daily cron.
 //   pnpm --filter @tuego/web sync                      last SYNC_LOOKBACK_DAYS days, all sources
 //   pnpm --filter @tuego/web sync --days 120           backfill 120 days
 //   pnpm --filter @tuego/web sync --days 120 --platform linkedin
 //   pnpm --filter @tuego/web sync --days 90 --brand cav     another brand (default tuego)
+// Added companies (Settings → "+ Add company") are known only once read from the database.
+await refreshCompanies(true);
 const { values } = parseArgs({ options: { days: { type: "string" }, platform: { type: "string" }, brand: { type: "string" } } });
 const brand = values.brand ?? DEFAULT_BRAND;
 if (!isBrandId(brand)) throw new Error(`Unknown brand ${brand}`);
