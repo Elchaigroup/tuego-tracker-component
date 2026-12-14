@@ -13,7 +13,6 @@ import {
   formatInt,
   formatMoney,
   formatPct,
-  pctChange,
   type Kpi,
 } from "@tuego/ui";
 import { MarketingCards } from "@/components/hr/MarketingCards";
@@ -25,6 +24,7 @@ import { getT } from "@/lib/i18n";
 import { listRecentLeads } from "@/server/enquiries";
 import { changeBasis, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
+import { changeWords } from "@/lib/change-notes";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 
 export async function generateMetadata() {
@@ -63,9 +63,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
-  // Every brand: the chosen period against the same number of days before it, or, for a brand that launched inside
-  // the chosen period, its later days since launch against its earlier days since launch.
-  const { now, then, launch } = await changeBasis(db, brandId, data, before, series);
+  // The cards show the chosen period's totals; each change compares two windows of complete days (changeWindows), and
+  // its tooltip names them with both values.
+  const basis = await changeBasis(db, brandId, range, before, series);
+  const now = basis.now ?? data;
+  const then = basis.then ?? data;
+  const { delta, note, line: changeLine } = changeWords(basis, range, t, locale);
   const { report } = data;
   const tot = report.totals;
   const n = now.report.totals;
@@ -89,25 +92,29 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const qualifiedNow = n.qualifiedContacts + now.report.unattributed.qualifiedContacts;
   const qualifiedAllBefore = p.qualifiedContacts + pu.qualifiedContacts;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(tot.spend), change: pctChange(n.spend, p.spend), lowerIsBetter: true, hint: t("Paid ads") },
-    { label: t("Impressions"), value: formatInt(tot.impressions), change: pctChange(n.impressions, p.impressions), hint: t("Paid ads") },
-    { label: t("Clicks"), value: formatInt(tot.clicks), change: pctChange(n.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
-    { label: t("Video views"), value: formatInt(tot.videoViews), change: pctChange(n.videoViews, p.videoViews), hint: t("Paid ads") },
-    { label: t("Site sessions"), value: formatInt(report.hasTraffic ? sessionsAll : null), change: now.report.hasTraffic && then.report.hasTraffic ? pctChange(sessionsNow, sessionsAllBefore) : null, hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }) },
-    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: pctChange(now.allEnquiries, then.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
-    { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: pctChange(qualifiedNow, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
+    { label: t("Spend"), value: money(tot.spend), change: delta(n.spend, p.spend), changeNote: note(money, n.spend, p.spend), lowerIsBetter: true, hint: t("Paid ads") },
+    { label: t("Impressions"), value: formatInt(tot.impressions), change: delta(n.impressions, p.impressions), changeNote: note(formatInt, n.impressions, p.impressions), hint: t("Paid ads") },
+    { label: t("Clicks"), value: formatInt(tot.clicks), change: delta(n.clicks, p.clicks), changeNote: note(formatInt, n.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
+    { label: t("Video views"), value: formatInt(tot.videoViews), change: delta(n.videoViews, p.videoViews), changeNote: note(formatInt, n.videoViews, p.videoViews), hint: t("Paid ads") },
+    {
+      label: t("Site sessions"),
+      value: formatInt(report.hasTraffic ? sessionsAll : null),
+      change: now.report.hasTraffic && then.report.hasTraffic ? delta(sessionsNow, sessionsAllBefore) : null,
+      changeNote: note(formatInt, now.report.hasTraffic ? sessionsNow : null, then.report.hasTraffic ? sessionsAllBefore : null),
+      hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }),
+    },
+    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: delta(now.allEnquiries, then.allEnquiries), changeNote: note(formatInt, now.allEnquiries, then.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
+    { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: delta(qualifiedNow, qualifiedAllBefore), changeNote: note(formatInt, qualifiedNow, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
     {
       label: t("Cost / qualified"),
       value: tot.costPerQualified == null ? t("Not calculable") : money(tot.costPerQualified),
-      change: pctChange(n.costPerQualified, p.costPerQualified),
+      change: delta(n.costPerQualified, p.costPerQualified),
+      changeNote: note(money, n.costPerQualified, p.costPerQualified),
       lowerIsBetter: true,
     },
   ];
 
   const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-  const spanLabel = (r: { from: string; to: string }) => (r.from === r.to ? shortDate(r.from) : `${shortDate(r.from)} – ${shortDate(r.to)}`);
-  const spanDays = (r: { from: string; to: string }) => (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000;
-  const sameLength = (l: { earlier: { from: string; to: string }; later: { from: string; to: string } }) => spanDays(l.earlier) === spanDays(l.later);
   const last14 = <T,>(arr: T[]) => arr.slice(-14);
   const shownPlatforms = PLATFORMS.filter((pl) => env.platformEnabled(pl) || report.platforms[pl]);
 
@@ -133,21 +140,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <div>
           <h1>{t("Campaign performance")}</h1>
           <p className="muted">
-            {launch
-              ? t("{from} – {to} · launched {launch}, so changes compare {later} with {earlier}{perDay} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  launch: shortDate(launch.launch),
-                  later: spanLabel(launch.later),
-                  earlier: spanLabel(launch.earlier),
-                  perDay: sameLength(launch) ? "" : t(", per day"),
-                })
-              : t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  prevFrom: shortDate(prev.from),
-                  prevTo: shortDate(prev.to),
-                })}
+            {changeLine}
           </p>
         </div>
         <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />
@@ -303,7 +296,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           title="Google Analytics 4"
           badge={<span className="tt-pill">{t("{n}D", { n: days })}</span>}
           empty={data.traffic.length ? undefined : t("No GA4 traffic yet. Add the service account in Settings.")}
-          headline={{ label: t("Sessions"), value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: pctChange(sessionsNow, sessionsAllBefore) }}
+          headline={{ label: t("Sessions"), value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: delta(sessionsNow, sessionsAllBefore), changeNote: note(formatInt, sessionsNow, sessionsAllBefore) }}
           ring={{
             value: ratio(sum(data.traffic.map((r) => r.engagedSessions)), sum(data.traffic.map((r) => r.sessions))),
             label: t("engaged"),

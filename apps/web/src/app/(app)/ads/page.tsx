@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
-import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
+import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, type Kpi } from "@tuego/ui";
 import { includesReportSource } from "@/lib/brands";
 import { brandDb } from "@/lib/brand";
 import { isHr } from "@/lib/hr";
@@ -9,6 +9,7 @@ import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 import { PlatformCard } from "@/components/PlatformCard";
 import { changeBasis, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { changeWords } from "@/lib/change-notes";
 import { recentJobs } from "@/server/sync-service";
 
 export async function generateMetadata() {
@@ -115,9 +116,12 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
-  // Every brand: the chosen period against the same number of days before it, or, for a brand that launched inside
-  // the chosen period, its later days since launch against its earlier days since launch.
-  const { now, then, launch } = await changeBasis(db, brand, data, before, series);
+  // The cards show the chosen period's totals; each change compares two windows of complete days (changeWindows), and
+  // its tooltip names them with both values.
+  const basis = await changeBasis(db, brand, range, before, series);
+  const now = basis.now ?? data;
+  const then = basis.then ?? data;
+  const { delta, note, line: changeLine } = changeWords(basis, range, t, locale);
   const { report } = data;
   const shownPlatforms = PLATFORMS.filter((pl) => includesReportSource(brand, pl) && (env.platformEnabled(pl) || report.platforms[pl]));
   const platform = shownPlatforms.find((pl) => pl === sp.platform) ?? null;
@@ -131,10 +135,6 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const status = sp.status === "closed" ? "closed" : "open";
   const { open: openCampaigns, closed: closedCampaigns } = splitByStatus(campaigns);
   const tabCampaigns = status === "closed" ? closedCampaigns : openCampaigns;
-  const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-  const spanLabel = (r: { from: string; to: string }) => (r.from === r.to ? shortDate(r.from) : `${shortDate(r.from)} – ${shortDate(r.to)}`);
-  const spanDays = (r: { from: string; to: string }) => (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000;
-  const sameLength = (l: { earlier: { from: string; to: string }; later: { from: string; to: string } }) => spanDays(l.earlier) === spanDays(l.later);
   const rangeQuery: Record<string, string> = custom ? { from: range.from, to: range.to } : { days: String(days) };
   const statusQuery: Record<string, string> = status === "closed" ? { status } : {};
   const tabHref = (pl: string | null) => `/ads?${new URLSearchParams({ ...rangeQuery, ...(pl ? { platform: pl } : {}), ...statusQuery })}`;
@@ -143,26 +143,28 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
   const ctr = m.impressions ? m.clicks / m.impressions : 0;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(m.spend), change: pctChange(n.spend, b.spend), lowerIsBetter: true },
-    { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(n.impressions, b.impressions) },
-    { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(n.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
-    { label: t("Video views"), value: formatInt(m.videoViews), change: pctChange(n.videoViews, b.videoViews) },
+    { label: t("Spend"), value: money(m.spend), change: delta(n.spend, b.spend), changeNote: note(money, n.spend, b.spend), lowerIsBetter: true },
+    { label: t("Impressions"), value: formatInt(m.impressions), change: delta(n.impressions, b.impressions), changeNote: note(formatInt, n.impressions, b.impressions) },
+    { label: t("Clicks"), value: formatInt(m.clicks), change: delta(n.clicks, b.clicks), changeNote: note(formatInt, n.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
+    { label: t("Video views"), value: formatInt(m.videoViews), change: delta(n.videoViews, b.videoViews), changeNote: note(formatInt, n.videoViews, b.videoViews) },
     {
       label: t("Platform conversions"),
       value: formatInt(Math.round(m.platformConversions)),
-      change: pctChange(n.platformConversions, b.platformConversions),
+      change: delta(n.platformConversions, b.platformConversions),
+      changeNote: note((v) => formatInt(Math.round(v)), n.platformConversions, b.platformConversions),
       hint: t("Platform goals can include video activity"),
     },
     { label: t("Outbound clicks"), value: formatInt(m.outboundClicks) },
     { label: t("Landing page views"), value: formatInt(m.landingPageViews) },
     { label: t("GA4 sessions"), value: formatInt(m.measuredSessions) },
     { label: t("Walkthroughs held"), value: formatInt(m.walkthroughsHeld) },
-    { label: t("Enquiries"), value: formatInt(m.enquiries), change: pctChange(n.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
-    { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: pctChange(n.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
+    { label: t("Enquiries"), value: formatInt(m.enquiries), change: delta(n.enquiries, b.enquiries), changeNote: note(formatInt, n.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
+    { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: delta(n.qualifiedContacts, b.qualifiedContacts), changeNote: note(formatInt, n.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
     {
       label: t("Cost / qualified"),
       value: m.costPerQualified == null ? t("Not calculable") : money(m.costPerQualified),
-      change: pctChange(n.costPerQualified, b.costPerQualified),
+      change: delta(n.costPerQualified, b.costPerQualified),
+      changeNote: note(money, n.costPerQualified, b.costPerQualified),
       lowerIsBetter: true,
     },
   ];
@@ -181,21 +183,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
         <div>
           <h1>{t("Paid ads")}</h1>
           <p className="muted">
-            {launch
-              ? t("{from} – {to} · launched {launch}, so changes compare {later} with {earlier}{perDay} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  launch: shortDate(launch.launch),
-                  later: spanLabel(launch.later),
-                  earlier: spanLabel(launch.earlier),
-                  perDay: sameLength(launch) ? "" : t(", per day"),
-                })
-              : t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
-                  from: shortDate(range.from),
-                  to: shortDate(range.to),
-                  prevFrom: shortDate(prev.from),
-                  prevTo: shortDate(prev.to),
-                })}
+            {changeLine}
           </p>
         </div>
         <PeriodControls brandId={brand} basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />
@@ -278,7 +266,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
       <div className="tt-panels" aria-label={t("Platforms")}>
         {!hr && cardPlatforms.map((pl) => (
-          <PlatformCard key={pl} platform={pl} data={data} now={now} before={then} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} locale={locale} t={t} />
+          <PlatformCard key={pl} platform={pl} data={data} now={now} before={then} delta={delta} note={note} series={series.spendByPlatform[pl] ?? []} dates={series.dates} money={money} locale={locale} t={t} />
         ))}
       </div>
     </div>

@@ -1,46 +1,68 @@
 import { describe, expect, it } from "vitest";
-import { scaled, sinceLaunch, type DailySeries, type DashboardData } from "@/server/reporting";
+import { englishT } from "@tuego/ui";
+import { changeWords } from "@/lib/change-notes";
+import { changeWindows, type changeBasis, type DailySeries } from "@/server/reporting";
 
-const series = (spend: number[]): DailySeries => {
-  const dates = spend.map((_, i) => `2026-12-${String(i + 8).padStart(2, "0")}`);
+// NFC: nothing before its launch on the evening of 11 Dec; it is now 14 Dec in Dubai, still running.
+const TODAY = "2026-12-14";
+const series = (from: string, spend: Record<string, number>): DailySeries => {
+  const dates: string[] = [];
+  for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${TODAY}T00:00:00Z`); t += 86_400_000) dates.push(new Date(t).toISOString().slice(0, 10));
   const zeros = dates.map(() => 0);
-  return { dates, spend, clicks: zeros, impressions: zeros, sessions: zeros, engagedSessions: zeros, enquiries: zeros, spendByPlatform: {} };
+  return { dates, spend: dates.map((d) => spend[d] ?? 0), clicks: zeros, impressions: zeros, sessions: zeros, engagedSessions: zeros, enquiries: zeros, spendByPlatform: {} };
 };
+const nfc = series("2026-11-15", { "2026-12-11": 47, "2026-12-12": 524, "2026-12-13": 781, "2026-12-14": 57 });
+const upTo = (to: string) => ({ ...nfc, dates: nfc.dates.filter((d) => d <= to) });
 
-describe("changes for a brand that launched inside the chosen period", () => {
-  it("compares its later days since launch with its earlier days, launch day included", () => {
-    // NFC: nothing 8–10 Dec, launched 11 Dec, then 12, 13, 14 Dec.
-    expect(sinceLaunch(series([0, 0, 0, 47, 524, 658, 700]))).toEqual({
-      launch: "2026-12-11",
-      earlier: { from: "2026-12-11", to: "2026-12-12" },
-      later: { from: "2026-12-13", to: "2026-12-14" },
+describe("change windows: complete days, equal length, the same for every brand", () => {
+  it("end 12 Dec: 12 Dec against the launch day 11 Dec", () => {
+    expect(changeWindows({ from: "2026-11-15", to: "2026-12-12" }, upTo("2026-12-12"), true, TODAY)).toEqual({
+      current: { from: "2026-12-12", to: "2026-12-12" }, previous: { from: "2026-12-11", to: "2026-12-11" }, launch: "2026-12-11", todayLeftOut: false,
     });
   });
 
-  it("gives the earlier part the extra day when the days don't split evenly", () => {
-    expect(sinceLaunch(series([0, 47, 524, 658]))).toEqual({
-      launch: "2026-12-09",
-      earlier: { from: "2026-12-09", to: "2026-12-10" },
-      later: { from: "2026-12-11", to: "2026-12-11" },
+  it("end 13 Dec: 13 Dec against 12 Dec; with an odd count of complete days the launch day sits out", () => {
+    expect(changeWindows({ from: "2026-11-15", to: "2026-12-13" }, upTo("2026-12-13"), true, TODAY)).toEqual({
+      current: { from: "2026-12-13", to: "2026-12-13" }, previous: { from: "2026-12-12", to: "2026-12-12" }, launch: "2026-12-11", todayLeftOut: false,
     });
   });
 
-  it("has nothing to compare with a single day since launch, or none", () => {
-    expect(sinceLaunch(series([0, 0, 47]))).toBeNull();
-    expect(sinceLaunch(series([0, 0, 0]))).toBeNull();
+  it("end 14 Dec (today, still running): today is left out, so the same complete days as ending on 13 Dec", () => {
+    expect(changeWindows({ from: "2026-11-15", to: "2026-12-14" }, nfc, true, TODAY)).toEqual({
+      current: { from: "2026-12-13", to: "2026-12-13" }, previous: { from: "2026-12-12", to: "2026-12-12" }, launch: "2026-12-11", todayLeftOut: true,
+    });
   });
 
-  it("compares per day when the parts differ in length: counts scale, ratios don't", () => {
-    const d = {
-      report: { totals: { spend: 100, impressions: 1000, costPerQualified: 50 }, unattributed: { enquiries: 4 }, platforms: { meta: { spend: 100, clicks: 10 } } },
-      allEnquiries: 4,
-      traffic: [{ sessions: 20, engagedSessions: 10 }],
-    } as unknown as DashboardData;
-    const half = scaled(d, 0.5);
-    expect(half.report.totals).toMatchObject({ spend: 50, impressions: 500, costPerQualified: 50 });
-    expect(half.report.platforms.meta).toMatchObject({ spend: 50, clicks: 5 });
-    expect(half.allEnquiries).toBe(2);
-    expect(half.traffic[0]!.sessions).toBe(10);
-    expect(d.report.totals.spend).toBe(100);
+  it("a brand with an earlier period: the period's complete days against as many days before them", () => {
+    expect(changeWindows({ from: "2026-11-15", to: "2026-12-14" }, nfc, false, TODAY)).toEqual({
+      current: { from: "2026-11-15", to: "2026-12-13" }, previous: { from: "2026-10-17", to: "2026-11-14" }, launch: null, todayLeftOut: true,
+    });
+  });
+
+  it("says why there is nothing to compare", () => {
+    expect(changeWindows({ from: "2026-11-15", to: "2026-12-11" }, upTo("2026-12-11"), true, TODAY)).toEqual({ reason: "too_few_days", launch: "2026-12-11" });
+    expect(changeWindows({ from: TODAY, to: TODAY }, nfc, false, TODAY)).toEqual({ reason: "today_only", launch: null });
+  });
+});
+
+describe("change words", () => {
+  const basis = (w: ReturnType<typeof changeWindows>) =>
+    ("reason" in w ? { windows: null, why: w, now: null, then: null } : { windows: w, why: null, now: {}, then: {} }) as unknown as Awaited<ReturnType<typeof changeBasis>>;
+  const fmt = (v: number) => v.toLocaleString("en-GB");
+
+  it("names both windows and both values in the badge's tooltip, and what the totals cover", () => {
+    const range = { from: "2026-11-15", to: "2026-12-14" };
+    const w = changeWords(basis(changeWindows(range, nfc, true, TODAY)), range, englishT, "en");
+    expect(w.delta(5571, 8334)).toBeCloseTo(-0.3315, 3);
+    expect(w.note(fmt, 5571, 8334)).toBe("13 Dec: 5,571 · 12 Dec: 8,334");
+    expect(w.note(fmt, 3, 0)).toBe("13 Dec: 3 · 12 Dec: 0 · nothing in 12 Dec to compare with");
+    expect(w.line).toBe("Totals: 15 Nov – 14 Dec · changes: 13 Dec vs 12 Dec, complete days since launch on 11 Dec · today is left out of changes until it ends · hover a change for both values · Dubai enquiry dates");
+  });
+
+  it("explains a missing change instead of an unexplained dash", () => {
+    const range = { from: "2026-11-15", to: "2026-12-11" };
+    const w = changeWords(basis(changeWindows(range, upTo("2026-12-11"), true, TODAY)), range, englishT, "en");
+    expect(w.delta(47, 0)).toBeNull();
+    expect(w.note(fmt, 47, 0)).toBe("Launched 11 Dec: a change needs at least two complete days since launch.");
   });
 });

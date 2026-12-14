@@ -153,12 +153,19 @@ export function pctChange(current: number | null, previous: number | null): numb
   return (current - previous) / Math.abs(previous);
 }
 
-export function Delta({ value, lowerIsBetter = false }: { value: number | null; lowerIsBetter?: boolean }) {
-  if (value == null || !Number.isFinite(value)) return <span className="tt-delta tt-delta-flat">—</span>;
+/** A change badge. `note` says what it compares (both windows and their values) or why there is none, on hover. */
+export function Delta({ value, lowerIsBetter = false, note }: { value: number | null; lowerIsBetter?: boolean; note?: string }) {
+  if (value == null || !Number.isFinite(value)) {
+    return (
+      <span className={cx("tt-delta tt-delta-flat", note && "tt-delta-noted")} title={note} aria-label={note}>
+        —
+      </span>
+    );
+  }
   const good = lowerIsBetter ? value < 0 : value > 0;
   const flat = Math.abs(value) < 0.0005;
   return (
-    <span className={cx("tt-delta", flat ? "tt-delta-flat" : good ? "tt-delta-up" : "tt-delta-down")}>
+    <span className={cx("tt-delta", flat ? "tt-delta-flat" : good ? "tt-delta-up" : "tt-delta-down", note && "tt-delta-noted")} title={note}>
       {!flat && <span aria-hidden="true">{value > 0 ? "↑" : "↓"}</span>}
       {Math.abs(value * 100).toFixed(1)}%
     </span>
@@ -169,6 +176,8 @@ export interface Kpi {
   label: string;
   value: string;
   change?: number | null;
+  /** What the change compares (both windows and their values), or why there is none. */
+  changeNote?: string;
   lowerIsBetter?: boolean;
   /** Highlight the cell, e.g. cost above benchmark. */
   alert?: boolean;
@@ -186,7 +195,7 @@ export function KpiStrip({ items, caption, t = englishT }: { items: Kpi[]; capti
             <span className="tt-kpi-cell-value" style={{ ["--chars" as string]: Math.max(6, k.value.length) }}>
               {k.value}
             </span>
-            {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} />}
+            {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} note={k.changeNote} />}
           </div>
           {k.hint && <div className="tt-kpi-cell-hint">{k.hint}</div>}
         </div>
@@ -463,9 +472,9 @@ export function BenchmarkTracker({
 export interface SourceCardProps {
   title: string;
   badge?: ReactNode;
-  headline: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean };
+  headline: { label: string; value: string; change?: number | null; changeNote?: string; lowerIsBetter?: boolean };
   ring?: { value: number | null; label: string; caption: string };
-  stats: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean }[];
+  stats: { label: string; value: string; change?: number | null; changeNote?: string; lowerIsBetter?: boolean }[];
   bars?: { title: string; values: number[]; labels?: string[]; format?: (v: number) => string };
   empty?: string;
   /** All text arrives through props; accepted so every card shares one contract. */
@@ -487,7 +496,7 @@ export function SourceCard(p: SourceCardProps) {
             <div className="tt-source-headline">
               <div className="tt-sub">{p.headline.label}</div>
               <div className="tt-source-value">
-                {p.headline.value} {p.headline.change !== undefined && <Delta value={p.headline.change} lowerIsBetter={p.headline.lowerIsBetter} />}
+                {p.headline.value} {p.headline.change !== undefined && <Delta value={p.headline.change} lowerIsBetter={p.headline.lowerIsBetter} note={p.headline.changeNote} />}
               </div>
             </div>
             {p.ring && (
@@ -503,7 +512,7 @@ export function SourceCard(p: SourceCardProps) {
                 <dt>{s.label}</dt>
                 <dd>
                   {s.value}
-                  {s.change !== undefined && <Delta value={s.change} lowerIsBetter={s.lowerIsBetter} />}
+                  {s.change !== undefined && <Delta value={s.change} lowerIsBetter={s.lowerIsBetter} note={s.changeNote} />}
                 </dd>
               </div>
             ))}

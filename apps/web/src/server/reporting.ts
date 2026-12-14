@@ -321,52 +321,53 @@ async function deliverySpans(db: Db): Promise<Map<string, { first: string; last:
 }
 
 
-/** Count-like figures, scaled when the two periods compared have different numbers of days. Ratios (cost per qualified) are not. */
-const ADDITIVE = ["spend", "impressions", "clicks", "videoViews", "platformConversions", "sessions", "enquiries", "uniqueContacts", "qualifiedContacts", "walkthroughsHeld", "outboundClicks", "landingPageViews", "measuredSessions"] as const;
+const shiftDay = (d: string, n: number) => isoDate(new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000));
 
-/** `d` scaled by `factor` (its daily rate over a period `factor` times as long), for comparing periods of unequal length. */
-export function scaled(d: DashboardData, factor: number): DashboardData {
-  if (factor === 1) return d;
-  const report = structuredClone(d.report);
-  const scale = (m: Record<string, unknown> | undefined) => {
-    if (!m) return;
-    for (const f of ADDITIVE) if (typeof m[f] === "number") m[f] = (m[f] as number) * factor;
-  };
-  scale(report.totals as unknown as Record<string, unknown>);
-  scale(report.unattributed as unknown as Record<string, unknown>);
-  for (const pm of Object.values(report.platforms)) scale(pm as unknown as Record<string, unknown>);
-  return { ...d, report, allEnquiries: d.allEnquiries * factor, traffic: d.traffic.map((r) => ({ ...r, sessions: r.sessions * factor, engagedSessions: r.engagedSessions * factor })) };
+/** The two windows a change badge compares: complete Dubai days, equal length. */
+export interface ChangeWindows {
+  current: DateRange;
+  previous: DateRange;
+  /** The brand's first day of ads, when it launched inside the chosen period and the windows count from there. */
+  launch: string | null;
+  /** The chosen period runs into today, which is left out of the comparison until it ends. */
+  todayLeftOut: boolean;
 }
 
 /**
- * For a brand that launched inside the chosen period (nothing ran in the period before): its days from launch to the
- * end of the period, split in two. The later part is compared with the earlier part, launch day included, per day when
- * the parts differ in length. Null with under two days since launch.
+ * Which days a change compares, the same for every brand. The cards' totals always cover the whole chosen period; the
+ * change compares complete days only (today, still running, is left out) in two windows of equal length:
+ * - the chosen period's complete days against the same number of days just before them;
+ * - for a brand that launched inside the chosen period (nothing ran before it), its complete days since launch,
+ *   split in two equal halves, the later against the earlier (with an odd count, the launch day sits out).
+ * `reason` says why there is nothing to compare.
  */
-export function sinceLaunch(series: DailySeries): { launch: string; earlier: DateRange; later: DateRange } | null {
-  const first = series.dates.findIndex((_, i) => series.spend[i]! > 0 || series.impressions[i]! > 0);
-  if (first < 0) return null;
-  const days = series.dates.slice(first);
-  if (days.length < 2) return null;
-  const laterDays = Math.floor(days.length / 2);
-  const split = days.length - laterDays;
+export function changeWindows(range: DateRange, series: DailySeries, earlierEmpty: boolean, today: string): ChangeWindows | { reason: "today_only" | "too_few_days"; launch: string | null } {
+  const yesterday = shiftDay(today, -1);
+  const todayLeftOut = range.to >= today;
+  const end = todayLeftOut ? yesterday : range.to;
+  if (end < range.from) return { reason: "today_only", launch: null };
+  if (!earlierEmpty) {
+    const current = { from: range.from, to: end };
+    return { current, previous: previousRange(current), launch: null, todayLeftOut };
+  }
+  const first = series.dates.findIndex((d, i) => d <= end && (series.spend[i]! > 0 || series.impressions[i]! > 0));
+  const launch = first >= 0 ? series.dates[first]! : null;
+  if (!launch) return { reason: "too_few_days", launch: null };
+  const days = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${launch}T00:00:00Z`)) / 86_400_000) + 1;
+  const k = Math.floor(days / 2);
+  if (k < 1) return { reason: "too_few_days", launch };
   return {
-    launch: days[0]!,
-    earlier: { from: days[0]!, to: days[split - 1]! },
-    later: { from: days[split]!, to: days.at(-1)! },
+    current: { from: shiftDay(end, -(k - 1)), to: end },
+    previous: { from: shiftDay(end, -(2 * k - 1)), to: shiftDay(end, -k) },
+    launch,
+    todayLeftOut,
   };
 }
 
-const dayCount = (r: DateRange) => Math.round((Date.parse(`${r.to}T00:00:00Z`) - Date.parse(`${r.from}T00:00:00Z`)) / 86_400_000) + 1;
-
-/**
- * What the change badges compare, the same for every brand: the chosen period with the same number of days just before
- * it; or, when nothing ran in that earlier period because the brand launched inside the chosen one, its later days since
- * launch with its earlier days since launch.
- */
-export async function changeBasis(db: Db, brand: BrandId, data: DashboardData, before: DashboardData, series: DailySeries): Promise<{ now: DashboardData; then: DashboardData; launch: ReturnType<typeof sinceLaunch> }> {
-  const launch = isEmptyPeriod(before) ? sinceLaunch(series) : null;
-  if (!launch) return { now: data, then: before, launch: null };
-  const [now, earlier] = await Promise.all([loadDashboard(db, launch.later, { brand }), loadDashboard(db, launch.earlier, { brand })]);
-  return { now, then: scaled(earlier, dayCount(launch.later) / dayCount(launch.earlier)), launch };
+/** The figures each change badge compares: the windows' dashboards, or why there are none. */
+export async function changeBasis(db: Db, brand: BrandId, range: DateRange, before: DashboardData, series: DailySeries, today = dubaiDate(new Date())) {
+  const w = changeWindows(range, series, isEmptyPeriod(before), today);
+  if ("reason" in w) return { windows: null, why: w, now: null, then: null } as const;
+  const [now, then] = await Promise.all([loadDashboard(db, w.current, { brand }), loadDashboard(db, w.previous, { brand })]);
+  return { windows: w, why: null, now, then } as const;
 }
