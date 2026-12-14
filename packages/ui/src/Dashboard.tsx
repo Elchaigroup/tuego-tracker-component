@@ -147,14 +147,9 @@ export function Sidebar({ brand, items, footer, renderLink = defaultLink }: { br
 
 // ---------- Deltas and KPI strip ----------
 
-/**
- * Percentage change, the same for every brand. From nothing to something counts as +100%, as Google Analytics shows it,
- * so a brand or platform that has just started still shows a percentage. Null when neither period has anything, or a
- * figure is missing.
- */
+/** Percentage change, null when there is no baseline (nothing in the period compared with). */
 export function pctChange(current: number | null, previous: number | null): number | null {
-  if (current == null || previous == null) return null;
-  if (previous === 0) return current > 0 ? 1 : null;
+  if (current == null || previous == null || previous === 0) return null;
   return (current - previous) / Math.abs(previous);
 }
 

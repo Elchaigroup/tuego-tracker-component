@@ -23,7 +23,7 @@ import { brandDb } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { listRecentLeads } from "@/server/enquiries";
-import { isEmptyPeriod, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { changeBasis, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
 import { recentJobs } from "@/server/sync-service";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 
@@ -63,12 +63,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
-  // The changes compare `now` with `then`: this period with the one before, or for a brand that has just started
-  // (nothing before) its latest days with the days just before them.
-  // Every brand compares the chosen period with the period of the same length just before it.
-  const now = data;
-  const then = before;
-  const nothingBefore = isEmptyPeriod(before);
+  // Every brand: the chosen period against the same number of days before it, or, for a brand that launched inside
+  // the chosen period, its later days since launch against its earlier days since launch.
+  const { now, then, launch } = await changeBasis(db, brandId, data, before, series);
   const { report } = data;
   const tot = report.totals;
   const n = now.report.totals;
@@ -108,6 +105,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   ];
 
   const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const spanLabel = (r: { from: string; to: string }) => (r.from === r.to ? shortDate(r.from) : `${shortDate(r.from)} – ${shortDate(r.to)}`);
+  const spanDays = (r: { from: string; to: string }) => (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000;
+  const sameLength = (l: { earlier: { from: string; to: string }; later: { from: string; to: string } }) => spanDays(l.earlier) === spanDays(l.later);
   const last14 = <T,>(arr: T[]) => arr.slice(-14);
   const shownPlatforms = PLATFORMS.filter((pl) => env.platformEnabled(pl) || report.platforms[pl]);
 
@@ -133,13 +133,21 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <div>
           <h1>{t("Campaign performance")}</h1>
           <p className="muted">
-            {t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
-              from: shortDate(range.from),
-              to: shortDate(range.to),
-              prevFrom: shortDate(prev.from),
-              prevTo: shortDate(prev.to),
-            })}
-            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so increases show as +100%, as in Google Analytics", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
+            {launch
+              ? t("{from} – {to} · launched {launch}, so changes compare {later} with {earlier}{perDay} · Dubai enquiry dates", {
+                  from: shortDate(range.from),
+                  to: shortDate(range.to),
+                  launch: shortDate(launch.launch),
+                  later: spanLabel(launch.later),
+                  earlier: spanLabel(launch.earlier),
+                  perDay: sameLength(launch) ? "" : t(", per day"),
+                })
+              : t("{from} – {to} · changes compare with {prevFrom} – {prevTo} · Dubai enquiry dates", {
+                  from: shortDate(range.from),
+                  to: shortDate(range.to),
+                  prevFrom: shortDate(prev.from),
+                  prevTo: shortDate(prev.to),
+                })}
           </p>
         </div>
         <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />

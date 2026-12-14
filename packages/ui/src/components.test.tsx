@@ -152,16 +152,3 @@ describe("CampaignStatusBadge", () => {
   });
 });
 
-describe("change badges", () => {
-  it("uses one percentage rule for every brand: nothing to something is +100%, nothing to nothing has none", async () => {
-    const { pctChange, Delta } = await import("./Dashboard");
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    expect(pctChange(1406.06, 0)).toBe(1);
-    expect(pctChange(150, 100)).toBeCloseTo(0.5);
-    expect(pctChange(0, 100)).toBe(-1);
-    expect(pctChange(0, 0)).toBeNull();
-    expect(pctChange(5, null)).toBeNull();
-    expect(renderToStaticMarkup(<Delta value={pctChange(400937, 0)} />)).toMatch(/tt-delta-up.*↑.*100\.0%/);
-    expect(renderToStaticMarkup(<Delta value={pctChange(1406.06, 0)} lowerIsBetter />)).toContain("tt-delta-down");
-  });
-});

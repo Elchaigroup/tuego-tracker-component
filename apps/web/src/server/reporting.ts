@@ -320,3 +320,53 @@ async function deliverySpans(db: Db): Promise<Map<string, { first: string; last:
   return out;
 }
 
+
+/** Count-like figures, scaled when the two periods compared have different numbers of days. Ratios (cost per qualified) are not. */
+const ADDITIVE = ["spend", "impressions", "clicks", "videoViews", "platformConversions", "sessions", "enquiries", "uniqueContacts", "qualifiedContacts", "walkthroughsHeld", "outboundClicks", "landingPageViews", "measuredSessions"] as const;
+
+/** `d` scaled by `factor` (its daily rate over a period `factor` times as long), for comparing periods of unequal length. */
+export function scaled(d: DashboardData, factor: number): DashboardData {
+  if (factor === 1) return d;
+  const report = structuredClone(d.report);
+  const scale = (m: Record<string, unknown> | undefined) => {
+    if (!m) return;
+    for (const f of ADDITIVE) if (typeof m[f] === "number") m[f] = (m[f] as number) * factor;
+  };
+  scale(report.totals as unknown as Record<string, unknown>);
+  scale(report.unattributed as unknown as Record<string, unknown>);
+  for (const pm of Object.values(report.platforms)) scale(pm as unknown as Record<string, unknown>);
+  return { ...d, report, allEnquiries: d.allEnquiries * factor, traffic: d.traffic.map((r) => ({ ...r, sessions: r.sessions * factor, engagedSessions: r.engagedSessions * factor })) };
+}
+
+/**
+ * For a brand that launched inside the chosen period (nothing ran in the period before): its days from launch to the
+ * end of the period, split in two. The later part is compared with the earlier part, launch day included, per day when
+ * the parts differ in length. Null with under two days since launch.
+ */
+export function sinceLaunch(series: DailySeries): { launch: string; earlier: DateRange; later: DateRange } | null {
+  const first = series.dates.findIndex((_, i) => series.spend[i]! > 0 || series.impressions[i]! > 0);
+  if (first < 0) return null;
+  const days = series.dates.slice(first);
+  if (days.length < 2) return null;
+  const laterDays = Math.floor(days.length / 2);
+  const split = days.length - laterDays;
+  return {
+    launch: days[0]!,
+    earlier: { from: days[0]!, to: days[split - 1]! },
+    later: { from: days[split]!, to: days.at(-1)! },
+  };
+}
+
+const dayCount = (r: DateRange) => Math.round((Date.parse(`${r.to}T00:00:00Z`) - Date.parse(`${r.from}T00:00:00Z`)) / 86_400_000) + 1;
+
+/**
+ * What the change badges compare, the same for every brand: the chosen period with the same number of days just before
+ * it; or, when nothing ran in that earlier period because the brand launched inside the chosen one, its later days since
+ * launch with its earlier days since launch.
+ */
+export async function changeBasis(db: Db, brand: BrandId, data: DashboardData, before: DashboardData, series: DailySeries): Promise<{ now: DashboardData; then: DashboardData; launch: ReturnType<typeof sinceLaunch> }> {
+  const launch = isEmptyPeriod(before) ? sinceLaunch(series) : null;
+  if (!launch) return { now: data, then: before, launch: null };
+  const [now, earlier] = await Promise.all([loadDashboard(db, launch.later, { brand }), loadDashboard(db, launch.earlier, { brand })]);
+  return { now, then: scaled(earlier, dayCount(launch.later) / dayCount(launch.earlier)), launch };
+}

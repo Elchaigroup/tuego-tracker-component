@@ -112,5 +112,6 @@ export const APP: Dictionary = {
   "you@{domain}": "nome@{domain}",
   "Sign in without Google": "Accedi senza Google",
   "Qualified|count": "Qualificati",
-  "nothing ran in {prevFrom} – {prevTo}, so increases show as +100%, as in Google Analytics": "nel periodo {prevFrom} – {prevTo} non c'era nulla, quindi gli aumenti risultano +100%, come in Google Analytics",
+  "{from} – {to} · launched {launch}, so changes compare {later} with {earlier}{perDay} · Dubai enquiry dates": "{from} – {to} · avviato il {launch}, quindi le variazioni confrontano {later} con {earlier}{perDay} · date richieste Dubai",
+  ", per day": ", per giorno",
 };
