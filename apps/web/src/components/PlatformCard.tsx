@@ -1,5 +1,5 @@
 import { LABELS, type Platform } from "@tuego/core";
-import { SourceCard, formatInt, formatPct, changeOf, type Locale, type Translate } from "@tuego/ui";
+import { SourceCard, formatInt, formatPct, pctChange, type Locale, type Translate } from "@tuego/ui";
 import { env } from "@/lib/env";
 import type { loadDashboard } from "@/server/reporting";
 
@@ -42,7 +42,7 @@ export function PlatformCard({
       title={t(LABELS.platform[platform])}
       badge={!enabled ? <span className="tt-badge">{t("Off")}</span> : undefined}
       empty={m ? undefined : enabled ? t("No data synced for this period. Connect it in Settings.") : t("Switched off for this release.")}
-      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: changeOf(n?.spend ?? null, b?.spend ?? null, money), lowerIsBetter: true }}
+      headline={{ label: t("Spend"), value: m ? money(m.spend) : "—", change: pctChange(n?.spend ?? null, b?.spend ?? null), lowerIsBetter: true }}
       ring={
         m
           ? {
@@ -55,15 +55,15 @@ export function PlatformCard({
       stats={
         m
           ? [
-              { label: t("Impressions"), value: formatInt(m.impressions), change: changeOf(n?.impressions ?? null, b?.impressions ?? null) },
-              { label: t("Clicks"), value: formatInt(m.clicks), change: changeOf(n?.clicks ?? null, b?.clicks ?? null) },
+              { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(n?.impressions ?? null, b?.impressions ?? null) },
+              { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(n?.clicks ?? null, b?.clicks ?? null) },
               { label: "CTR", value: formatPct(ratio(m.clicks, m.impressions) ?? 0) },
               { label: t("Video views"), value: formatInt(m.videoViews) },
               { label: t("Platform conversions"), value: formatInt(Math.round(m.platformConversions)) },
               {
                 label: t("Cost / qualified"),
                 value: m.costPerQualified == null ? "—" : money(m.costPerQualified),
-                change: changeOf(n?.costPerQualified ?? null, b?.costPerQualified ?? null, money),
+                change: pctChange(n?.costPerQualified ?? null, b?.costPerQualified ?? null),
                 lowerIsBetter: true,
               },
             ]

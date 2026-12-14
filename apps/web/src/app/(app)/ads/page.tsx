@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
-import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, changeOf, type Kpi } from "@tuego/ui";
+import { CampaignPerformance, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, pctChange, type Kpi } from "@tuego/ui";
 import { includesReportSource } from "@/lib/brands";
 import { brandDb } from "@/lib/brand";
 import { isHr } from "@/lib/hr";
@@ -142,26 +142,26 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
 
   const ctr = m.impressions ? m.clicks / m.impressions : 0;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(m.spend), change: changeOf(n.spend, b.spend, money), lowerIsBetter: true },
-    { label: t("Impressions"), value: formatInt(m.impressions), change: changeOf(n.impressions, b.impressions) },
-    { label: t("Clicks"), value: formatInt(m.clicks), change: changeOf(n.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
-    { label: t("Video views"), value: formatInt(m.videoViews), change: changeOf(n.videoViews, b.videoViews) },
+    { label: t("Spend"), value: money(m.spend), change: pctChange(n.spend, b.spend), lowerIsBetter: true },
+    { label: t("Impressions"), value: formatInt(m.impressions), change: pctChange(n.impressions, b.impressions) },
+    { label: t("Clicks"), value: formatInt(m.clicks), change: pctChange(n.clicks, b.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr) }) },
+    { label: t("Video views"), value: formatInt(m.videoViews), change: pctChange(n.videoViews, b.videoViews) },
     {
       label: t("Platform conversions"),
       value: formatInt(Math.round(m.platformConversions)),
-      change: changeOf(n.platformConversions, b.platformConversions),
+      change: pctChange(n.platformConversions, b.platformConversions),
       hint: t("Platform goals can include video activity"),
     },
     { label: t("Outbound clicks"), value: formatInt(m.outboundClicks) },
     { label: t("Landing page views"), value: formatInt(m.landingPageViews) },
     { label: t("GA4 sessions"), value: formatInt(m.measuredSessions) },
     { label: t("Walkthroughs held"), value: formatInt(m.walkthroughsHeld) },
-    { label: t("Enquiries"), value: formatInt(m.enquiries), change: changeOf(n.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
-    { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: changeOf(n.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
+    { label: t("Enquiries"), value: formatInt(m.enquiries), change: pctChange(n.enquiries, b.enquiries), hint: t("{n} unique contacts", { n: formatInt(m.uniqueContacts) }) },
+    { label: t("Qualified|count"), value: formatInt(m.qualifiedContacts), change: pctChange(n.qualifiedContacts, b.qualifiedContacts), hint: t("Unique contacts") },
     {
       label: t("Cost / qualified"),
       value: m.costPerQualified == null ? t("Not calculable") : money(m.costPerQualified),
-      change: changeOf(n.costPerQualified, b.costPerQualified, money),
+      change: pctChange(n.costPerQualified, b.costPerQualified),
       lowerIsBetter: true,
     },
   ];
@@ -186,7 +186,7 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
               prevFrom: shortDate(prev.from),
               prevTo: shortDate(prev.to),
             })}
-            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so changes show the amount added", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
+            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so increases show as +100%, as in Google Analytics", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
           </p>
         </div>
         <PeriodControls brandId={brand} basePath="/ads" days={days} custom={custom} range={range} lastSync={lastSync} keep={{ ...(platform ? { platform } : {}), ...statusQuery }} t={t} locale={locale} />

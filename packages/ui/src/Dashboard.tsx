@@ -147,34 +147,18 @@ export function Sidebar({ brand, items, footer, renderLink = defaultLink }: { br
 
 // ---------- Deltas and KPI strip ----------
 
-/** Percentage change, null when there is no baseline. */
+/**
+ * Percentage change, the same for every brand. From nothing to something counts as +100%, as Google Analytics shows it,
+ * so a brand or platform that has just started still shows a percentage. Null when neither period has anything, or a
+ * figure is missing.
+ */
 export function pctChange(current: number | null, previous: number | null): number | null {
-  if (current == null || previous == null || previous === 0) return null;
+  if (current == null || previous == null) return null;
+  if (previous === 0) return current > 0 ? 1 : null;
   return (current - previous) / Math.abs(previous);
 }
 
-/**
- * The change shown on a card: a percentage; or, when there was nothing before and there is something now (a brand or
- * platform that has just started), the amount added, since a percentage of nothing can't be given; or null when
- * neither period has anything.
- */
-export type Change = number | { added: string } | null;
-
-export function changeOf(current: number | null, previous: number | null, format: (v: number) => string = formatInt): Change {
-  if (current != null && previous === 0 && current > 0) return { added: `+${format(current)}` };
-  return pctChange(current, previous);
-}
-
-export function Delta({ value, lowerIsBetter = false, t = englishT }: { value: Change; lowerIsBetter?: boolean; t?: Translate }) {
-  if (value != null && typeof value === "object") {
-    return (
-      // Coloured like any increase (green, or red for a cost); the amount added, as nothing came before it.
-      <span className={cx("tt-delta", lowerIsBetter ? "tt-delta-down" : "tt-delta-up")} title={t("Nothing in the period before, so this is the amount added rather than a percentage")}>
-        <span aria-hidden="true">↑</span>
-        {value.added}
-      </span>
-    );
-  }
+export function Delta({ value, lowerIsBetter = false }: { value: number | null; lowerIsBetter?: boolean }) {
   if (value == null || !Number.isFinite(value)) return <span className="tt-delta tt-delta-flat">—</span>;
   const good = lowerIsBetter ? value < 0 : value > 0;
   const flat = Math.abs(value) < 0.0005;
@@ -189,7 +173,7 @@ export function Delta({ value, lowerIsBetter = false, t = englishT }: { value: C
 export interface Kpi {
   label: string;
   value: string;
-  change?: Change;
+  change?: number | null;
   lowerIsBetter?: boolean;
   /** Highlight the cell, e.g. cost above benchmark. */
   alert?: boolean;
@@ -207,7 +191,7 @@ export function KpiStrip({ items, caption, t = englishT }: { items: Kpi[]; capti
             <span className="tt-kpi-cell-value" style={{ ["--chars" as string]: Math.max(6, k.value.length) }}>
               {k.value}
             </span>
-            {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} t={t} />}
+            {k.change !== undefined && <Delta value={k.change} lowerIsBetter={k.lowerIsBetter} />}
           </div>
           {k.hint && <div className="tt-kpi-cell-hint">{k.hint}</div>}
         </div>
@@ -484,9 +468,9 @@ export function BenchmarkTracker({
 export interface SourceCardProps {
   title: string;
   badge?: ReactNode;
-  headline: { label: string; value: string; change?: Change; lowerIsBetter?: boolean };
+  headline: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean };
   ring?: { value: number | null; label: string; caption: string };
-  stats: { label: string; value: string; change?: Change; lowerIsBetter?: boolean }[];
+  stats: { label: string; value: string; change?: number | null; lowerIsBetter?: boolean }[];
   bars?: { title: string; values: number[]; labels?: string[]; format?: (v: number) => string };
   empty?: string;
   /** All text arrives through props; accepted so every card shares one contract. */
@@ -508,7 +492,7 @@ export function SourceCard(p: SourceCardProps) {
             <div className="tt-source-headline">
               <div className="tt-sub">{p.headline.label}</div>
               <div className="tt-source-value">
-                {p.headline.value} {p.headline.change !== undefined && <Delta value={p.headline.change} lowerIsBetter={p.headline.lowerIsBetter} t={p.t} />}
+                {p.headline.value} {p.headline.change !== undefined && <Delta value={p.headline.change} lowerIsBetter={p.headline.lowerIsBetter} />}
               </div>
             </div>
             {p.ring && (
@@ -524,7 +508,7 @@ export function SourceCard(p: SourceCardProps) {
                 <dt>{s.label}</dt>
                 <dd>
                   {s.value}
-                  {s.change !== undefined && <Delta value={s.change} lowerIsBetter={s.lowerIsBetter} t={p.t} />}
+                  {s.change !== undefined && <Delta value={s.change} lowerIsBetter={s.lowerIsBetter} />}
                 </dd>
               </div>
             ))}
@@ -636,7 +620,7 @@ export function LeadQualityList({
                 <span className="tt-ellipsis tt-sub">{l.workEmail}</span>
                 <span>
                   <span className="tt-src">{sourceLabel(l.utmSource, l.utmCampaign, t)}</span>
-                  {l.campaign && <CampaignStatusBadge status={l.campaign.status} t={t} />}
+                  {l.campaign && <CampaignStatusBadge status={l.campaign.status} />}
                 </span>
                 <span>
                   <StatusBadge status={l.status} t={t} />

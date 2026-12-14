@@ -25,8 +25,6 @@ export {
   Delta,
   Icon,
   pctChange,
-  changeOf,
-  type Change,
   type NavItem,
   type Kpi,
   type TrendSeries,

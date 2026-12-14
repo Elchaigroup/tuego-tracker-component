@@ -13,7 +13,7 @@ import {
   formatInt,
   formatMoney,
   formatPct,
-  changeOf,
+  pctChange,
   type Kpi,
 } from "@tuego/ui";
 import { MarketingCards } from "@/components/hr/MarketingCards";
@@ -92,17 +92,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const qualifiedNow = n.qualifiedContacts + now.report.unattributed.qualifiedContacts;
   const qualifiedAllBefore = p.qualifiedContacts + pu.qualifiedContacts;
   const kpis: Kpi[] = [
-    { label: t("Spend"), value: money(tot.spend), change: changeOf(n.spend, p.spend, money), lowerIsBetter: true, hint: t("Paid ads") },
-    { label: t("Impressions"), value: formatInt(tot.impressions), change: changeOf(n.impressions, p.impressions), hint: t("Paid ads") },
-    { label: t("Clicks"), value: formatInt(tot.clicks), change: changeOf(n.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
-    { label: t("Video views"), value: formatInt(tot.videoViews), change: changeOf(n.videoViews, p.videoViews), hint: t("Paid ads") },
-    { label: t("Site sessions"), value: formatInt(report.hasTraffic ? sessionsAll : null), change: now.report.hasTraffic && then.report.hasTraffic ? changeOf(sessionsNow, sessionsAllBefore) : null, hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }) },
-    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: changeOf(now.allEnquiries, then.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
-    { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: changeOf(qualifiedNow, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
+    { label: t("Spend"), value: money(tot.spend), change: pctChange(n.spend, p.spend), lowerIsBetter: true, hint: t("Paid ads") },
+    { label: t("Impressions"), value: formatInt(tot.impressions), change: pctChange(n.impressions, p.impressions), hint: t("Paid ads") },
+    { label: t("Clicks"), value: formatInt(tot.clicks), change: pctChange(n.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
+    { label: t("Video views"), value: formatInt(tot.videoViews), change: pctChange(n.videoViews, p.videoViews), hint: t("Paid ads") },
+    { label: t("Site sessions"), value: formatInt(report.hasTraffic ? sessionsAll : null), change: now.report.hasTraffic && then.report.hasTraffic ? pctChange(sessionsNow, sessionsAllBefore) : null, hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }) },
+    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: pctChange(now.allEnquiries, then.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
+    { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: pctChange(qualifiedNow, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
     {
       label: t("Cost / qualified"),
       value: tot.costPerQualified == null ? t("Not calculable") : money(tot.costPerQualified),
-      change: changeOf(n.costPerQualified, p.costPerQualified, money),
+      change: pctChange(n.costPerQualified, p.costPerQualified),
       lowerIsBetter: true,
     },
   ];
@@ -139,7 +139,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
               prevFrom: shortDate(prev.from),
               prevTo: shortDate(prev.to),
             })}
-            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so changes show the amount added", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
+            {nothingBefore && <>{" · "}{t("nothing ran in {prevFrom} – {prevTo}, so increases show as +100%, as in Google Analytics", { prevFrom: shortDate(prev.from), prevTo: shortDate(prev.to) })}</>}
           </p>
         </div>
         <PeriodControls brandId={brandId} basePath="/" days={days} custom={Boolean(custom)} range={range} lastSync={lastSync} keep={{ leads: tab }} t={t} locale={locale} />
@@ -295,7 +295,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           title="Google Analytics 4"
           badge={<span className="tt-pill">{t("{n}D", { n: days })}</span>}
           empty={data.traffic.length ? undefined : t("No GA4 traffic yet. Add the service account in Settings.")}
-          headline={{ label: t("Sessions"), value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: changeOf(sessionsNow, sessionsAllBefore) }}
+          headline={{ label: t("Sessions"), value: formatInt(sum(data.traffic.map((r) => r.sessions))), change: pctChange(sessionsNow, sessionsAllBefore) }}
           ring={{
             value: ratio(sum(data.traffic.map((r) => r.engagedSessions)), sum(data.traffic.map((r) => r.sessions))),
             label: t("engaged"),
