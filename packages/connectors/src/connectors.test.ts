@@ -198,6 +198,25 @@ describe("Meta partial outage", () => {
   });
 });
 
+describe("Meta partial outage, day by day", () => {
+  it("fetches one day at a time when the reduced request fails too", async () => {
+    const outage = () => new Response(JSON.stringify({ error: { message: "Service temporarily unavailable", code: 2 } }), { status: 400 });
+    const seen: string[] = [];
+    const impl = (async (url: string) => {
+      const u = decodeURIComponent(String(url));
+      if (u.includes("actions")) return outage();
+      const since = u.match(/"since":"([\d-]+)"/)![1]!;
+      const until = u.match(/"until":"([\d-]+)"/)![1]!;
+      if (since !== until) return outage();
+      seen.push(since);
+      return new Response(JSON.stringify({ data: [{ campaign_id: "c1", campaign_name: "C", ad_id: "a1", ad_name: "A", spend: "1", impressions: "10", clicks: "1", account_currency: "AED", date_start: since }] }));
+    }) as unknown as typeof fetch;
+    const rows = await createMetaConnector({ appId: "a", appSecret: "s", fetch: impl }).fetchDailyInsights({ accessToken: "t", accountId: "5" }, { from: "2026-12-12", to: "2026-12-14" });
+    expect(seen).toEqual(["2026-12-12", "2026-12-13", "2026-12-14"]);
+    expect(rows.map((r) => [r.date, r.partial])).toEqual([["2026-12-12", true], ["2026-12-13", true], ["2026-12-14", true]]);
+  });
+});
+
 describe("GA4 connector", () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const key = { client_email: "tracker@project.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };

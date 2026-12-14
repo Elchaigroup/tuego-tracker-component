@@ -73,6 +73,8 @@ export function adPreview(a: MetaAd, accountId: string): AdPreview | undefined {
   return links.length || thumbnailUrl ? { thumbnailUrl, links } : undefined;
 }
 
+const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
 const BASIC_FIELDS = "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,account_currency,date_start";
 const FULL_FIELDS = `${BASIC_FIELDS},outbound_clicks,actions`;
 
@@ -175,11 +177,11 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
     fetchCampaigns,
 
     async fetchDailyInsights(ctx, range: DateRange): Promise<DailyInsight[]> {
-      const query = (fields: string) =>
+      const query = (fields: string, r: DateRange = range) =>
         new URLSearchParams({
           level: "ad",
           time_increment: "1",
-          time_range: JSON.stringify({ since: range.from, until: range.to }),
+          time_range: JSON.stringify({ since: r.from, until: r.to }),
           fields,
           limit: "500",
           ...(config.trackWebsiteRegistrations && { use_unified_attribution_setting: "true", action_report_time: "impression" }),
@@ -204,7 +206,18 @@ export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
         // When Meta's actions service is down ("Service temporarily unavailable" for outbound clicks, actions and video
         // views) spend, impressions and clicks still answer: sync those, and keep the rest as last known.
         if (!isPlatformOutage(err)) throw err;
-        const basic = await getAll<Row>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/insights?${query(BASIC_FIELDS)}`);
+        let basic: Row[];
+        try {
+          basic = await getAll<Row>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/insights?${query(BASIC_FIELDS)}`);
+        } catch (again) {
+          // Meta's trouble comes and goes per request: a day at a time usually gets through. Any day that still fails
+          // fails the sync, which then keeps every day as it was.
+          if (!isPlatformOutage(again)) throw again;
+          basic = [];
+          for (let d = range.from; d <= range.to; d = nextDay(d)) {
+            basic.push(...(await getAll<Row>(ctx.accessToken, `${graph}/${act(ctx.accountId)}/insights?${query(BASIC_FIELDS, { from: d, to: d })}`)));
+          }
+        }
         return basic.map((r) => ({
           platform: "meta" as const,
           date: r.date_start,
