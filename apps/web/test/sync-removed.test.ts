@@ -57,6 +57,11 @@ describe("retryAt", () => {
     expect(retryAt(new ConnectorError("google_ads API 429 for https://x", "google_ads", 429, body), now)).toBe(now + 76395_000);
     expect(retryAt(new ConnectorError("tiktok API 429", "tiktok", 429, ""), now)).toBe(now + 1800_000);
     expect(retryAt(new ConnectorError("google_ads API 500", "google_ads", 500, ""), now)).toBeNull();
+    // Meta, per ad account: "too many calls to this ad-account" (code 80004), sent as HTTP 400.
+    const meta = '{"error":{"message":"There have been too many calls to this ad-account. Wait a bit and try again.","type":"OAuthException","code":80004}}';
+    expect(retryAt(new ConnectorError("meta API 400: There have been too many calls to this ad-account.", "meta", 400, meta), now)).toBe(now + 1800_000);
+    // Meta's passing outage (code 2) is not a rate limit.
+    expect(retryAt(new ConnectorError("meta API 400: Service temporarily unavailable", "meta", 400, '{"error":{"code":2}}'), now)).toBeNull();
     expect(retryAt(new Error("fetch failed"), now)).toBeNull();
   });
 });

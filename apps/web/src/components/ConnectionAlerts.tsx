@@ -5,7 +5,7 @@ import type { BrandId } from "@/lib/brands";
 import type { ConnectionAlert } from "@/server/connection-alerts";
 
 const MESSAGE: Record<ConnectionAlert["kind"], string> = {
-  limited: "{platform} has paused the tracker's requests until {time} ({brand}): its daily request limit is used up. Nothing to reconnect; figures already synced stay, and new ones resume on their own.",
+  limited: "{platform} has paused the tracker's requests until {time} ({brand}): its request limit is used up. Nothing to reconnect; figures already synced stay, and new ones resume on their own.",
   outage: "{platform} is having a problem on its side for {brand}, so its figures aren't updating. Nothing to reconnect: the tracker retries every 5 minutes and catches up once it recovers.",
   partial: "{platform} is partly down on its side for {brand}: spend, impressions and clicks are up to date; video views, outbound clicks, landing page views and conversions show their last known figures until it recovers.",
   reconnect: "{platform} has stopped syncing for {brand}: its login expired or was revoked. Ads, spend and statuses are not updating.",

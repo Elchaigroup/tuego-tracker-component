@@ -124,19 +124,27 @@ async function saveCampaigns(tx: Tx, platform: Platform, campaigns: CampaignInfo
  * operations a day ("explorer access"), shared by every brand and HR; a sync uses about 7, so Google runs every 30
  * minutes and its statuses come with that sync rather than every minute. The others allow far more.
  */
-export const AUTO_SYNC_EVERY_MIN: Partial<Record<Platform, number>> = { google_ads: 30 };
+export const AUTO_SYNC_EVERY_MIN: Partial<Record<Platform, number>> = { google_ads: 30, meta: 10 };
 export const NO_STATUS_REFRESH: ReadonlySet<Platform> = new Set<Platform>(["google_ads"]);
+/**
+ * Meta limits calls per ad account, and the HR copy reads the same TUEGO account: its statuses are refreshed every 5
+ * minutes, not every minute (12 Dec 2026: "too many calls to this ad-account" with both on a one-minute pace).
+ */
+export const STATUS_REFRESH_EVERY_MIN: Partial<Record<Platform, number>> = { meta: 5 };
 
 // When a platform says "too many requests", nothing calls it again before the time it gives. Kept on globalThis so every
 // copy of this module in the server process shares it; one developer token serves every brand.
-const store = globalThis as unknown as { __ttPausedUntil?: Map<Platform, number> };
-const pausedUntil = (store.__ttPausedUntil ??= new Map<Platform, number>());
+// Keyed by brand and platform: Meta's limit is per ad account, so one brand's pause never stops another's sync.
+const store = globalThis as unknown as { __ttPausedUntil?: Map<string, number>; __ttStatusAt?: Map<string, number> };
+const pausedUntil = (store.__ttPausedUntil ??= new Map<string, number>());
+const statusAt = (store.__ttStatusAt ??= new Map<string, number>());
 
 /** For a "too many requests" answer, when to try again: the platform's own retry delay, else in 30 minutes. Null otherwise. */
 export function retryAt(err: unknown, now = Date.now()): number | null {
   const status = err instanceof ConnectorError ? err.status : undefined;
   const text = `${err instanceof Error ? err.message : String(err)} ${err instanceof ConnectorError ? (err.body ?? "") : ""}`;
-  if (status !== 429 && !/RESOURCE_EXHAUSTED|rate limit|too many requests/i.test(text)) return null;
+  // Meta's own words and codes: "too many calls to this ad-account" (code 17, 80000-80014), "user request limit" (code 17).
+  if (status !== 429 && !/RESOURCE_EXHAUSTED|rate limit|too many requests|too many calls|request limit reached|"code":\s*(4|17|32|613|80\d{3})\b/i.test(text)) return null;
   const delay = Number(text.match(/"retryDelay":\s*"(\d+)s"/)?.[1] ?? text.match(/Retry in (\d+) seconds/i)?.[1] ?? 1800);
   return now + Math.min(Math.max(delay, 60), 26 * 3600) * 1000;
 }
@@ -144,8 +152,8 @@ export function retryAt(err: unknown, now = Date.now()): number | null {
 /** The connection's error for a paused platform: the alerts read the time back from it. */
 export const pausedError = (until: number, message: string) => `rate_limited until ${new Date(until).toISOString()}: ${message}`.slice(0, 1000);
 
-export function pausedPlatformUntil(platform: Platform, now = Date.now()): number | null {
-  const until = pausedUntil.get(platform);
+export function pausedPlatformUntil(brand: string, platform: Platform, now = Date.now()): number | null {
+  const until = pausedUntil.get(`${brand}:${platform}`);
   return until && until > now ? until : null;
 }
 
@@ -183,7 +191,7 @@ export class DbSyncService implements SyncService {
     const out: JobRecord[] = [];
     for (const platform of PLATFORMS) {
       if (!includesReportSource(this.brand, platform) || !env.platformEnabled(platform)) continue;
-      if (trigger === "cron" && (pausedPlatformUntil(platform) || (await this.syncedWithin(platform, AUTO_SYNC_EVERY_MIN[platform])))) continue;
+      if (trigger === "cron" && (pausedPlatformUntil(this.brand, platform) || (await this.syncedWithin(platform, AUTO_SYNC_EVERY_MIN[platform])))) continue;
       out.push(await this.syncPlatform({ platform, range }, trigger, actor));
     }
     return out;
@@ -210,7 +218,11 @@ export class DbSyncService implements SyncService {
     const out: { platform: Platform; campaigns?: number; error?: string }[] = [];
     for (const platform of PLATFORMS) {
       if (!includesReportSource(this.brand, platform) || !env.platformEnabled(platform)) continue;
-      if (NO_STATUS_REFRESH.has(platform) || pausedPlatformUntil(platform)) continue;
+      if (NO_STATUS_REFRESH.has(platform) || pausedPlatformUntil(this.brand, platform)) continue;
+      const every = STATUS_REFRESH_EVERY_MIN[platform];
+      const key = `${this.brand}:${platform}`;
+      if (every && Date.now() - (statusAt.get(key) ?? 0) < every * 60_000 - 5_000) continue;
+      statusAt.set(key, Date.now());
       const connector = (this.connectors ?? ((p) => connectorFromEnv(p, this.brand)))(platform);
       const connection = await getConnection(this.db, platform);
       if (!connector || !connection?.accessTokenEnc || !connection.accountId) continue;
@@ -228,7 +240,7 @@ export class DbSyncService implements SyncService {
         const message = err instanceof Error ? err.message : String(err);
         const until = retryAt(err);
         if (until) {
-          pausedUntil.set(platform, until);
+          pausedUntil.set(`${this.brand}:${platform}`, until);
           await this.db.update(platformConnections).set({ lastError: pausedError(until, message), updatedAt: new Date().toISOString() }).where(eq(platformConnections.platform, platform));
           out.push({ platform, error: message.slice(0, 300) });
           continue;
@@ -354,7 +366,7 @@ export class DbSyncService implements SyncService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const until = retryAt(err);
-      if (until) pausedUntil.set(platform, until);
+      if (until) pausedUntil.set(`${this.brand}:${platform}`, until);
       await this.db
         .update(platformConnections)
         .set({ lastError: until ? pausedError(until, message) : message.slice(0, 1000), updatedAt: new Date().toISOString() })
