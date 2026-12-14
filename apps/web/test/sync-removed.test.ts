@@ -7,7 +7,8 @@ import { adCampaigns, adCreatives, adInsightsDaily, jobs, platformConnections } 
 import { encryptSecret } from "@/lib/crypto";
 import { loadDashboard } from "@/server/reporting";
 import { ConnectorError } from "@tuego/connectors";
-import { DbSyncService, effectiveAdStatus, effectiveCampaignStatus, PARTIAL_NOTE, retryAt } from "@/server/sync-service";
+import { readMetaUsage } from "@tuego/connectors";
+import { DbSyncService, effectiveAdStatus, effectiveCampaignStatus, metaNearLimit, PARTIAL_NOTE, pausedByNote, retryAt } from "@/server/sync-service";
 import { testDb } from "./helpers";
 
 // What happened in Microsoft Advertising: campaigns deleted there kept showing as Active, and an Active ad in a
@@ -63,6 +64,26 @@ describe("retryAt", () => {
     // Meta's passing outage (code 2) is not a rate limit.
     expect(retryAt(new ConnectorError("meta API 400: Service temporarily unavailable", "meta", 400, '{"error":{"code":2}}'), now)).toBeNull();
     expect(retryAt(new Error("fetch failed"), now)).toBeNull();
+  });
+});
+
+describe("metaNearLimit", () => {
+  it("holds Meta back from 75% usage until it has room again, and lets it run below that", () => {
+    const at = Date.parse("2026-12-14T09:00:00Z");
+    const usage = (pct: number, regain = 0) => new Headers({ "x-business-use-case-usage": JSON.stringify({ "77": [{ call_count: pct, estimated_time_to_regain_access: regain }] }) });
+    readMetaUsage("https://graph.facebook.com/v24.0/act_77/ads", usage(60), at);
+    expect(metaNearLimit("77", at + 60_000)).toBe(false);
+    readMetaUsage("https://graph.facebook.com/v24.0/act_77/ads", usage(80), at);
+    expect(metaNearLimit("77", at + 10 * 60_000)).toBe(true);
+    expect(metaNearLimit("77", at + 16 * 60_000)).toBe(false);
+    readMetaUsage("https://graph.facebook.com/v24.0/act_77/ads", usage(100, 40), at);
+    expect(metaNearLimit("77", at + 30 * 60_000)).toBe(true);
+    expect(metaNearLimit("77", at + 41 * 60_000)).toBe(false);
+    expect(metaNearLimit(null)).toBe(false);
+    // A pause saved on the connection holds across a restart, until its time.
+    expect(pausedByNote("rate_limited until 2026-12-14T09:18:00.000Z: meta API 400", at)).toBe(true);
+    expect(pausedByNote("rate_limited until 2026-12-14T09:18:00.000Z: meta API 400", at + 20 * 60_000)).toBe(false);
+    expect(pausedByNote("fetch failed", at)).toBe(false);
   });
 });
 

@@ -16,7 +16,8 @@ import { adCampaigns, adCreatives, adInsightsDaily, jobs, platformConnections } 
 import { env } from "@/lib/env";
 import { DEFAULT_BRAND, includesReportSource, type BrandId } from "@/lib/brands";
 import { adState, campaignState } from "@tuego/ui";
-import { ConnectorError, type CampaignInfo } from "@tuego/connectors";
+import { ConnectorError, metaUsage, type CampaignInfo } from "@tuego/connectors";
+import { isHr } from "@/lib/hr";
 import { needsReconnect } from "./connection-alerts";
 import { connectorFromEnv, freshAccessToken, getConnection, type ConnectorFactory } from "./connections";
 
@@ -124,8 +125,24 @@ async function saveCampaigns(tx: Tx, platform: Platform, campaigns: CampaignInfo
  * operations a day ("explorer access"), shared by every brand and HR; a sync uses about 7, so Google runs every 30
  * minutes and its statuses come with that sync rather than every minute. The others allow far more.
  */
-export const AUTO_SYNC_EVERY_MIN: Partial<Record<Platform, number>> = { google_ads: 30, meta: 10 };
-export const NO_STATUS_REFRESH: ReadonlySet<Platform> = new Set<Platform>(["google_ads"]);
+// The HR copy reads the same TUEGO Meta account as the tracker: it reads Meta every 30 minutes and leaves statuses to the
+// tracker's pace, so the two together stay well inside Meta's per-account limit.
+export const AUTO_SYNC_EVERY_MIN: Partial<Record<Platform, number>> = { google_ads: 30, meta: isHr() ? 30 : 10 };
+export const NO_STATUS_REFRESH: ReadonlySet<Platform> = new Set<Platform>(isHr() ? ["google_ads", "meta"] : ["google_ads"]);
+
+/** Meta usage, in percent of its limit, at which the automatic sync holds back until the account has room again. */
+export const META_HOLD_AT = 75;
+
+/**
+ * True while Meta reported the ad account near its limit: skip this run rather than push it over. Holds for Meta's
+ * own regain time, or 15 minutes, after the last reading; the next call then reads fresh usage.
+ */
+export function metaNearLimit(accountId: string | null | undefined, now = Date.now()): boolean {
+  if (!accountId) return false;
+  const u = metaUsage(accountId);
+  if (!u || u.pct < META_HOLD_AT) return false;
+  return now - u.at < Math.max(u.regainMinutes, 15) * 60_000;
+}
 /**
  * Meta limits calls per ad account, and the HR copy reads the same TUEGO account: its statuses are refreshed every 5
  * minutes, not every minute (12 Dec 2026: "too many calls to this ad-account" with both on a one-minute pace).
@@ -151,6 +168,12 @@ export function retryAt(err: unknown, now = Date.now()): number | null {
 
 /** The connection's error for a paused platform: the alerts read the time back from it. */
 export const pausedError = (until: number, message: string) => `rate_limited until ${new Date(until).toISOString()}: ${message}`.slice(0, 1000);
+
+/** The pause saved on a connection ("rate_limited until <time>: …"), so a restart doesn't call a limited platform again. */
+export function pausedByNote(lastError: string | null | undefined, now = Date.now()): boolean {
+  const until = lastError?.match(/^rate_limited until (\S+): /)?.[1];
+  return !!until && Date.parse(until) > now;
+}
 
 export function pausedPlatformUntil(brand: string, platform: Platform, now = Date.now()): number | null {
   const until = pausedUntil.get(`${brand}:${platform}`);
@@ -192,6 +215,10 @@ export class DbSyncService implements SyncService {
     for (const platform of PLATFORMS) {
       if (!includesReportSource(this.brand, platform) || !env.platformEnabled(platform)) continue;
       if (trigger === "cron" && (pausedPlatformUntil(this.brand, platform) || (await this.syncedWithin(platform, AUTO_SYNC_EVERY_MIN[platform])))) continue;
+      if (trigger === "cron") {
+        const c = await getConnection(this.db, platform);
+        if (pausedByNote(c?.lastError) || (platform === "meta" && metaNearLimit(c?.accountId))) continue;
+      }
       out.push(await this.syncPlatform({ platform, range }, trigger, actor));
     }
     return out;
@@ -226,6 +253,7 @@ export class DbSyncService implements SyncService {
       const connector = (this.connectors ?? ((p) => connectorFromEnv(p, this.brand)))(platform);
       const connection = await getConnection(this.db, platform);
       if (!connector || !connection?.accessTokenEnc || !connection.accountId) continue;
+      if (pausedByNote(connection.lastError) || (platform === "meta" && metaNearLimit(connection.accountId))) continue;
       try {
         const accessToken = await freshAccessToken(this.db, connector, connection);
         const campaigns = await connector.fetchCampaigns({ accessToken, accountId: connection.accountId });

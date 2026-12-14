@@ -78,8 +78,66 @@ const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_00
 const BASIC_FIELDS = "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks,account_currency,date_start";
 const FULL_FIELDS = `${BASIC_FIELDS},outbound_clicks,actions`;
 
+/** How close an ad account is to Meta's call limits, as Meta last reported it. */
+export interface MetaUsage {
+  /** The highest usage Meta reported, 0–100 (ad account, business use case or app). */
+  pct: number;
+  /** Minutes until Meta lets calls through again, when it said (0 = not throttled). */
+  regainMinutes: number;
+  at: number;
+}
+
+// Kept on globalThis: every copy of this module in the process shares what Meta last reported per ad account.
+const usageStore = globalThis as unknown as { __ttMetaUsage?: Map<string, MetaUsage> };
+const usage = (usageStore.__ttMetaUsage ??= new Map<string, MetaUsage>());
+
+/** What Meta last reported for an ad account (digits, with or without act_), or null before any call. */
+export function metaUsage(accountId: string): MetaUsage | null {
+  return usage.get(accountId.replace(/^act_/, "")) ?? null;
+}
+
+/**
+ * Reads Meta's usage headers (x-ad-account-usage, x-business-use-case-usage, x-app-usage), which every response carries,
+ * so the sync can slow down before Meta starts refusing calls. Unknown or malformed headers are ignored.
+ */
+export function readMetaUsage(url: string, headers: Headers, now = Date.now()): void {
+  const account = url.match(/act_(\d+)/)?.[1];
+  if (!account) return;
+  const json = (name: string): unknown => {
+    try {
+      const v = headers.get(name);
+      return v ? JSON.parse(v) : null;
+    } catch {
+      return null;
+    }
+  };
+  let pct = 0;
+  let regain = 0;
+  const ad = json("x-ad-account-usage") as { acc_id_util_pct?: number; reset_time_duration?: number } | null;
+  if (ad) {
+    pct = Math.max(pct, Number(ad.acc_id_util_pct) || 0);
+    if (Number(ad.reset_time_duration) > 0 && pct >= 100) regain = Math.max(regain, Math.ceil(Number(ad.reset_time_duration) / 60));
+  }
+  const buc = json("x-business-use-case-usage") as Record<string, { call_count?: number; total_cputime?: number; total_time?: number; estimated_time_to_regain_access?: number }[]> | null;
+  for (const list of Object.values(buc ?? {})) {
+    for (const u of Array.isArray(list) ? list : []) {
+      pct = Math.max(pct, Number(u.call_count) || 0, Number(u.total_cputime) || 0, Number(u.total_time) || 0);
+      regain = Math.max(regain, Number(u.estimated_time_to_regain_access) || 0);
+    }
+  }
+  const app = json("x-app-usage") as { call_count?: number; total_cputime?: number; total_time?: number } | null;
+  if (app) pct = Math.max(pct, Number(app.call_count) || 0, Number(app.total_cputime) || 0, Number(app.total_time) || 0);
+  if (ad || buc || app) usage.set(account, { pct, regainMinutes: regain, at: now });
+}
+
 export function createMetaConnector(config: MetaConfig): AdPlatformConnector {
-  const f = config.fetch ?? fetch;
+  const base = config.fetch ?? fetch;
+  // Every Meta response passes its usage headers to readMetaUsage on the way.
+  const f = (async (url: string, init?: RequestInit) => {
+    const res = await base(url, init);
+    if (res.headers) readMetaUsage(String(url), res.headers);
+    return res;
+  }) as typeof fetch;
   const version = config.apiVersion ?? "v24.0";
   const graph = `https://graph.facebook.com/${version}`;
   const conversionTypes = config.conversionActionTypes && new Set(config.conversionActionTypes);
