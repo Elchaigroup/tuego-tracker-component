@@ -102,7 +102,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       changeNote: note(formatInt, now.report.hasTraffic ? sessionsNow : null, then.report.hasTraffic ? sessionsAllBefore : null, "sessions"),
       hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }),
     },
-    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: delta(now.allEnquiries, then.allEnquiries), changeNote: note(formatInt, now.allEnquiries, then.allEnquiries, "enquiries"), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
+    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: delta(now.allEnquiries, then.allEnquiries), changeNote: note(formatInt, now.allEnquiries, then.allEnquiries, "allEnquiries"), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
     { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: delta(qualifiedNow, qualifiedAllBefore), changeNote: note(formatInt, qualifiedNow, qualifiedAllBefore, "qualifiedContacts"), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
     {
       label: t("Cost / qualified"),

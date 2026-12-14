@@ -317,6 +317,8 @@ async function deliverySpans(db: Db): Promise<Map<string, { first: string; last:
 }
 
 
+const shiftDay = (d: string, n: number) => isoDate(new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000));
+
 /** The brand's launch day: its first day with ad spend or impressions. Null before any ad has run. */
 export async function launchDay(db: Db): Promise<string | null> {
   const [row] = await db
@@ -360,7 +362,8 @@ type AdFigure = keyof typeof AD_FIGURES;
 /** Figures from enquiries and site visits, which start when the first enquiry or visit arrives. */
 const ENQUIRY_FIGURES = ["enquiries", "uniqueContacts", "qualifiedContacts", "walkthroughsHeld", "costPerQualified"] as const;
 const SESSION_FIGURES = ["sessions", "measuredSessions"] as const;
-export type Figure = AdFigure | (typeof ENQUIRY_FIGURES)[number] | (typeof SESSION_FIGURES)[number];
+/** "allEnquiries" (every source, as on the Overview) starts with the first enquiry of any kind. */
+export type Figure = AdFigure | (typeof ENQUIRY_FIGURES)[number] | (typeof SESSION_FIGURES)[number] | "allEnquiries";
 
 /** Each ad figure's first recorded day, per platform. */
 async function firstDays(db: Db): Promise<Partial<Record<Platform, Partial<Record<AdFigure, string>>>>> {
@@ -397,24 +400,46 @@ export async function changeBasis(db: Db, brand: BrandId, range: DateRange) {
     const days = Object.values(first).map((d) => d?.[f]).filter((d): d is string => !!d && d <= range.to);
     return days.length ? days.sort()[0]! : w.launch;
   };
+  const byDay = new Map<string, Promise<DashboardData>>();
+  const load = (d: string) => {
+    if (!byDay.has(d)) byDay.set(d, loadDashboard(db, { from: d, to: d }, { brand }));
+    return byDay.get(d)!;
+  };
+  const value = (d: DashboardData, f: string) => (d.report.totals as unknown as Record<string, number | null | undefined>)[f] ?? null;
+
+  // Figures counted from enquiries and site visits matched to campaigns can start later than the first enquiry or visit:
+  // walk forward from it to the first day the figure itself is above zero (only for a figure with something to find).
+  const laterStart: Partial<Record<Figure, string>> = {};
+  for (const f of [...ENQUIRY_FIGURES, "measuredSessions"] as const) {
+    let d = f === "measuredSessions" ? sessionStart : enquiryStart;
+    const total = value(now, f);
+    if (!total || total <= 0) continue;
+    for (let i = 0; i < 62 && d <= range.to; i++, d = shiftDay(d, 1)) {
+      if ((value(await load(d), f) ?? 0) > 0) {
+        laterStart[f] = d;
+        break;
+      }
+    }
+  }
+
   /** The first recorded day of a figure, overall or for one platform; never after the end of the period. */
   const startOf = (f: Figure, platform?: Platform): string => {
     let day: string;
     if (f in AD_FIGURES) day = (platform ? first[platform]?.[f as AdFigure] : undefined) ?? totalStart(f as AdFigure);
-    else day = (ENQUIRY_FIGURES as readonly string[]).includes(f) ? enquiryStart : sessionStart;
+    else if (f === "allEnquiries") day = enquiryStart;
+    else if (f === "sessions") day = sessionStart;
+    else day = laterStart[f] ?? ((ENQUIRY_FIGURES as readonly string[]).includes(f) ? enquiryStart : sessionStart);
     return day > range.to ? w.launch : day;
   };
 
-  // One dashboard per distinct first day, then each figure taken from its own first day.
-  const days = new Set<string>([w.launch, enquiryStart, sessionStart]);
+  // Each figure taken from its own first day's dashboard.
+  const days = new Set<string>([w.launch, enquiryStart, sessionStart, ...Object.values(laterStart)]);
   for (const f of Object.keys(AD_FIGURES) as AdFigure[]) {
     days.add(startOf(f));
     for (const p of Object.keys(first) as Platform[]) days.add(startOf(f, p));
   }
-  const byDay = new Map<string, DashboardData>(
-    await Promise.all([...days].map(async (d) => [d, await loadDashboard(db, { from: d, to: d }, { brand })] as const)),
-  );
-  const at = (d: string) => byDay.get(d)!;
+  const loaded = new Map<string, DashboardData>(await Promise.all([...days].map(async (d) => [d, await load(d)] as const)));
+  const at = (d: string) => loaded.get(d)!;
   const base = at(w.launch);
   const report = structuredClone(base.report);
   const totals = report.totals as unknown as Record<string, number | null | undefined>;
