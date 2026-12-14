@@ -45,7 +45,7 @@ export async function migrateBrandSchema(url: string, schema: string, folder = m
     const admin = postgres(url, { max: 1, onnotice: () => {} });
     await admin.unsafe(`create schema if not exists "${schema}"`);
     await admin.end();
-    const c = postgres(url, { max: 1, onnotice: () => {}, connection: { search_path: schema } });
+    const c = postgres(url, { max: 1, onnotice: () => {}, connection: { options: `-c search_path=${schema}` } }); // see src/db/client.ts
     try {
       await migrate(drizzle(c), { migrationsFolder: dir, migrationsSchema: `drizzle_${schema}` });
     } finally {

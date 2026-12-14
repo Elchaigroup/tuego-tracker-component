@@ -49,7 +49,14 @@ function Pager({ page, pages, href, t }: { page: number; pages: number; href: (p
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const values: EnquiryFilterValues = Object.fromEntries(KEYS.map((k) => [k, typeof sp[k] === "string" && sp[k] ? sp[k] : undefined]));
-  const { db } = await brandDb();
+  const { db, brandId } = await brandDb();
+  if (sp.form === "pilot_application" || sp.form === "buyer_request") {
+    if (brandId !== "nfc") {
+      const { t } = await getT();
+      return <p className="banner">{t("Select NFC in the brand menu to open this enquiry queue.")}</p>;
+    }
+    values.form = sp.form;
+  }
   const [total, campaigns, { t }] = await Promise.all([countEnquiries(db, values), listCampaignValues(db), getT()]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const asked = Number(typeof sp.page === "string" ? sp.page : 1);
@@ -85,7 +92,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
   return (
     <div>
       <h1>{t("Enquiries")}</h1>
-      <EnquiryFilters values={values} campaigns={campaigns} action="/enquiries" t={t} />
+      <EnquiryFilters values={values} campaigns={campaigns} forms={brandId === "nfc" ? ["pilot_application", "buyer_request"] : undefined} action="/enquiries" t={t} />
       {removed && (
         <p className="banner tt-banner-actions">
           {t("Enquiry removed from the list. It is kept as a test message and no longer counts in reports.")}{" "}

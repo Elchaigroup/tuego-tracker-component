@@ -120,7 +120,7 @@ Without `--yes` it only reports how many it would delete. The command keeps manu
 
 ## Deploying to Vercel (alternative)
 
-1. **Postgres.** Create a database (Neon through the Vercel Marketplace is simplest; Supabase or RDS also work). Copy the pooled connection string.
+1. **Postgres.** Create a database (Neon through the Vercel Marketplace is simplest; Supabase or RDS also work). Copy the **direct** (unpooled) connection string, e.g. Neon's `DATABASE_URL_UNPOOLED`, and set it as `DATABASE_URL`: each brand's schema is chosen per connection, which a pooled address refuses.
 2. **Migrate** from your machine against it: `DATABASE_URL=… pnpm db:migrate`. Repeat after every schema change, before deploying the code that needs it.
 3. **Site key.** `DATABASE_URL=… pnpm --filter @tuego/web site:create --slug tuego.ai --name "TUEGO marketing site" --origin https://www.tuego.ai --origin https://tuego.ai` prints `NEXT_PUBLIC_TRACKER_SITE_KEY`.
 4. **Vercel project.** Import the repository, set **Root Directory** to `apps/web` (Vercel detects the pnpm workspace and installs from the root), Node.js 24. Because the repo pins pnpm 12 through `packageManager`, add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` so Vercel uses that exact pnpm.

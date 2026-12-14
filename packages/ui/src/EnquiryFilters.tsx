@@ -1,4 +1,4 @@
-import { CITIES, COMPANY_SIZES, FOLLOW_UP_STATES, LABELS, QUALIFICATION_STATUSES, WORKFLOWS } from "@tuego/core";
+import { CITIES, COMPANY_SIZES, FOLLOW_UP_STATES, LABELS, QUALIFICATION_STATUSES, WORKFLOWS, type EnquiryForm } from "@tuego/core";
 import { englishT, type Translate } from "./i18n";
 
 export interface EnquiryFilterValues {
@@ -7,6 +7,7 @@ export interface EnquiryFilterValues {
   from?: string;
   to?: string;
   campaign?: string;
+  form?: EnquiryForm;
   status?: string;
   followUp?: string;
   city?: string;
@@ -20,13 +21,14 @@ export interface EnquiryFiltersProps {
   values: EnquiryFilterValues;
   /** utm_campaign values to offer. */
   campaigns: string[];
+  forms?: readonly EnquiryForm[];
   /** Form action URL. The form submits with GET, so it works without client JavaScript. */
   action?: string;
   t?: Translate;
 }
 
 /** A plain GET form: filters live in the URL, which keeps them shareable and framework-agnostic. */
-export function EnquiryFilters({ values, campaigns, action = "", t = englishT }: EnquiryFiltersProps) {
+export function EnquiryFilters({ values, campaigns, forms, action = "", t = englishT }: EnquiryFiltersProps) {
   return (
     <form method="get" action={action} className="tt-filters">
       <label>
@@ -42,6 +44,7 @@ export function EnquiryFilters({ values, campaigns, action = "", t = englishT }:
         <input type="date" name="to" defaultValue={values.to ?? ""} />
       </label>
       <Select name="campaign" label={t("Campaign")} value={values.campaign} options={campaigns.map((c) => [c, c])} extra={[["__none", t("(no campaign)")]]} allLabel={t("All")} />
+      {forms && <Select name="form" label={t("Request type")} value={values.form} options={forms.map((f) => [f, t(LABELS.form[f])])} allLabel={t("All")} />}
       <Select name="status" label={t("Status")} value={values.status} options={QUALIFICATION_STATUSES.map((s) => [s, t(LABELS.status[s])])} allLabel={t("All")} />
       <Select name="followUp" label={t("Follow-up")} value={values.followUp} options={FOLLOW_UP_STATES.map((s) => [s, t(LABELS.followUp[s])])} allLabel={t("All")} />
       <Select name="city" label={t("City")} value={values.city} options={CITIES.map((c) => [c, t(LABELS.city[c])])} allLabel={t("All")} />
