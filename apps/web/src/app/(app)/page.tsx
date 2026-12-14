@@ -53,9 +53,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const { locale, t } = await getT();
 
   const { db, brandId } = await brandDb();
-  const [data, before, series, seriesBefore, leads, newest, jobs] = await Promise.all([
+  const [data, series, seriesBefore, leads, newest, jobs] = await Promise.all([
     loadDashboard(db, range, { includeUndeliveredAds: true }),
-    loadDashboard(db, prev),
     loadDailySeries(db, range),
     loadDailySeries(db, prev),
     listRecentLeads(db, range, tab),
@@ -63,9 +62,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
-  // The cards show the chosen period's totals; each change compares two windows of complete days (changeWindows), and
-  // its tooltip names them with both values.
-  const basis = await changeBasis(db, brandId, range, before, series);
+  // The cards show the chosen period's totals; each badge shows growth since launch (growthWindows), and its tooltip
+  // gives the total since launch and the launch day's figure.
+  const basis = await changeBasis(db, brandId, range);
   const now = basis.now ?? data;
   const then = basis.then ?? data;
   const { delta, note, line: changeLine } = changeWords(basis, range, t, locale);

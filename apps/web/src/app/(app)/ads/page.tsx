@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { PeriodControls, PRESETS } from "@/components/PeriodControls";
 import { PlatformCard } from "@/components/PlatformCard";
-import { changeBasis, lastDays, loadDailySeries, loadDashboard, previousRange } from "@/server/reporting";
+import { changeBasis, lastDays, loadDailySeries, loadDashboard } from "@/server/reporting";
 import { changeWords } from "@/lib/change-notes";
 import { recentJobs } from "@/server/sync-service";
 
@@ -106,19 +106,17 @@ export default async function PaidAdsPage({ searchParams }: { searchParams: Prom
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;
   const custom = Boolean(isDate(sp.from) && isDate(sp.to));
   const range = custom ? { from: sp.from!, to: sp.to! } : lastDays(days);
-  const prev = previousRange(range);
 
   const { db, brandId: brand } = await brandDb();
-  const [data, before, series, jobs] = await Promise.all([
+  const [data, series, jobs] = await Promise.all([
     loadDashboard(db, range, { includeUndeliveredAds: true, brand }),
-    loadDashboard(db, prev, { brand }),
     loadDailySeries(db, range, brand),
     recentJobs(db, 1),
   ]);
   const lastSync = jobs[0]?.finishedAt ?? jobs[0]?.startedAt ?? null;
-  // The cards show the chosen period's totals; each change compares two windows of complete days (changeWindows), and
-  // its tooltip names them with both values.
-  const basis = await changeBasis(db, brand, range, before, series);
+  // The cards show the chosen period's totals; each badge shows growth since launch (growthWindows), and its tooltip
+  // gives the total since launch and the launch day's figure.
+  const basis = await changeBasis(db, brand, range);
   const now = basis.now ?? data;
   const then = basis.then ?? data;
   const { delta, note, line: changeLine } = changeWords(basis, range, t, locale);

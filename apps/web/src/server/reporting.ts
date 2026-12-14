@@ -216,10 +216,6 @@ export function previousRange(range: DateRange): DateRange {
   return { from: isoDate(new Date(from - days * 86400_000)), to: isoDate(new Date(from - 86400_000)) };
 }
 
-/** Nothing at all in a period: no spend, impressions, enquiries or site traffic. */
-export function isEmptyPeriod(d: DashboardData): boolean {
-  return d.report.totals.spend === 0 && d.report.totals.impressions === 0 && d.allEnquiries === 0 && !d.report.hasTraffic;
-}
 
 export interface DailySeries {
   dates: string[];
@@ -321,52 +317,38 @@ async function deliverySpans(db: Db): Promise<Map<string, { first: string; last:
 }
 
 
-const shiftDay = (d: string, n: number) => isoDate(new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000));
+/** The brand's launch day: its first day with ad spend or impressions. Null before any ad has run. */
+export async function launchDay(db: Db): Promise<string | null> {
+  const [row] = await db
+    .select({ day: sql<string | null>`min(${adInsightsDaily.date})` })
+    .from(adInsightsDaily)
+    .where(and(eq(adInsightsDaily.isSample, false), sql`(${adInsightsDaily.spend} > 0 or ${adInsightsDaily.impressions} > 0)`));
+  return row?.day ? String(row.day).slice(0, 10) : null;
+}
 
-/** The two windows a change badge compares: complete Dubai days, equal length. */
+/** What the change badges compare: growth since launch, the same for every brand. */
 export interface ChangeWindows {
+  /** From the launch day to the end of the chosen period: the total to date. */
   current: DateRange;
+  /** The launch day alone: what the growth is measured from. */
   previous: DateRange;
-  /** The brand's first day of ads, when it launched inside the chosen period and the windows count from there. */
-  launch: string | null;
-  /** The chosen period runs into today, which is left out of the comparison until it ends. */
-  todayLeftOut: boolean;
+  launch: string;
 }
 
 /**
- * Which days a change compares, the same for every brand. The cards' totals always cover the whole chosen period; the
- * change compares complete days only (today, still running, is left out) in two windows of equal length:
- * - the chosen period's complete days against the same number of days just before them;
- * - for a brand that launched inside the chosen period (nothing ran before it), its complete days since launch,
- *   split in two equal halves, the later against the earlier (with an odd count, the launch day sits out).
- * `reason` says why there is nothing to compare.
+ * Growth since launch, the same for every brand and every company added later: each badge compares the total from the
+ * brand's launch day (its first day with ads) to the end of the chosen period with the launch day's own figure. The
+ * cards themselves keep the chosen period's totals. `reason` says why there is nothing to compare.
  */
-export function changeWindows(range: DateRange, series: DailySeries, earlierEmpty: boolean, today: string): ChangeWindows | { reason: "today_only" | "too_few_days"; launch: string | null } {
-  const yesterday = shiftDay(today, -1);
-  const todayLeftOut = range.to >= today;
-  const end = todayLeftOut ? yesterday : range.to;
-  if (end < range.from) return { reason: "today_only", launch: null };
-  if (!earlierEmpty) {
-    const current = { from: range.from, to: end };
-    return { current, previous: previousRange(current), launch: null, todayLeftOut };
-  }
-  const first = series.dates.findIndex((d, i) => d <= end && (series.spend[i]! > 0 || series.impressions[i]! > 0));
-  const launch = first >= 0 ? series.dates[first]! : null;
-  if (!launch) return { reason: "too_few_days", launch: null };
-  const days = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${launch}T00:00:00Z`)) / 86_400_000) + 1;
-  const k = Math.floor(days / 2);
-  if (k < 1) return { reason: "too_few_days", launch };
-  return {
-    current: { from: shiftDay(end, -(k - 1)), to: end },
-    previous: { from: shiftDay(end, -(2 * k - 1)), to: shiftDay(end, -k) },
-    launch,
-    todayLeftOut,
-  };
+export function growthWindows(range: DateRange, launch: string | null): ChangeWindows | { reason: "no_ads_yet" | "before_launch"; launch: string | null } {
+  if (!launch) return { reason: "no_ads_yet", launch: null };
+  if (range.to < launch) return { reason: "before_launch", launch };
+  return { current: { from: launch, to: range.to }, previous: { from: launch, to: launch }, launch };
 }
 
-/** The figures each change badge compares: the windows' dashboards, or why there are none. */
-export async function changeBasis(db: Db, brand: BrandId, range: DateRange, before: DashboardData, series: DailySeries, today = dubaiDate(new Date())) {
-  const w = changeWindows(range, series, isEmptyPeriod(before), today);
+/** The figures each change badge compares: the total since launch and the launch day, or why there are none. */
+export async function changeBasis(db: Db, brand: BrandId, range: DateRange) {
+  const w = growthWindows(range, await launchDay(db));
   if ("reason" in w) return { windows: null, why: w, now: null, then: null } as const;
   const [now, then] = await Promise.all([loadDashboard(db, w.current, { brand }), loadDashboard(db, w.previous, { brand })]);
   return { windows: w, why: null, now, then } as const;
