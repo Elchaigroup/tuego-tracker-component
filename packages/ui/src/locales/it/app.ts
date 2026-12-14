@@ -121,4 +121,5 @@ export const APP: Dictionary = {
   "badges: growth since launch on {launch}, each figure from its first recorded day (total to date against that day)": "indicatori: crescita dal lancio del {launch}, ogni dato dal suo primo giorno registrato (totale ad oggi rispetto a quel giorno)",
   "Since first recorded {since}: {curValue} · first day {launch}: {prevValue}": "Dal primo dato {since}: {curValue} · primo giorno {launch}: {prevValue}",
   "nothing recorded yet to measure growth from": "non c'è ancora nulla da cui misurare la crescita",
+  "Nothing recorded yet, so there is no growth to show.": "Non c'è ancora nulla di registrato, quindi non c'è crescita da mostrare.",
 };

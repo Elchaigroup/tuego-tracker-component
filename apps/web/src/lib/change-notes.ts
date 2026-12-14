@@ -29,6 +29,7 @@ export function changeWords(basis: Basis, range: Range, t: Translate, locale: st
    */
   const note = (format: (v: number) => string, current: number | null, previous: number | null, figure?: Figure, platform?: Platform): string => {
     if (!w) return why!;
+    if (!current) return t("Nothing recorded yet, so there is no growth to show.");
     const start = (figure && basis.startOf(figure, platform)) || w.launch;
     const both = t(start === w.launch ? "Since launch {since}: {curValue} · launch day {launch}: {prevValue}" : "Since first recorded {since}: {curValue} · first day {launch}: {prevValue}", {
       since: span({ from: start, to: w.current.to }),

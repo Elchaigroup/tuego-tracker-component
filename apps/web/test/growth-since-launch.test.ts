@@ -29,6 +29,7 @@ describe("growth since launch, the same for every brand", () => {
     expect(w.delta(19364, 999)).toBeCloseTo(18.383, 3);
     expect(w.note(fmt, 19364, 999)).toBe("Since launch 11 Dec – 14 Dec: 19,364 · launch day 11 Dec: 999");
     expect(w.note(fmt, 4, 0)).toBe("Since launch 11 Dec – 14 Dec: 4 · launch day 11 Dec: 0 · nothing recorded yet to measure growth from");
+    expect(w.note(fmt, 0, 0, "qualifiedContacts")).toBe("Nothing recorded yet, so there is no growth to show.");
     expect(w.line).toBe("Totals: 15 Nov – 14 Dec · badges: growth since launch on 11 Dec, each figure from its first recorded day (total to date against that day) · hover a badge for both values · Dubai enquiry dates");
   });
 
