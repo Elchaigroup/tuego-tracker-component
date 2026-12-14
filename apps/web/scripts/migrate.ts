@@ -31,7 +31,7 @@ for (const brand of BRANDS) {
   const admin = postgres(url, { max: 1 });
   await admin.unsafe(`create schema if not exists "${brand.schema}"`);
   await admin.end();
-  const c = postgres(url, { max: 1, connection: { search_path: brand.schema } });
+  const c = postgres(url, { max: 1, connection: { options: `-c search_path=${brand.schema}` } }); // see src/db/client.ts
   await migrate(drizzle(c), { migrationsFolder: dir, migrationsSchema: `drizzle_${brand.schema}` });
   await c.end();
   rmSync(dir, { recursive: true, force: true });
