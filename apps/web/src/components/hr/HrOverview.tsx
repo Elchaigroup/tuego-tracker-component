@@ -47,7 +47,7 @@ export async function HrOverview({ search }: { search: HrOverviewSearch }) {
   const today = dubaiDay();
   const custom = isDate(search.from) && isDate(search.to);
   // The start is today at the latest, the end the start or later and not after today.
-  const picked = custom ? clampRange(search.from! > today ? today : search.from!, search.to! > today ? today : search.to!, today) : null;
+  const picked = custom ? clampRange(search.from!, search.to!, today) : null;
   const wanted = PRESETS.find((d) => String(d) === search.days) ?? 30;
   const preset = lastDubaiDays(wanted);
   // A very long custom period is cut to its latest year.
@@ -123,7 +123,7 @@ export async function HrOverview({ search }: { search: HrOverviewSearch }) {
         {PRESETS.map((d) => (
           <Link key={d} href={`/?days=${d}`} className={`hr-btn sm ${!custom && d === wanted ? "" : "white"}`} aria-current={!custom && d === wanted ? "true" : undefined}>{d} days</Link>
         ))}
-        <DateRangeInputs key={`${range.from}:${range.to}`} className="hr-in hr-date" from={range.from} to={range.to} today={today} toMax={today} fromLabel="From" toLabel="To" />
+        <DateRangeInputs key={`${range.from}:${range.to}`} className="hr-in hr-date" from={range.from} to={range.to} today={today} fromLabel="From" toLabel="To" />
         <button className="hr-btn sm white" type="submit">Apply</button>
         <span className="hr-mut">Compared with {short(prev.from)} – {short(prev.to)}</span>
       </form>

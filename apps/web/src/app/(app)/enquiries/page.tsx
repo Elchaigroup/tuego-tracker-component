@@ -50,9 +50,10 @@ function Pager({ page, pages, href, t }: { page: number; pages: number; href: (p
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const values: EnquiryFilterValues = Object.fromEntries(KEYS.map((k) => [k, typeof sp[k] === "string" && sp[k] ? sp[k] : undefined]));
-  // Same limits as the date pickers: the start is today at the latest, the end the start or later.
+  // Same limits as the date pickers: both dates are today at the latest, the end the start or later.
   const today = lastDays(1).to;
   if (values.from && values.from > today) values.from = today;
+  if (values.to && values.to > today) values.to = today;
   if (values.from && values.to && values.to < values.from) values.to = values.from;
   const { db } = await brandDb();
   const [total, campaigns, { t }] = await Promise.all([countEnquiries(db, values), listCampaignValues(db), getT()]);
