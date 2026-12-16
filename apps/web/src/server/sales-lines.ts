@@ -67,8 +67,10 @@ export async function salesLines(db: Db, range: DateRange): Promise<{ lines: Sal
     .from(salesLineDays)
     .where(and(gte(salesLineDays.date, range.from), lte(salesLineDays.date, range.to)));
   rows.sort((a, b) => a.date.localeCompare(b.date));
+  // Once TUEGO's own numbers are in the range, sample rows are left out, so no line shows twice.
+  const shown = rows.some((r) => !r.isSample) ? rows.filter((r) => !r.isSample) : rows;
   const byLine = new Map<string, SalesLine>();
-  for (const r of rows) {
+  for (const r of shown) {
     let l = byLine.get(r.outreachId);
     if (!l) {
       l = { outreachId: r.outreachId, name: r.outreachName, order: r.lineOrder, leads: 0, drafts: 0, sent: 0, replies: {}, repliesTotal: 0, qualified: 0, walkthroughs: 0, verifications: 0, credits: 0, creditsPerQualified: null, origins: [] };
@@ -105,7 +107,7 @@ export async function salesLines(db: Db, range: DateRange): Promise<{ lines: Sal
     l.origins.sort((a, b) => b.leads - a.leads || utms(a).localeCompare(utms(b)));
   }
   lines.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name) || a.outreachId.localeCompare(b.outreachId));
-  return { lines, hasSampleData: rows.some((r) => r.isSample) };
+  return { lines, hasSampleData: shown.some((r) => r.isSample) };
 }
 
 export type SalesTotals = Pick<SalesLine, "leads" | "drafts" | "sent" | "repliesTotal" | "qualified" | "walkthroughs" | "verifications" | "credits" | "creditsPerQualified">;

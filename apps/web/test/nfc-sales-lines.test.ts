@@ -48,12 +48,12 @@ describe("NFC Sales lines", () => {
         verifications: 1,
         credits: 2,
       },
-      { date: "2026-12-11", ...line("out-a", "NFC 1 · Outbound UAE dealers"), leads: 5, drafts: 4, sent: 3, replies: { stop: 1 }, credits: 7, isSample: true },
+      { date: "2026-12-11", ...line("out-a", "NFC 1 · Outbound UAE dealers"), leads: 5, drafts: 4, sent: 3, replies: { stop: 1 }, credits: 7 },
       { date: "2026-12-12", ...line("out-a", "NFC 1 · Outbound UAE dealers"), leads: 9, drafts: 9, sent: 9 },
       { date: "2026-12-10", ...line("out-z", "Pilot without a number"), leads: 1 },
     ]);
     const { lines, hasSampleData } = await salesLines(nfc.db, { from: "2026-12-10", to: "2026-12-11" });
-    expect(hasSampleData).toBe(true);
+    expect(hasSampleData).toBe(false);
     expect(lines.map((l) => l.outreachId)).toEqual(["out-a", "out-b", "out-z"]);
     expect(lines[0]).toMatchObject({ name: "NFC 1 · Outbound UAE dealers", order: 1, leads: 5, drafts: 4, sent: 3, replies: { stop: 1 }, repliesTotal: 1, qualified: 0, credits: 7, creditsPerQualified: null, origins: [] });
     expect(lines[1]).toMatchObject({ leads: 5, drafts: 4, sent: 3, replies: { interested: 2, car_to_assess: 1 }, repliesTotal: 3, qualified: 2, walkthroughs: 1, verifications: 1, credits: 6, creditsPerQualified: 3 });
@@ -65,6 +65,20 @@ describe("NFC Sales lines", () => {
     ]);
     expect(salesTotals(lines)).toMatchObject({ leads: 11, qualified: 2, credits: 13, creditsPerQualified: 6.5 });
     expect(await salesLines(nfc.db, { from: "2026-12-13", to: "2026-12-14" })).toEqual({ lines: [], hasSampleData: false });
+  });
+
+  it("leaves sample rows out once TUEGO's own numbers are in the period, so no line shows twice", async () => {
+    await nfc.db.insert(salesLineDays).values([
+      { date: "2026-12-10", ...line("sample-nfc-1", "NFC 1 · Outbound UAE dealers"), leads: 4, isSample: true },
+      { date: "2026-12-10", ...line("sample-nfc-2", "NFC 2 · Inbound dealer applications"), leads: 3, isSample: true },
+    ]);
+    const sampleOnly = await salesLines(nfc.db, { from: "2026-12-10", to: "2026-12-10" });
+    expect(sampleOnly.hasSampleData).toBe(true);
+    expect(sampleOnly.lines.map((l) => l.outreachId)).toEqual(["sample-nfc-1", "sample-nfc-2"]);
+    await nfc.db.insert(salesLineDays).values({ date: "2026-12-10", ...line("out-a", "NFC 1 · Outbound UAE dealers"), leads: 2 });
+    const synced = await salesLines(nfc.db, { from: "2026-12-10", to: "2026-12-10" });
+    expect(synced).toMatchObject({ hasSampleData: false, lines: [{ outreachId: "out-a", leads: 2 }] });
+    expect(synced.lines).toHaveLength(1);
   });
 
   it("counts a reply category it does not know in Other, not only in the total", async () => {
@@ -122,7 +136,11 @@ describe("TUEGO Sales sync", () => {
     drafts: 4,
     sent: 3,
     replies: { interested: 1 },
-    origins: [{ utm_source: "meta", utm_medium: "paid_social", utm_campaign: "nfc_pilot", utm_content: "a1", leads: 2 }],
+    origins: [
+      { utm_source: "meta", utm_medium: "paid_social", utm_campaign: "nfc_pilot", utm_content: "a1", leads: 2 },
+      // Leads a search or a list found carry no UTMs: not stored as an origin.
+      { utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null, leads: 3 },
+    ],
     qualified: 1,
     walkthroughs: 1,
     verifications: 0,
@@ -191,9 +209,26 @@ describe("TUEGO Sales sync", () => {
     expect(s.calls).toEqual([]);
   });
 
+  it("sends the key only over https and never follows a redirect", async () => {
+    vi.stubEnv(URL_SETTING, "http://tuego.example/api/sales/numbers");
+    const plain = stub(200, { time_zone: "Asia/Dubai", days: [] });
+    expect(await syncTuegoSales(nfc.db, "nfc", range, "cron", undefined, plain.fetcher)).toMatchObject({ status: "failed", error: "TUEGO's numbers address must use https" });
+    expect(plain.calls).toEqual([]);
+    vi.stubEnv(URL_SETTING, "https://tuego.example/api/sales/numbers");
+    let redirect: RequestRedirect | undefined;
+    const seen = (async (_input: URL | RequestInfo, init?: RequestInit) => {
+      redirect = init?.redirect;
+      return new Response(JSON.stringify({ time_zone: "Asia/Dubai", days: [] }), { status: 200 });
+    }) as typeof fetch;
+    await syncTuegoSales(nfc.db, "nfc", range, "cron", undefined, seen);
+    expect(redirect).toBe("error");
+  });
+
   it("asks for the last days and today, never more than TUEGO's 92", () => {
     const now = new Date("2026-12-16T10:00:00Z");
     expect(salesSyncRange(7, now)).toEqual({ from: "2026-12-09", to: "2026-12-16" });
+    // 21:00 UTC is already the next day in Dubai, where TUEGO and the page count days.
+    expect(salesSyncRange(7, new Date("2026-12-16T21:00:00Z"))).toEqual({ from: "2026-12-10", to: "2026-12-17" });
     const long = salesSyncRange(500, now);
     expect((Date.parse(long.to) - Date.parse(long.from)) / 86_400_000 + 1).toBe(92);
     expect(formatPerQualified(null)).toBe("—");

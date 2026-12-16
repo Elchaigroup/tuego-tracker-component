@@ -148,7 +148,7 @@ NFC's **Sales** tab (NFC brand only) reads table `sales_line_days` in NFC's sche
 
 While either is unset the sync is recorded as skipped and the page keeps whatever it has (locally the seed's sample rows, labelled "Sample data").
 
-**Request:** `GET {NFC_TUEGO_SALES_NUMBERS_URL}?from=YYYY-MM-DD&to=YYYY-MM-DD` with header `X-Numbers-Key`. Inclusive range of at most 92 days, in the organisation's own dates. The tracker asks for the last `SYNC_LOOKBACK_DAYS` days (default 7) and today (UTC dates), so TUEGO's restatements of recent days are pulled again.
+**Request:** `GET {NFC_TUEGO_SALES_NUMBERS_URL}?from=YYYY-MM-DD&to=YYYY-MM-DD` with header `X-Numbers-Key`. Inclusive range of at most 92 days, in the organisation's own dates. The tracker asks for the last `SYNC_LOOKBACK_DAYS` days (default 7) and today (Dubai dates, as the page counts them), over https only and without following a redirect, so TUEGO's restatements of recent days are pulled again.
 
 **Answer 200:**
 

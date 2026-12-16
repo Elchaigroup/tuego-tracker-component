@@ -4,6 +4,7 @@ import type { DateRange, JobRecord, JobTrigger } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { jobs, salesLineDays } from "@/db/schema";
 import { brandById, brandEnv, type BrandId } from "@/lib/brands";
+import { dubaiDate } from "./report-calendar";
 import { lineOrderFromName } from "./sales-lines";
 
 // The TUEGO Sales sync: the tracker pulls NFC's Sales numbers from TUEGO (docs/ingest-contract.md, "NFC Sales lines").
@@ -45,9 +46,9 @@ const REFUSED: Record<number, string> = {
   422: "TUEGO refused the date range (422)",
 };
 
-/** The days to pull: the last `days` days and today, in UTC dates, at most TUEGO's 92. */
+/** The days to pull: the last `days` days and today, in Dubai dates as TUEGO and the page count them, at most TUEGO's 92. */
 export function salesSyncRange(days: number, today = new Date()): DateRange {
-  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  const end = new Date(`${dubaiDate(today)}T00:00:00Z`);
   const start = new Date(end);
   start.setUTCDate(end.getUTCDate() - Math.min(Math.max(days, 0), 91));
   return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
@@ -71,9 +72,10 @@ export async function syncTuegoSales(db: Db, brand: BrandId, range: DateRange, t
   if (!url || !key) return finish("skipped", null, `${prefix}TUEGO_SALES_NUMBERS_URL or ${prefix}TUEGO_SALES_NUMBERS_KEY is not set`);
   try {
     const target = new URL(url);
+    if (target.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(target.hostname)) return finish("failed", null, "TUEGO's numbers address must use https");
     target.searchParams.set("from", range.from);
     target.searchParams.set("to", range.to);
-    const res = await fetcher(target, { headers: { "X-Numbers-Key": key, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    const res = await fetcher(target, { headers: { "X-Numbers-Key": key, Accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000) });
     if (!res.ok) return finish("failed", null, REFUSED[res.status] ?? `TUEGO answered ${res.status}`);
     const parsed = answer.safeParse(await res.json());
     if (!parsed.success) return finish("failed", null, `TUEGO's answer is not in the expected shape: ${parsed.error.issues[0]?.path.join(".") ?? ""} ${parsed.error.issues[0]?.message ?? ""}`.trim());
@@ -87,7 +89,7 @@ export async function syncTuegoSales(db: Db, brand: BrandId, range: DateRange, t
       drafts: d.drafts,
       sent: d.sent,
       replies: d.replies,
-      origins: d.origins.map((o) => ({ utmSource: o.utm_source, utmMedium: o.utm_medium, utmCampaign: o.utm_campaign, utmContent: o.utm_content, leads: o.leads })),
+      origins: d.origins.filter((o) => o.utm_source || o.utm_medium || o.utm_campaign || o.utm_content).map((o) => ({ utmSource: o.utm_source, utmMedium: o.utm_medium, utmCampaign: o.utm_campaign, utmContent: o.utm_content, leads: o.leads })),
       qualified: d.qualified,
       walkthroughs: d.walkthroughs,
       verifications: d.verifications,
