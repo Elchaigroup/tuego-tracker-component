@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { eq, inArray } from "drizzle-orm";
 import { CITIES, COMPANY_SIZES, WORKFLOWS, isoDate, type QualificationStatus } from "@tuego/core";
 import { getDb } from "../src/db/client";
+import { BUILT_IN_BRANDS } from "../src/lib/brands";
 import { adCampaigns, adCreatives, adInsightsDaily, auditLog, contacts, enquiries, salesLineDays, sites, siteTrafficDaily } from "../src/db/schema";
 import { ingestEnquiry } from "../src/server/ingest";
 
@@ -12,7 +13,8 @@ import { ingestEnquiry } from "../src/server/ingest";
 
 const { values } = parseArgs({ options: { clear: { type: "boolean", default: false }, days: { type: "string", default: "60" } } });
 const db = getDb();
-const nfc = getDb("nfc");
+// NFC's Sales lines, only where NFC is a brand (not on the HR tracker, whose unknown brands fall back to its own).
+const nfc = BUILT_IN_BRANDS.some((b) => b.id === "nfc") ? getDb("nfc") : null;
 
 const SAMPLE_SITE = { slug: "sample.local", name: "Sample site (local development)", siteKey: "tsk_sample_local_dev", allowedOrigins: ["http://localhost:3000", "http://localhost:3210"] };
 
@@ -27,7 +29,7 @@ async function clear() {
   await db.delete(siteTrafficDaily).where(eq(siteTrafficDaily.isSample, true));
   await db.delete(adCreatives).where(eq(adCreatives.isSample, true));
   await db.delete(adCampaigns).where(eq(adCampaigns.isSample, true));
-  await nfc.delete(salesLineDays).where(eq(salesLineDays.isSample, true));
+  await nfc?.delete(salesLineDays).where(eq(salesLineDays.isSample, true));
   const [site] = await db.select().from(sites).where(eq(sites.slug, SAMPLE_SITE.slug));
   if (site) {
     const left = await db.select({ id: enquiries.id }).from(enquiries).where(eq(enquiries.siteId, site.id)).limit(1);
@@ -211,7 +213,7 @@ async function main() {
       salesRows.push({ date, line, lineName, leads, drafts, sent, replies, origins, isSample: true });
     }
   }
-  await nfc.insert(salesLineDays).values(salesRows).onConflictDoNothing();
+  await nfc?.insert(salesLineDays).values(salesRows).onConflictDoNothing();
 
   console.log(`Sample data added: ${campaigns.length} campaigns, ${made} enquiries over ${days} days.`);
   console.log(`NFC sample Sales lines added: ${lineNames.length} lines over ${days} days (brand NFC, Sales tab).`);
