@@ -134,6 +134,13 @@
       "when": 1797419772983,
       "tag": "0018_sales_line_days",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797423411630,
+      "tag": "0019_sales_line_outreaches",
+      "breakpoints": true
     }
   ]
 }

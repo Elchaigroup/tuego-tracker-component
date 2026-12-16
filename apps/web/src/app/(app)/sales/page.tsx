@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatInt } from "@tuego/ui";
+import { formatInt, NFC_QUALIFICATION } from "@tuego/ui";
 import { brandDb } from "@/lib/brand";
 import { getT } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
 import { lastDays } from "@/server/reporting";
-import { REPLY_SORT_LABELS, REPLY_SORTS, salesLines } from "@/server/sales-lines";
+import { formatPerQualified, REPLY_SORT_LABELS, REPLY_SORTS, salesLines, salesTotals } from "@/server/sales-lines";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -14,22 +14,19 @@ export async function generateMetadata() {
 
 const PRESETS = [7, 30, 90] as const;
 
-/** What NFC's executive approver asked the tracker to show that TUEGO Sales does not record yet. */
-const NOT_RECORDED = [
-  ["Qualified dealers", "TUEGO Sales does not mark a lead qualified yet."],
-  ["Walkthroughs booked", "TUEGO Sales does not record a walkthrough yet; a reply sorted “Has a car to assess now” goes to a person to arrange one."],
-  ["Business verifications started", "No system records a dealer's business verification yet."],
-  ["Cost per qualified dealer", "Needs qualified dealers and a cost per line, neither recorded yet."],
+/** Per line: the counts TUEGO sends, in the order the table shows them. */
+const COLUMNS = [
+  ["leads", "Leads"],
+  ["drafts", "Drafts"],
+  ["sent", "Sent by a person"],
+  ["repliesTotal", "Replies"],
+  ["qualified", "Qualified dealers"],
+  ["walkthroughs", "Walkthroughs held"],
+  ["verifications", "Business verifications started"],
+  ["credits", "Apollo credits"],
 ] as const;
 
-/** The NFC criterion for a qualified dealer (executive approver, 15 Dec 2026). */
-const CHECKLIST = [
-  "A UAE premium or collector car dealership.",
-  "A relevant commercial contact at the dealership.",
-  "An ageing car or an expiring local offer raises priority, but is not required.",
-] as const;
-
-/** NFC's Sales lines: per line, leads, drafts, sends and replies by category, with the leads' line of origin. NFC only. */
+/** NFC's Sales lines, pulled from TUEGO: per line, leads to verifications, Apollo credits per qualified dealer, replies by category and the leads' line of origin. NFC only. */
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   await requireUser();
   const { brandId, db } = await brandDb();
@@ -40,7 +37,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const range = lastDays(days);
   const { lines, hasSampleData } = await salesLines(db, range);
   const sorts = REPLY_SORTS.filter((s) => lines.some((l) => l.replies[s]));
-  const total = (pick: (l: (typeof lines)[number]) => number) => formatInt(lines.reduce((n, l) => n + pick(l), 0));
+  const totals = salesTotals(lines);
   const [sampleBefore, sampleAfter] = t("This period includes synthetic records from the seed script. Run {cmd} to remove them.").split("{cmd}");
 
   return (
@@ -72,44 +69,44 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       <section className="tt-card">
         <h3 className="tt-h3">{t("Lines")}</h3>
         {lines.length === 0 ? (
-          <p className="tt-empty">{t("No Sales figures in this period. TUEGO Sales sends them once its feed is connected.")}</p>
+          <p className="tt-empty">{t("No Sales figures in this period. The tracker pulls them from TUEGO at every sync once the TUEGO Sales connection is set.")}</p>
         ) : (
           <div className="tt-table-wrap">
             <table className="tt-table tt-num-table">
               <thead>
                 <tr>
                   <th>{t("Line")}</th>
-                  <th>{t("Leads")}</th>
-                  <th>{t("Drafts")}</th>
-                  <th>{t("Sent by a person")}</th>
-                  <th>{t("Replies")}</th>
+                  {COLUMNS.map(([k, label]) => (
+                    <th key={k}>{t(label)}</th>
+                  ))}
+                  <th>{t("Apollo credits per qualified dealer")}</th>
                 </tr>
               </thead>
               <tbody>
                 {lines.map((l) => (
-                  <tr key={l.line}>
+                  <tr key={l.outreachId}>
                     <td>{l.name}</td>
-                    <td>{formatInt(l.leads)}</td>
-                    <td>{formatInt(l.drafts)}</td>
-                    <td>{formatInt(l.sent)}</td>
-                    <td>{formatInt(l.repliesTotal)}</td>
+                    {COLUMNS.map(([k]) => (
+                      <td key={k}>{formatInt(l[k])}</td>
+                    ))}
+                    <td>{formatPerQualified(l.creditsPerQualified)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th>{t("Total")}</th>
-                  <th>{total((l) => l.leads)}</th>
-                  <th>{total((l) => l.drafts)}</th>
-                  <th>{total((l) => l.sent)}</th>
-                  <th>{total((l) => l.repliesTotal)}</th>
+                  {COLUMNS.map(([k]) => (
+                    <th key={k}>{formatInt(totals[k])}</th>
+                  ))}
+                  <th>{formatPerQualified(totals.creditsPerQualified)}</th>
                 </tr>
               </tfoot>
             </table>
           </div>
         )}
         <p className="tt-sub">
-          {t("Leads: companies a search or list found, or applications kept, for the line. Drafts: first emails placed in the mailbox. Sent by a person: those a person sent.")}
+          {t("Leads: companies a search or list found, or applications kept, for the line. Drafts: first emails placed in the mailbox. Sent by a person: those a person sent. Qualified dealers meet NFC's checklist below. Apollo credits per qualified dealer: the line's Apollo credits divided by its qualified dealers (— when none qualified).")}
         </p>
       </section>
 
@@ -130,7 +127,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
               </thead>
               <tbody>
                 {lines.map((l) => (
-                  <tr key={l.line}>
+                  <tr key={l.outreachId}>
                     <td>{l.name}</td>
                     {sorts.map((s) => (
                       <td key={s}>{formatInt(l.replies[s] ?? 0)}</td>
@@ -163,7 +160,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
               <tbody>
                 {lines.flatMap((l) =>
                   l.origins.map((o) => (
-                    <tr key={`${l.line}|${o.utmSource}|${o.utmMedium}|${o.utmCampaign}|${o.utmContent}`}>
+                    <tr key={`${l.outreachId}|${o.utmSource}|${o.utmMedium}|${o.utmCampaign}|${o.utmContent}`}>
                       <td>{l.name}</td>
                       <td>{o.utmSource || "–"}</td>
                       <td>{o.utmMedium || "–"}</td>
@@ -181,21 +178,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       </section>
 
       <section className="tt-card">
-        <h3 className="tt-h3">{t("Not recorded yet")}</h3>
-        <ul>
-          {NOT_RECORDED.map(([name, why]) => (
-            <li key={name}>
-              <strong>{t(name)}</strong>: {t(why)}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="tt-card">
         <h3 className="tt-h3">{t("NFC checklist")}</h3>
         <p className="tt-sub">{t("What makes a qualified dealer:")}</p>
         <ul className="tt-checklist">
-          {CHECKLIST.map((item) => (
+          {NFC_QUALIFICATION.checklist.map((item) => (
             <li key={item}>{t(item)}</li>
           ))}
         </ul>

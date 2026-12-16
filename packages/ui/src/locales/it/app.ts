@@ -122,10 +122,12 @@ export const APP: Dictionary = {
   Drafts: "Bozze",
   "Sent by a person": "Inviate da una persona",
   Replies: "Risposte",
-  "No Sales figures in this period. TUEGO Sales sends them once its feed is connected.":
-    "Nessun dato di vendita in questo periodo. TUEGO Sales li invia quando il suo flusso è collegato.",
-  "Leads: companies a search or list found, or applications kept, for the line. Drafts: first emails placed in the mailbox. Sent by a person: those a person sent.":
-    "Lead: aziende trovate da una ricerca o da un elenco, o candidature tenute, per la linea. Bozze: prime email messe nella casella di posta. Inviate da una persona: quelle che una persona ha inviato.",
+  "No Sales figures in this period. The tracker pulls them from TUEGO at every sync once the TUEGO Sales connection is set.":
+    "Nessun dato di vendita in questo periodo. Il tracker li scarica da TUEGO a ogni sincronizzazione quando il collegamento a TUEGO Sales è impostato.",
+  "Leads: companies a search or list found, or applications kept, for the line. Drafts: first emails placed in the mailbox. Sent by a person: those a person sent. Qualified dealers meet NFC's checklist below. Apollo credits per qualified dealer: the line's Apollo credits divided by its qualified dealers (— when none qualified).":
+    "Lead: aziende trovate da una ricerca o da un elenco, o candidature tenute, per la linea. Bozze: prime email messe nella casella di posta. Inviate da una persona: quelle che una persona ha inviato. I concessionari qualificati soddisfano la checklist NFC qui sotto. Crediti Apollo per concessionario qualificato: i crediti Apollo della linea divisi per i suoi concessionari qualificati (— se nessuno è qualificato).",
+  "Apollo credits": "Crediti Apollo",
+  "Apollo credits per qualified dealer": "Crediti Apollo per concessionario qualificato",
   "Replies by category": "Risposte per categoria",
   "No replies in this period.": "Nessuna risposta in questo periodo.",
   Interested: "Interessato",
@@ -142,20 +144,8 @@ export const APP: Dictionary = {
   "No leads with UTMs in this period.": "Nessun lead con UTM in questo periodo.",
   "Every lead belongs to the line it came from. Dealer applications (line 2) carry the UTMs of the campaign they came from; leads a search or list found carry none.":
     "Ogni lead appartiene alla linea da cui proviene. Le candidature dei concessionari (linea 2) hanno gli UTM della campagna da cui provengono; i lead trovati da una ricerca o da un elenco non ne hanno.",
-  "Not recorded yet": "Non ancora registrato",
   "Qualified dealers": "Concessionari qualificati",
-  "TUEGO Sales does not mark a lead qualified yet.": "TUEGO Sales non segna ancora un lead come qualificato.",
-  "Walkthroughs booked": "Dimostrazioni prenotate",
-  "TUEGO Sales does not record a walkthrough yet; a reply sorted “Has a car to assess now” goes to a person to arrange one.":
-    "TUEGO Sales non registra ancora una dimostrazione; una risposta classificata “Ha ora un'auto da valutare” passa a una persona che la organizza.",
   "Business verifications started": "Verifiche aziendali avviate",
-  "No system records a dealer's business verification yet.": "Nessun sistema registra ancora la verifica aziendale di un concessionario.",
-  "Cost per qualified dealer": "Costo per concessionario qualificato",
-  "Needs qualified dealers and a cost per line, neither recorded yet.": "Richiede i concessionari qualificati e un costo per linea, entrambi non ancora registrati.",
   "NFC checklist": "Checklist NFC",
   "What makes a qualified dealer:": "Cosa rende qualificato un concessionario:",
-  "A UAE premium or collector car dealership.": "Un concessionario negli EAU di auto premium o da collezione.",
-  "A relevant commercial contact at the dealership.": "Un contatto commerciale pertinente presso il concessionario.",
-  "An ageing car or an expiring local offer raises priority, but is not required.":
-    "Un'auto in stock da tempo o un'offerta locale in scadenza aumenta la priorità, ma non è richiesta.",
 };

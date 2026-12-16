@@ -179,7 +179,7 @@ async function main() {
   made++;
   await db.update(contacts).set({ isSample: true }).where(inArray(contacts.id, db.select({ id: enquiries.contactId }).from(enquiries).where(eq(enquiries.isSample, true))));
 
-  // NFC's seven Sales lines (names as configured in TUEGO), with synthetic counts. Lines 1 and 2 are on; 3 to 7 are off,
+  // NFC's seven Sales lines (names as configured in TUEGO, sample outreach ids), with synthetic counts. Lines 1 and 2 are on; 3 to 7 are off,
   // so they count nothing. Line 2's leads are dealer applications carrying their campaign's UTMs.
   const lineNames = [
     "NFC 1 · Outbound UAE dealers", "NFC 2 · Inbound dealer applications", "NFC 3 · Buyer requests", "NFC 4 · Buyer matched to a car",
@@ -210,7 +210,14 @@ async function main() {
           left -= n;
         }
       }
-      salesRows.push({ date, line, lineName, leads, drafts, sent, replies, origins, isSample: true });
+      // Of the replies, some dealers qualify; some of those hold a walkthrough and start a business verification.
+      // Apollo credits: line 1 spends about one per lead found.
+      const replied = Object.values(replies).reduce((n, v) => n + v, 0);
+      const qualified = Math.min(replied, Math.floor(replied * rand() * 0.8));
+      const walkthroughs = Math.min(qualified, Math.floor(qualified * rand()));
+      const verifications = Math.min(walkthroughs, Math.floor(walkthroughs * rand()));
+      const credits = line === 1 ? leads + Math.floor(rand() * 2) : 0;
+      salesRows.push({ date, outreachId: `sample-nfc-${line}`, outreachName: lineName, lineOrder: line, leads, drafts, sent, replies, origins, qualified, walkthroughs, verifications, credits, isSample: true });
     }
   }
   await nfc?.insert(salesLineDays).values(salesRows).onConflictDoNothing();
