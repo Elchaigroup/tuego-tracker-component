@@ -2,16 +2,17 @@ import { parseArgs } from "node:util";
 import { eq, inArray } from "drizzle-orm";
 import { CITIES, COMPANY_SIZES, WORKFLOWS, isoDate, type QualificationStatus } from "@tuego/core";
 import { getDb } from "../src/db/client";
-import { adCampaigns, adCreatives, adInsightsDaily, auditLog, contacts, enquiries, sites, siteTrafficDaily } from "../src/db/schema";
+import { adCampaigns, adCreatives, adInsightsDaily, auditLog, contacts, enquiries, salesLineDays, sites, siteTrafficDaily } from "../src/db/schema";
 import { ingestEnquiry } from "../src/server/ingest";
 
-// SAMPLE DATA. Synthetic enquiries, campaigns and spend for local development and demos.
-// Every row is flagged is_sample and the people are fictional (Sample Person NN, example.com).
+// SAMPLE DATA. Synthetic enquiries, campaigns and spend for local development and demos, and NFC's Sales lines (in
+// NFC's schema). Every row is flagged is_sample and the people are fictional (Sample Person NN, example.com).
 //   pnpm db:seed            add sample data (replaces earlier sample data)
 //   pnpm db:seed --clear    remove all sample data
 
 const { values } = parseArgs({ options: { clear: { type: "boolean", default: false }, days: { type: "string", default: "60" } } });
 const db = getDb();
+const nfc = getDb("nfc");
 
 const SAMPLE_SITE = { slug: "sample.local", name: "Sample site (local development)", siteKey: "tsk_sample_local_dev", allowedOrigins: ["http://localhost:3000", "http://localhost:3210"] };
 
@@ -26,6 +27,7 @@ async function clear() {
   await db.delete(siteTrafficDaily).where(eq(siteTrafficDaily.isSample, true));
   await db.delete(adCreatives).where(eq(adCreatives.isSample, true));
   await db.delete(adCampaigns).where(eq(adCampaigns.isSample, true));
+  await nfc.delete(salesLineDays).where(eq(salesLineDays.isSample, true));
   const [site] = await db.select().from(sites).where(eq(sites.slug, SAMPLE_SITE.slug));
   if (site) {
     const left = await db.select({ id: enquiries.id }).from(enquiries).where(eq(enquiries.siteId, site.id)).limit(1);
@@ -175,7 +177,44 @@ async function main() {
   made++;
   await db.update(contacts).set({ isSample: true }).where(inArray(contacts.id, db.select({ id: enquiries.contactId }).from(enquiries).where(eq(enquiries.isSample, true))));
 
+  // NFC's seven Sales lines (names as configured in TUEGO), with synthetic counts. Lines 1 and 2 are on; 3 to 7 are off,
+  // so they count nothing. Line 2's leads are dealer applications carrying their campaign's UTMs.
+  const lineNames = [
+    "NFC 1 · Outbound UAE dealers", "NFC 2 · Inbound dealer applications", "NFC 3 · Buyer requests", "NFC 4 · Buyer matched to a car",
+    "NFC 5 · Private owners of rare cars", "NFC 6 · Partners", "NFC 7 · Other markets (Saudi first)",
+  ];
+  const sampleOrigins = [
+    { utmSource: "meta", utmMedium: "paid_social", utmCampaign: "sample_nfc_dealer_pilot", utmContent: "sample_a1" },
+    { utmSource: "tiktok", utmMedium: "paid_social", utmCampaign: "sample_nfc_dealer_pilot", utmContent: "sample_b1" },
+  ];
+  const sortsFor = (line: number) =>
+    line === 1 ? ["interested", "question", "not_now", "stop", "out_of_office", "wrong_person", "car_to_assess", "selling_a_car", "buyer", "unsorted"] : ["interested", "question", "car_to_assess", "not_now", "unsorted"];
+  const salesRows = [];
+  for (let d = 1; d <= days; d++) {
+    const date = isoDate(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - d)));
+    for (const [i, lineName] of lineNames.entries()) {
+      const line = i + 1;
+      const leads = line === 1 ? Math.round(2 + rand() * 4) : line === 2 ? Math.floor(rand() * 3) : 0;
+      const drafts = Math.min(leads, Math.round(leads * (0.7 + rand() * 0.3)));
+      const sent = Math.min(drafts, Math.round(drafts * (0.6 + rand() * 0.4)));
+      const replies: Record<string, number> = {};
+      for (let r = 0; r < sent; r++) if (rand() < (line === 2 ? 0.45 : 0.15)) { const s = pick(sortsFor(line)); replies[s] = (replies[s] ?? 0) + 1; }
+      const origins = [];
+      if (line === 2) {
+        let left = leads;
+        for (const o of sampleOrigins) {
+          const n = o === sampleOrigins.at(-1) ? left : Math.round(left * rand());
+          if (n > 0) origins.push({ ...o, leads: n });
+          left -= n;
+        }
+      }
+      salesRows.push({ date, line, lineName, leads, drafts, sent, replies, origins, isSample: true });
+    }
+  }
+  await nfc.insert(salesLineDays).values(salesRows).onConflictDoNothing();
+
   console.log(`Sample data added: ${campaigns.length} campaigns, ${made} enquiries over ${days} days.`);
+  console.log(`NFC sample Sales lines added: ${lineNames.length} lines over ${days} days (brand NFC, Sales tab).`);
   console.log(`Sample site key for local testing: ${SAMPLE_SITE.siteKey} (origins ${SAMPLE_SITE.allowedOrigins.join(", ")})`);
 }
 

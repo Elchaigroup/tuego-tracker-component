@@ -134,3 +134,20 @@ curl -i -X POST "$TRACKER_URL/api/ingest/enquiries" \
 
 - Generate `submission_id` once per submission and reuse it on retries, so a retry never creates a second enquiry.
 - Push the GTM conversion event only after a 200 or 201, with `event_id = submission_id` and no personal fields.
+
+## NFC Sales lines (TUEGO Sales → tracker; feed not built yet)
+
+NFC's **Sales** tab (NFC brand only) reads table `sales_line_days` in NFC's schema: one row per Sales line per day, counts only. No route takes these rows yet; today they come only from the seed script's sample data (`pnpm db:seed`, every row `is_sample`). The next step is a daily feed from TUEGO Sales (NFC organisation) that writes the day's row for each of the seven lines, replacing an earlier row for the same `date` and `line`. It carries no dealer name, email, phone or words.
+
+| Field | Type | Where TUEGO Sales has it (tuego-clone) |
+|---|---|---|
+| `date` | `YYYY-MM-DD` | The organisation's own day, in its time zone, as `read_sales_numbers` counts days. |
+| `line` | 1–7 | The line's number in its name (`campaign.name`, "NFC 1 · Outbound UAE dealers" … "NFC 7 · Other markets (Saudi first)"). |
+| `line_name` | text | `campaign.name`. |
+| `leads` | integer | Leads of the line created that day (`lead.created_at`, `lead.campaign_id`): companies a search or list found, and line-2 applications kept. |
+| `drafts` | integer | First emails placed as drafts in the mailbox that day (`outreach_placement.placed_at`). |
+| `sent` | integer | Of those, first emails a person sent that day (`outreach_placement.sent_at`). |
+| `replies` | object | Leads that first replied that day (`outreach_reply.replied_at`), by the sort of the reply (`outreach_email.sorted_as`: `interested`, `question`, `not_now`, `stop`, `out_of_office`, `wrong_person`, `other`, `car_to_assess`, `selling_a_car`, `buyer`), `unsorted` when not sorted yet. |
+| `origins` | array | Line of origin: for leads that came with UTMs (line-2 applications, `sales_application.utm_source`, `utm_medium`, `utm_campaign`, `utm_content`), one entry per set of UTMs with its number of `leads`. Empty strings for a missing UTM. |
+
+Not recorded in TUEGO Sales yet, so the page says "Not recorded yet" and the table has no field for them: qualified dealers, walkthroughs booked, business verifications started, and cost per qualified dealer (it needs qualified dealers and a cost per line).

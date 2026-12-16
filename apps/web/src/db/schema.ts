@@ -400,3 +400,37 @@ export const agentQuestions = pgTable(
   },
   (t) => [index("agent_questions_created_idx").on(t.createdAt)],
 );
+
+/** What a lead came with from one origin: the four UTMs of a line-2 application, and how many leads came that way. */
+export interface SalesLineOrigin {
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  utmContent: string;
+  leads: number;
+}
+
+/**
+ * One NFC Sales line on one day, as TUEGO Sales counts it (docs/ingest-contract.md, "NFC Sales lines").
+ * Counts only, never a dealer's name, email or words. Read by the Sales page of the NFC brand.
+ */
+export const salesLineDays = pgTable(
+  "sales_line_days",
+  {
+    date: date("date", { mode: "string" }).notNull(),
+    /** The line's number, 1 to 7 ("NFC 1 · Outbound UAE dealers" is 1). */
+    line: integer("line").notNull(),
+    lineName: text("line_name").notNull(),
+    leads: integer("leads").notNull().default(0),
+    drafts: integer("drafts").notNull().default(0),
+    /** First emails a person sent from the drafts. */
+    sent: integer("sent").notNull().default(0),
+    /** Leads that first replied that day, by how the reply was sorted ("unsorted" when not sorted yet). */
+    replies: jsonb("replies").notNull().default({}).$type<Record<string, number>>(),
+    /** The leads' line of origin: their UTMs, where the lead came with them (line 2 applications). */
+    origins: jsonb("origins").notNull().default([]).$type<SalesLineOrigin[]>(),
+    isSample: boolean("is_sample").notNull().default(false),
+    receivedAt: ts("received_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.date, t.line] })],
+);
