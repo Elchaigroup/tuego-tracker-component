@@ -11,6 +11,7 @@ const INT = "#,##0";
 const DEC = "#,##0.00";
 const PCT = "0.00%";
 const DATE = "yyyy-mm-dd";
+const TEXT = "@";
 
 type Cell = string | number | Date | null;
 
@@ -51,6 +52,19 @@ function styleHeader(row: ExcelJS.Row) {
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF4" } };
     c.alignment = { vertical: "middle", wrapText: false };
     c.border = { bottom: { style: "thin", color: { argb: "FFB0B8C0" } } };
+  });
+}
+
+// Some text comes from outside the team: utm tags on links anyone can share, and campaign and creative names from the
+// ad platforms. A value starting with one of these characters could be read as a formula. ExcelJS writes every string as
+// a string cell, which Excel does not evaluate on opening; the Text format also keeps it text if someone edits the cell,
+// and shows the value unchanged, so "+971 50 123 4567" still reads exactly that. Numbers are not touched. Applied only
+// here, at the export: the stored data stays as it is. (A leading apostrophe would show in the cell, so it is not used.)
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+function keepAsText(row: ExcelJS.Row) {
+  row.eachCell((c) => {
+    if (typeof c.value === "string" && FORMULA_START.test(c.value)) c.numFmt = TEXT;
   });
 }
 
@@ -463,6 +477,8 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     row.getCell(1).font = { bold: true };
   });
   about.getColumn(2).alignment = { wrapText: true, vertical: "top" };
+
+  for (const ws of wb.worksheets) ws.eachRow(keepAsText);
 
   const out = await wb.xlsx.writeBuffer();
   return Buffer.from(out as ArrayBuffer);

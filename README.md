@@ -135,7 +135,7 @@ Without `--yes` it only reports how many it would delete. The command keeps manu
 **Export** (on Overview and Paid ads, for the period on screen) offers, in English or Italian:
 
 - **PDF report**: an in-depth A4 report: summary with computed key findings, benchmark status, funnel, platforms, campaigns, creatives, daily trend, GA4 traffic, enquiry quality by every dimension, and definitions. `GET /api/export/pdf?from=YYYY-MM-DD&to=YYYY-MM-DD&lang=en|it`. The server prints `/report` with headless Chromium (installed in the Docker image; `CHROMIUM_PATH` overrides the binary) through a signed link valid for two minutes; at most two PDFs render at once.
-- **Excel workbook**: every number in 10 sheets (summary, platforms, campaigns, creatives, daily, raw ad rows, raw GA4 rows, enquiry quality, definitions) with real number cells, frozen headers and filters. `GET /api/export/xlsx?…` with the same parameters.
+- **Excel workbook**: every number in 10 sheets (summary, platforms, campaigns, creatives, daily, raw ad rows, raw GA4 rows, enquiry quality, definitions) with real number cells, frozen headers and filters. Text that starts with =, +, -, @, a tab or a carriage return (ad tags, campaign or creative names) is written as plain text in the Text format, never as a formula. `GET /api/export/xlsx?…` with the same parameters.
 - **Open report in browser**: `/report?…`, with a print button.
 
 Both contain aggregates only: no names, emails, phone numbers or free text from enquiries, so they can be shared.
