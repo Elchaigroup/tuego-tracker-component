@@ -227,6 +227,82 @@ describe("Excel workbook export", () => {
   });
 });
 
+describe("Excel workbook export: text that could read as a formula", () => {
+  // Campaign and creative names come from the ad platforms; utm tags come from links anyone can share.
+  const hostile = {
+    equals: "=HYPERLINK(\"https://example.com\",\"Open\")",
+    plus: "+1+1",
+    minus: "-2+3",
+    at: "@SUM(1,1)",
+    tab: "\t=1+1",
+    carriageReturn: "\r=1+1",
+    phone: "+971 50 123 4567",
+  };
+  const campaign = data.report.campaigns[0]!;
+  const tagged: ReportData = {
+    ...data,
+    report: {
+      ...data.report,
+      campaigns: [{
+        ...campaign,
+        campaignName: hostile.equals,
+        utmCampaign: hostile.plus,
+        creatives: [{ ...campaign.creatives[0]!, creativeName: hostile.at, utmContent: hostile.phone }],
+      }],
+    },
+    rawTraffic: [{ ...data.rawTraffic[0]!, utmCampaign: hostile.minus, utmSource: hostile.tab, utmMedium: hostile.carriageReturn, utmContent: hostile.phone }],
+  };
+
+  const cell = (ws: ExcelJS.Worksheet, header: string) => ws.getRow(2).getCell(headers(ws).indexOf(header) + 1);
+
+  const expectPlainText = (c: ExcelJS.Cell, text: string) => {
+    expect(c.value).toBe(text);
+    expect(c.type).toBe(ExcelJS.ValueType.String);
+    expect(c.formula).toBeUndefined();
+    expect(c.numFmt).toBe("@");
+  };
+
+  it("writes each of =, +, -, @, tab and carriage return as plain text", async () => {
+    const wb = await load(await buildWorkbook(tagged, englishT, "en"));
+    const campaigns = wb.getWorksheet("Campaigns")!;
+    expectPlainText(cell(campaigns, "Campaign name"), hostile.equals);
+    expectPlainText(cell(campaigns, "utm_campaign"), hostile.plus);
+    const creatives = wb.getWorksheet("Creatives")!;
+    expectPlainText(cell(creatives, "Creative name"), hostile.at);
+    const traffic = wb.getWorksheet("Site traffic (raw)")!;
+    expectPlainText(cell(traffic, "utm_campaign"), hostile.minus);
+    expectPlainText(cell(traffic, "utm_source"), hostile.tab);
+    // XML reads a raw carriage return back as a line feed; this was so before the Text format too. Either way it stays text.
+    expectPlainText(cell(traffic, "utm_medium"), "\n=1+1");
+  });
+
+  it("keeps an international phone number exactly as it is, as text", async () => {
+    const wb = await load(await buildWorkbook(tagged, englishT, "en"));
+    expectPlainText(cell(wb.getWorksheet("Creatives")!, "utm_content"), "+971 50 123 4567");
+    expectPlainText(cell(wb.getWorksheet("Site traffic (raw)")!, "utm_content"), "+971 50 123 4567");
+  });
+
+  it("leaves normal text and numbers as they were", async () => {
+    const wb = await load(await buildWorkbook(tagged, englishT, "en"));
+    const campaigns = wb.getWorksheet("Campaigns")!;
+    const platform = cell(campaigns, "Platform");
+    expect(platform.value).toBe("LinkedIn");
+    expect(platform.numFmt).toBeUndefined();
+    const spend = cell(campaigns, "Spend (AED)");
+    expect(spend.value).toBe(1234.5);
+    expect(spend.type).toBe(ExcelJS.ValueType.Number);
+    expect(spend.numFmt).toBe("#,##0.00");
+    const sessions = cell(wb.getWorksheet("Site traffic (raw)")!, "Sessions");
+    expect(sessions.value).toBe(300);
+    expect(sessions.numFmt).toBe("#,##0");
+  });
+
+  it("writes no formula anywhere in the workbook", async () => {
+    const wb = await load(await buildWorkbook(tagged, englishT, "en"));
+    for (const ws of wb.worksheets) ws.eachRow((row) => row.eachCell((c) => expect(c.type).not.toBe(ExcelJS.ValueType.Formula)));
+  });
+});
+
 it("shows CAV registrations independently of Meta and keeps unavailable metrics blank", async () => {
   const old = data.report.campaigns[0]!;
   const campaign = { ...old, key: "meta:gcc", platform: "meta" as const, campaignId: "gcc" };
