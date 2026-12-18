@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { AuditLog, EnquiryTable, EnquiryReview, formatDateTime } from "@tuego/ui";
+import { AuditLog, EnquiryTable, EnquiryReview, NFC_QUALIFICATION, formatDateTime } from "@tuego/ui";
 import { enquiries } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
@@ -29,7 +29,7 @@ const NOTICES: Record<string, string> = {
 export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const user = await requireUser();
-  const { db } = await brandDb();
+  const { db, brandId } = await brandDb();
   const [data, reviewers, { t }] = await Promise.all([getEnquiry(db, id), listReviewers(getDb()), getT()]);
   if (!data) notFound();
   const { enquiry, siblings, audit, campaign, canRestoreTest } = data;
@@ -51,6 +51,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         testStatusAction={!enquiry.test || canRestoreTest ? setEnquiryTestStatusAction : undefined}
         notice={notice && NOTICES[notice] ? t(NOTICES[notice]) : null}
         campaign={campaign}
+        criteria={brandId === "nfc" ? NFC_QUALIFICATION : undefined}
         t={t}
       />
       {siblings.length > 0 && (

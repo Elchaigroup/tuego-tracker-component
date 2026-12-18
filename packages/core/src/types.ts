@@ -160,7 +160,7 @@ export interface Review {
   agreedNextStep: string | null;
   /** The contact's role in the buying decision. */
   decisionRole: DecisionRole;
-  /** Whether the workflow they described fits TUEGO. */
+  /** Whether the workflow they described fits TUEGO; on NFC enquiries, whether the dealer meets NFC's criteria. */
   workflowFit: WorkflowFit;
   reviewedAt?: string | null;
 }
