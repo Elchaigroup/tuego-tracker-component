@@ -165,6 +165,27 @@ describe("EnquiryReview", () => {
     expect(screen.getByText("Un concessionario negli EAU di auto premium o da collezione.")).toBeTruthy();
     expect(screen.getByRole("option", { name: "Soddisfa i criteri di NFC" })).toBeTruthy();
   });
+
+  it("shows Unassigned on a record with no reviewer and the saved reviewer on an assigned one", () => {
+    const enquiry: Enquiry = {
+      id: "r1", submissionId: "s4", contactId: "c4", submittedAt: "2026-12-21T08:00:00Z", receivedAt: "2026-12-21T08:00:00Z",
+      site: "nfcars.ai", form: "walkthrough", fullName: "QA Dealer", workEmail: "qa@dealer.example", company: "QA Motors", role: null,
+      city: null, companySize: null, workflow: null, attribution: {}, consentAnalytics: false, consentMarketing: false, isSpam: false, repeatContact: false,
+      review: { status: "new", reviewer: null, reason: null, salesConversationHeld: false, agreedNextStep: null, decisionRole: "unknown", workflowFit: "unknown" },
+    };
+    const reviewers = [{ email: "a@elchaigroup.com", name: "Reviewer A" }, { email: "b@elchaigroup.com", name: null }];
+    render(<EnquiryReview enquiry={enquiry} reviewers={reviewers} />);
+    expect((screen.getByRole("combobox", { name: "Reviewer" }) as HTMLSelectElement).value).toBe("");
+    expect((screen.getByRole("option", { name: "Unassigned" }) as HTMLOptionElement).selected).toBe(true);
+    cleanup();
+
+    render(<EnquiryReview enquiry={{ ...enquiry, review: { ...enquiry.review, reviewer: "b@elchaigroup.com" } }} reviewers={reviewers} />);
+    expect((screen.getByRole("combobox", { name: "Reviewer" }) as HTMLSelectElement).value).toBe("b@elchaigroup.com");
+    cleanup();
+
+    render(<EnquiryReview enquiry={enquiry} reviewers={reviewers} t={translatorFor("it")} />);
+    expect((screen.getByRole("option", { name: "Non assegnato" }) as HTMLOptionElement).selected).toBe(true);
+  });
 });
 
 describe("CampaignStatusBadge", () => {
