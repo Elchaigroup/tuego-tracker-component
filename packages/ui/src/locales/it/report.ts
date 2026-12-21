@@ -146,7 +146,6 @@ export const REPORT: Dictionary = {
   "Meta website registrations": "Registrazioni sito attribuite da Meta",
   "Meta returned more outbound clicks than clicks (all). Those metrics are shown as supplied.": "Meta riporta più clic in uscita che clic (tutti). Le due metriche sono riportate come fornite da Meta.",
   "Console accounts are unique by Dubai day and attributed by their captured first-touch tags. Meta website registrations are reported separately and use Meta attribution.": "Gli account unici della console sono conteggiati per giorno di Dubai e attribuiti con i tag di primo contatto disponibili. Le registrazioni attribuite da Meta sono esposte separatamente.",
-  "Ad spend reported by Google Ads and Meta for the period, in the account currency.": "Spesa comunicata da Google Ads e Meta per il periodo, nella valuta dell’account.",
   "Talk to sales (console)": "Talk to sales (console)",
   "Confirmed Stripe top-ups": "Ricariche Stripe confermate",
   "Delivered GPU orders": "Ordini GPU consegnati",
