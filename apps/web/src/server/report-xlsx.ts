@@ -384,7 +384,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
   // 10. Definitions
   const definitions: [string, string][] = [
     ...(isCav ? [[t("Historical tracker reference"), t("The historical reference is not an approved target.")] as [string, string]] : []),
-    [t("Spend"), isCav ? t("Ad spend reported by Google Ads and Meta for the period, in the account currency.") : t("Ad spend reported by LinkedIn, Google Ads and Meta for the period, in the account currency.")],
+    [t("Spend"), t("Ad spend reported by LinkedIn, Google Ads and Meta for the period, in the account currency.")],
     [t("Impressions"), t("Times an ad was shown, as reported by each platform.")],
     [t("Clicks"), t("Clicks on an ad, as reported by each platform.")],
     ["CTR", t("Click-through rate: clicks ÷ impressions.")],
@@ -419,7 +419,7 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
   );
 
   // 1. About, filled in now that every sheet exists.
-  const syncSources = [...new Set([...SYNC_SOURCES, ...Object.keys(data.lastSync)])].filter((source) => !isCav || source !== "linkedin");
+  const syncSources = [...new Set([...SYNC_SOURCES, ...Object.keys(data.lastSync)])];
   const aboutRows: [string, string][] = [
     [t("Period"), `${data.range.from} – ${data.range.to}`],
     [t("Comparison period"), `${data.previousRange.from} – ${data.previousRange.to}`],
