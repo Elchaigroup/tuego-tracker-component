@@ -28,7 +28,7 @@ const NOTICES: Record<string, string> = {
 
 export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
-  const user = await requireUser();
+  await requireUser();
   const { db, brandId } = await brandDb();
   const [data, reviewers, { t }] = await Promise.all([getEnquiry(db, id), listReviewers(getDb()), getT()]);
   if (!data) notFound();
@@ -45,7 +45,6 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
       <EnquiryReview
         enquiry={enquiry}
         reviewers={reviewers.filter((r) => r.active || r.email === enquiry.review.reviewer).map((r) => ({ email: r.email, name: r.name }))}
-        defaultReviewer={user.email}
         action={saveReviewAction}
         followUpAction={saveFollowUpAction}
         testStatusAction={!enquiry.test || canRestoreTest ? setEnquiryTestStatusAction : undefined}

@@ -46,8 +46,6 @@ export const NFC_QUALIFICATION: QualificationCriteria = {
 export interface EnquiryReviewProps {
   enquiry: Enquiry;
   reviewers: ReviewerOption[];
-  /** Pre-selected reviewer when the enquiry has none yet, typically the signed-in user. */
-  defaultReviewer?: string;
   /**
    * Called with the form's FormData on save. Works with React 19 form actions (including server actions).
    * Field names: enquiryId, reviewer, status, reason, salesConversationHeld ("on" when ticked), agreedNextStep,
@@ -69,7 +67,7 @@ export interface EnquiryReviewProps {
 }
 
 /** The detail view for one enquiry with the reviewer's qualification fields. */
-export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, testStatusAction, followUpAction, readOnly, notice, campaign, criteria = TUEGO_QUALIFICATION, t = englishT }: EnquiryReviewProps) {
+export function EnquiryReview({ enquiry: e, reviewers, action, testStatusAction, followUpAction, readOnly, notice, campaign, criteria = TUEGO_QUALIFICATION, t = englishT }: EnquiryReviewProps) {
   const r = e.review;
   const a = e.attribution;
   const f = e.followUp;
@@ -234,7 +232,7 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
           <fieldset disabled={readOnly}>
             <label>
               {t("Reviewer")}
-              <select name="reviewer" defaultValue={r.reviewer ?? defaultReviewer ?? ""}>
+              <select name="reviewer" defaultValue={r.reviewer ?? ""}>
                 <option value="">{t("Unassigned")}</option>
                 {reviewers.map((rv) => (
                   <option key={rv.email} value={rv.email}>
