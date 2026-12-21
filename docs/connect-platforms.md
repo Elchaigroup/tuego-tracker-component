@@ -172,6 +172,20 @@ impressions, clicks, conversions, video plays). TUEGO's advertiser is Elchai_knd
 TikTok's access token does not expire; it lasts until the advertiser removes the app's access, after which Connect
 has to be done again. Daily reports are read in 30-day windows.
 
+## 7. TUEGO Sales (NFC only): numbers key
+
+NFC's Sales tab is filled from TUEGO, not from an ad platform: every sync pulls the NFC organisation's Sales numbers
+(counts per outreach per day, no personal data) from TUEGO's numbers endpoint. Contract: docs/ingest-contract.md,
+"NFC Sales lines".
+
+1. **In TUEGO:** set a numbers key for the NFC organisation.
+2. **Server settings** (secret store only, e.g. `deploy/set-secret.sh NAME` on the server or a Vercel environment
+   variable marked Sensitive): `NFC_TUEGO_SALES_NUMBERS_URL` = `{TUEGO product origin}/api/sales/numbers` and
+   `NFC_TUEGO_SALES_NUMBERS_KEY` = the key. The key is sent as `X-Numbers-Key` and never logged.
+3. **Check:** switch to NFC, **Sync all now**; **Settings → Recent sync jobs** shows a `sales_sync` / `tuego_sales` run.
+   `succeeded` with its rows; `failed` with the reason (401 wrong key, 404 no key set in TUEGO, 422 bad range);
+   `skipped` while either setting is unset.
+
 ## Personal data
 
 - Scopes are read-only. The tracker does not create audiences, upload conversions or send any enquiry field to LinkedIn, Google or Meta.

@@ -8,8 +8,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("report excludes LinkedIn and maps the Search alias only for CAV", () => {
-  expect(includesReportSource("cav", "linkedin")).toBe(false);
+test("report includes LinkedIn for every brand and maps the Search alias only for CAV", () => {
+  expect(includesReportSource("cav", "linkedin")).toBe(true);
   expect(includesReportSource("cav", "ga4")).toBe(true);
   expect(includesReportSource("tuego", "linkedin")).toBe(true);
   expect(reportCampaignAliases("cav", "google_ads", "24557033648")).toEqual(["cav_rental_search_us"]);

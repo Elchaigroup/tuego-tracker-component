@@ -99,6 +99,8 @@ export const UI: Dictionary = {
   // Center AI Vision GPU capacity request
   "GPU request": "Richiesta GPU",
   Walkthrough: "Dimostrazione",
+  "Select NFC in the brand menu to open this enquiry queue.": "Seleziona NFC nel menu dei brand per aprire questa coda di richieste.",
+  "Request type": "Tipo di richiesta",
   "Dealer application": "Candidatura concessionario",
   "Buyer request": "Richiesta acquirente",
   Request: "Richiesta",
@@ -239,6 +241,14 @@ export const UI: Dictionary = {
   "Check the company size.": "Verifica la dimensione aziendale.",
   "Establish the contact's role in the decision.": "Stabilisci il ruolo del contatto nella decisione.",
   "Decide whether the workflow fits TUEGO.": "Valuta se il flusso di lavoro è adatto a TUEGO.",
+  "A UAE premium or collector-car dealership.": "Un concessionario negli EAU di auto premium o da collezione.",
+  "A relevant commercial contact at the dealership.": "Un contatto commerciale pertinente presso il concessionario.",
+  "A car that has been sitting in stock or a local offer nearing expiry increases priority. Neither is a requirement.":
+    "Un'auto ferma in stock o un'offerta locale in scadenza aumenta la priorità. Nessuna delle due è un requisito.",
+  "NFC's criteria": "Criteri di NFC",
+  "Meets NFC's criteria": "Soddisfa i criteri di NFC",
+  "Partly meets them": "Li soddisfa in parte",
+  "Does not meet them": "Non li soddisfa",
   "Role in the decision": "Ruolo nella decisione",
   "Workflow fit": "Adeguatezza del flusso di lavoro",
   "Qualification status": "Stato di qualificazione",

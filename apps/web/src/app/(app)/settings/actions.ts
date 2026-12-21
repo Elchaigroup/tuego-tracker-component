@@ -15,6 +15,7 @@ import { setCampaignUtm } from "@/server/reporting";
 import { addReviewer, setReviewerActive } from "@/server/reviewers";
 import { syncAnalytics } from "@/server/analytics";
 import { syncRange } from "@/server/sync-range";
+import { salesSyncRange, syncTuegoSales, TUEGO_SALES_BRANDS } from "@/server/tuego-sales";
 import { DbSyncService } from "@/server/sync-service";
 
 const platform = z.enum(PLATFORMS);
@@ -53,7 +54,7 @@ export async function syncNowAction(fd: FormData) {
   done(`synced=${p}&job=${job.status}`);
 }
 
-/** Sync every enabled ad platform and GA4 now (the same work as the daily cron). */
+/** Sync every enabled ad platform, GA4 and (NFC) TUEGO Sales now (the same work as the daily cron). */
 const SYNC_RETURN = new Set(["/", "/ads"]);
 
 export async function syncAllAction(fd?: FormData) {
@@ -62,11 +63,13 @@ export async function syncAllAction(fd?: FormData) {
   const range = syncRange(brandId, env.syncLookbackDays());
   const jobs = await new DbSyncService(db, undefined, brandId).syncAll(range, "manual", admin.email);
   jobs.push(await syncAnalytics(db, range, "manual", admin.email, undefined, brandId));
+  if (TUEGO_SALES_BRANDS.includes(brandId)) jobs.push(await syncTuegoSales(db, brandId, salesSyncRange(env.syncLookbackDays()), "manual", admin.email));
   const ok = jobs.filter((j) => j.status === "succeeded").length;
   const back = String(fd?.get("back") ?? "/");
   const to = SYNC_RETURN.has(back) ? back : "/";
   revalidatePath("/");
   revalidatePath("/ads");
+  revalidatePath("/sales");
   redirect(`${to}?synced=${ok}of${jobs.length}`);
 }
 

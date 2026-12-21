@@ -37,7 +37,9 @@ function connect(searchPath?: string): Db {
   const client = postgres(url, {
     max: Number(process.env.DATABASE_POOL_MAX ?? 5),
     prepare: false,
-    ...(searchPath ? { connection: { search_path: searchPath } } : {}),
+    // Sent as `options` (-c search_path=…): plain Postgres takes either form, but Neon ignores a bare search_path,
+    // which would put every brand's rows in `public`. Neon's pooled address refuses it, so use the direct one.
+    ...(searchPath ? { connection: { options: `-c search_path=${searchPath}` } } : {}),
   });
   return drizzle(client, { schema }) as unknown as Db;
 }

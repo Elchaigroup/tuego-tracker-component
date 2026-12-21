@@ -7,6 +7,7 @@ import {
   formatRequest,
   isGpuRequest,
   type Enquiry,
+  type WorkflowFit,
 } from "@tuego/core";
 import { formatDubaiDateTime } from "./format";
 import { englishT, type Translate } from "./i18n";
@@ -17,11 +18,34 @@ export interface ReviewerOption {
   name?: string | null;
 }
 
+/** What the reviewer checks before qualifying an enquiry, and how the fit field reads. */
+export interface QualificationCriteria {
+  checklist: readonly string[];
+  fitLabel: string;
+  fitOptions: Readonly<Record<WorkflowFit, string>>;
+}
+
+/** TUEGO's criteria, the default for every brand. */
+export const TUEGO_QUALIFICATION: QualificationCriteria = {
+  checklist: ["Check the city: Dubai, Abu Dhabi or Other.", "Check the company size.", "Establish the contact's role in the decision.", "Decide whether the workflow fits TUEGO."],
+  fitLabel: "Workflow fit",
+  fitOptions: LABELS.workflowFit,
+};
+
+/** NFC's criteria for a qualified dealer (executive approver, 14 Dec 2026), shown instead of TUEGO's on NFC enquiries. */
+export const NFC_QUALIFICATION: QualificationCriteria = {
+  checklist: [
+    "A UAE premium or collector-car dealership.",
+    "A relevant commercial contact at the dealership.",
+    "A car that has been sitting in stock or a local offer nearing expiry increases priority. Neither is a requirement.",
+  ],
+  fitLabel: "NFC's criteria",
+  fitOptions: { fits: "Meets NFC's criteria", partial: "Partly meets them", no_fit: "Does not meet them", unknown: "Not yet assessed" },
+};
+
 export interface EnquiryReviewProps {
   enquiry: Enquiry;
   reviewers: ReviewerOption[];
-  /** Pre-selected reviewer when the enquiry has none yet, typically the signed-in user. */
-  defaultReviewer?: string;
   /**
    * Called with the form's FormData on save. Works with React 19 form actions (including server actions).
    * Field names: enquiryId, reviewer, status, reason, salesConversationHeld ("on" when ticked), agreedNextStep,
@@ -37,11 +61,13 @@ export interface EnquiryReviewProps {
   notice?: string | null;
   /** The synced campaign this enquiry matched, with its platform status. */
   campaign?: { name: string; status: string | null; platform?: string } | null;
+  /** The brand's qualification criteria; TUEGO's by default. */
+  criteria?: QualificationCriteria;
   t?: Translate;
 }
 
 /** The detail view for one enquiry with the reviewer's qualification fields. */
-export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, testStatusAction, followUpAction, readOnly, notice, campaign, t = englishT }: EnquiryReviewProps) {
+export function EnquiryReview({ enquiry: e, reviewers, action, testStatusAction, followUpAction, readOnly, notice, campaign, criteria = TUEGO_QUALIFICATION, t = englishT }: EnquiryReviewProps) {
   const r = e.review;
   const a = e.attribution;
   const f = e.followUp;
@@ -196,10 +222,9 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
       <section className="tt-card">
         <h3 className="tt-h3">{t("Qualification")}</h3>
         <ul className="tt-checklist">
-          <li>{t("Check the city: Dubai, Abu Dhabi or Other.")}</li>
-          <li>{t("Check the company size.")}</li>
-          <li>{t("Establish the contact's role in the decision.")}</li>
-          <li>{t("Decide whether the workflow fits TUEGO.")}</li>
+          {criteria.checklist.map((item) => (
+            <li key={item}>{t(item)}</li>
+          ))}
         </ul>
         {notice && <p className="tt-notice" role="status">{notice}</p>}
         <form action={action} className="tt-form">
@@ -207,7 +232,7 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
           <fieldset disabled={readOnly}>
             <label>
               {t("Reviewer")}
-              <select name="reviewer" defaultValue={r.reviewer ?? defaultReviewer ?? ""}>
+              <select name="reviewer" defaultValue={r.reviewer ?? ""}>
                 <option value="">{t("Unassigned")}</option>
                 {reviewers.map((rv) => (
                   <option key={rv.email} value={rv.email}>
@@ -227,11 +252,11 @@ export function EnquiryReview({ enquiry: e, reviewers, defaultReviewer, action, 
               </select>
             </label>
             <label>
-              {t("Workflow fit")}
+              {t(criteria.fitLabel)}
               <select name="workflowFit" defaultValue={r.workflowFit}>
                 {WORKFLOW_FITS.map((w) => (
                   <option key={w} value={w}>
-                    {t(LABELS.workflowFit[w])}
+                    {t(criteria.fitOptions[w])}
                   </option>
                 ))}
               </select>

@@ -44,8 +44,8 @@ describe("connection alerts", () => {
     expect(alertsFor("tuego", "TUEGO", [conn("meta", { tokenExpiresAt: "2026-12-13T00:00:00Z" })], now)).toEqual([]);
   });
 
-  it("ignores LinkedIn for CAV, which doesn't report it", () => {
-    expect(alertsFor("cav", "Center AI Vision", [conn("linkedin", { lastError: "token expired" })], now)).toEqual([]);
+  it("asks to reconnect LinkedIn for CAV, which reports it again", () => {
+    expect(alertsFor("cav", "Center AI Vision", [conn("linkedin", { lastError: "token expired" })], now).map((a) => [a.platform, a.kind])).toEqual([["linkedin", "reconnect"]]);
   });
 
   it("warns when a healthy connection's data stops updating, which means the automatic sync has stopped", () => {

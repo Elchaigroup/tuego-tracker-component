@@ -9,6 +9,7 @@ import { pruneCronJobs } from "@/server/connection-alerts";
 import { pruneRateLimits } from "@/server/rate-limit";
 import { syncRange } from "@/server/sync-range";
 import { DbSyncService } from "@/server/sync-service";
+import { salesSyncRange, syncTuegoSales, TUEGO_SALES_BRANDS } from "@/server/tuego-sales";
 
 // The server calls this every 5 minutes (deploy/cron-sync.sh) with "Authorization: Bearer $CRON_SECRET".
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export async function GET(req: Request) {
     const db = getDb(brand.id);
     const jobs = await new DbSyncService(db, undefined, brand.id).syncAll(range, "cron", "vercel-cron");
     jobs.push(await syncAnalytics(db, range, "cron", "vercel-cron", undefined, brand.id));
+    if (TUEGO_SALES_BRANDS.includes(brand.id)) jobs.push(await syncTuegoSales(db, brand.id, salesSyncRange(env.syncLookbackDays()), "cron", "vercel-cron"));
     await pruneRateLimits(db);
     await pruneCronJobs(db);
     out.push(...jobs.map((j) => ({ brand: brand.id, id: j.id, status: j.status, error: j.error, result: j.result })));

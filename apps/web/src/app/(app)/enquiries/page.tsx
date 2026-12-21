@@ -55,7 +55,14 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
   if (values.from && values.from > today) values.from = today;
   if (values.to && values.to > today) values.to = today;
   if (values.from && values.to && values.to < values.from) values.to = values.from;
-  const { db } = await brandDb();
+  const { db, brandId } = await brandDb();
+  if (sp.form === "pilot_application" || sp.form === "buyer_request") {
+    if (brandId !== "nfc") {
+      const { t } = await getT();
+      return <p className="banner">{t("Select NFC in the brand menu to open this enquiry queue.")}</p>;
+    }
+    values.form = sp.form;
+  }
   const [total, campaigns, { t }] = await Promise.all([countEnquiries(db, values), listCampaignValues(db), getT()]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const asked = Number(typeof sp.page === "string" ? sp.page : 1);
@@ -91,7 +98,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
   return (
     <div>
       <h1>{t("Enquiries")}</h1>
-      <EnquiryFilters values={values} campaigns={campaigns} action="/enquiries" today={today} t={t} />
+      <EnquiryFilters values={values} campaigns={campaigns} forms={brandId === "nfc" ? ["pilot_application", "buyer_request"] : undefined} action="/enquiries" today={today} t={t} />
       {removed && (
         <p className="banner tt-banner-actions">
           {t("Enquiry removed from the list. It is kept as a test message and no longer counts in reports.")}{" "}
