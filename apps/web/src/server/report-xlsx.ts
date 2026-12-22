@@ -60,11 +60,18 @@ function styleHeader(row: ExcelJS.Row) {
 // a string cell, which Excel does not evaluate on opening; the Text format also keeps it text if someone edits the cell,
 // and shows the value unchanged, so "+971 50 123 4567" still reads exactly that. Numbers are not touched. Applied only
 // here, at the export: the stored data stays as it is. (A leading apostrophe would show in the cell, so it is not used.)
-const FORMULA_START = /^[=+\-@\t\r]/;
+// Spreadsheets also start a formula after leading spaces or line breaks, and some read the full-width ＝ ＋ － ＠ as
+// the plain ones, so those count too; so does any text that starts with a control character.
+const FORMULA_SIGN = /^\s*[=+\-@\uff1d\uff0b\uff0d\uff20]/u;
+
+function formulaLike(text: string): boolean {
+  const first = text.charCodeAt(0);
+  return first < 0x20 || first === 0x7f || FORMULA_SIGN.test(text);
+}
 
 function keepAsText(row: ExcelJS.Row) {
   row.eachCell((c) => {
-    if (typeof c.value === "string" && FORMULA_START.test(c.value)) c.numFmt = TEXT;
+    if (typeof c.value === "string" && formulaLike(c.value)) c.numFmt = TEXT;
   });
 }
 
