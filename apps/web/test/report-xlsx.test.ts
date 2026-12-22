@@ -297,6 +297,45 @@ describe("Excel workbook export: text that could read as a formula", () => {
     expect(sessions.numFmt).toBe("#,##0");
   });
 
+  it("also writes as plain text a formula after leading spaces or a line break, a full-width sign, or a control character", async () => {
+    const variants = [
+      " =1+1",
+      "  +1+1",
+      "\n=1+1",
+      "\u00a0=1+1",
+      "\u3000-2+3",
+      "\ufeff=1+1",
+      "\uff1dHYPERLINK(\"https://example.com\",\"Open\")",
+      "\uff0b1+1",
+      "\uff0d2+3",
+      "\uff20SUM(1,1)",
+      "\u001f=1+1",
+    ];
+    const rows: ReportData = {
+      ...data,
+      rawTraffic: variants.map((utmSource, i) => ({ ...data.rawTraffic[0]!, utmSource, utmCampaign: `plain ${String(i)}` })),
+    };
+    const wb = await load(await buildWorkbook(rows, englishT, "en"));
+    const traffic = wb.getWorksheet("Site traffic (raw)")!;
+    const column = headers(traffic).indexOf("utm_source") + 1;
+    const written: ExcelJS.Cell[] = [];
+    traffic.eachRow((row, n) => { if (n > 1) written.push(row.getCell(column)); });
+    // A raw control character is not allowed in the file's XML, so only check that it is text, not how it reads back.
+    for (const text of variants.filter((v) => !v.startsWith("\u001f"))) {
+      const c = written.find((w) => w.value === text);
+      expect(c, JSON.stringify(text)).toBeDefined();
+      expectPlainText(c!, text);
+    }
+    for (const c of written) {
+      expect(c.type).toBe(ExcelJS.ValueType.String);
+      expect(c.numFmt).toBe("@");
+    }
+    // Text that only contains a sign later on, or starts with a space before a word, is left as it was.
+    const plain = cell(traffic, "utm_campaign");
+    expect(String(plain.value).startsWith("plain ")).toBe(true);
+    expect(plain.numFmt).toBeUndefined();
+  });
+
   it("writes no formula anywhere in the workbook", async () => {
     const wb = await load(await buildWorkbook(tagged, englishT, "en"));
     for (const ws of wb.worksheets) ws.eachRow((row) => row.eachCell((c) => expect(c.type).not.toBe(ExcelJS.ValueType.Formula)));
