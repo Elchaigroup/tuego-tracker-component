@@ -336,6 +336,62 @@ describe("Excel workbook export: text that could read as a formula", () => {
     expect(plain.numFmt).toBeUndefined();
   });
 
+  describe("signs hidden by encoding or control characters", () => {
+    const encoded = [
+      "_x003D_1+1",
+      "_x002B_1+1",
+      "_x002D_2+3",
+      "_x0040_SUM(1,1)",
+      "_x0020__x003D_1+1",
+      "_xFF1D_1+1",
+      "_x005F_x003D_1+1",
+    ];
+    const controlAfterSpace = [" \u0001=1+1", " \u0007+1+1", "  \u001b-2+3", "\u00a0\u0085@SUM(1,1)", " _x0001_=1+1"];
+    const notFormulas = ["abc_x003D_1", "_x0041_BC", "plain text"];
+    const all = [...encoded, ...controlAfterSpace, ...notFormulas];
+    const rows: ReportData = {
+      ...data,
+      rawTraffic: all.map((utmSource, i) => ({ ...data.rawTraffic[0]!, utmSource, utmCampaign: `row ${String(i)}` })),
+    };
+
+    // Rows are found by their label: a raw control character cannot be read back from the file's XML unchanged.
+    const sourceOf = async (text: string) => {
+      const wb = await load(await buildWorkbook(rows, englishT, "en"));
+      const traffic = wb.getWorksheet("Site traffic (raw)")!;
+      const label = headers(traffic).indexOf("utm_campaign") + 1;
+      const source = headers(traffic).indexOf("utm_source") + 1;
+      let found: ExcelJS.Cell | undefined;
+      traffic.eachRow((row, n) => {
+        if (n > 1 && row.getCell(label).value === `row ${String(all.indexOf(text))}`) found = row.getCell(source);
+      });
+      expect(found, JSON.stringify(text)).toBeDefined();
+      return found!;
+    };
+
+    // ExcelJS writes _xHHHH_ as it is and a spreadsheet reads it decoded, so "_x003D_1+1" reads back as "=1+1": that is
+    // why it must be text. The stored value is not touched.
+    it.each(encoded)("writes %j, an encoded sign, as plain text", async (text) => {
+      const c = await sourceOf(text);
+      expect(typeof c.value).toBe("string");
+      expect(c.type).toBe(ExcelJS.ValueType.String);
+      expect(c.formula).toBeUndefined();
+      expect(c.numFmt).toBe("@");
+    });
+
+    it.each(controlAfterSpace)("writes %j, a sign after a space and a control character, as plain text", async (text) => {
+      const c = await sourceOf(text);
+      expect(c.type).toBe(ExcelJS.ValueType.String);
+      expect(c.formula).toBeUndefined();
+      expect(c.numFmt).toBe("@");
+    });
+
+    it.each(notFormulas)("leaves %j without the Text format: no sign at its start", async (text) => {
+      const c = await sourceOf(text);
+      expect(c.type).toBe(ExcelJS.ValueType.String);
+      expect(c.numFmt).toBeUndefined();
+    });
+  });
+
   it("writes no formula anywhere in the workbook", async () => {
     const wb = await load(await buildWorkbook(tagged, englishT, "en"));
     for (const ws of wb.worksheets) ws.eachRow((row) => row.eachCell((c) => expect(c.type).not.toBe(ExcelJS.ValueType.Formula)));
