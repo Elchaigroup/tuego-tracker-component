@@ -400,3 +400,49 @@ export const agentQuestions = pgTable(
   },
   (t) => [index("agent_questions_created_idx").on(t.createdAt)],
 );
+
+/** What a lead came with from one origin: the four UTMs of a line-2 application, and how many leads came that way. */
+export interface SalesLineOrigin {
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  utmContent: string;
+  leads: number;
+}
+
+/**
+ * One NFC Sales line (a TUEGO outreach) on one day, as TUEGO pulls it from TUEGO's numbers endpoint
+ * (docs/ingest-contract.md, "NFC Sales lines"). Counts only, never a dealer's name, email or words. Read by the
+ * Sales page of the NFC brand. Re-pulling a day replaces its row.
+ */
+export const salesLineDays = pgTable(
+  "sales_line_days",
+  {
+    /** The organisation's own day, in its time zone. */
+    date: date("date", { mode: "string" }).notNull(),
+    /** TUEGO's outreach id: the line's identity. */
+    outreachId: text("outreach_id").notNull(),
+    outreachName: text("outreach_name").notNull(),
+    /** Display order: n for a line named "NFC n · …"; null sorts after them, by name. */
+    lineOrder: integer("line_order"),
+    leads: integer("leads").notNull().default(0),
+    drafts: integer("drafts").notNull().default(0),
+    /** First emails a person sent from the drafts. */
+    sent: integer("sent").notNull().default(0),
+    /** Leads that first replied that day, by how the reply was sorted ("unsorted" when not sorted yet). */
+    replies: jsonb("replies").notNull().default({}).$type<Record<string, number>>(),
+    /** The leads' line of origin: their UTMs, where the lead came with them (line 2 applications). */
+    origins: jsonb("origins").notNull().default([]).$type<SalesLineOrigin[]>(),
+    /** Dealers qualified that day against NFC's criteria. */
+    qualified: integer("qualified").notNull().default(0),
+    /** Walkthroughs held that day. */
+    walkthroughs: integer("walkthroughs").notNull().default(0),
+    /** Business verifications started that day. */
+    verifications: integer("verifications").notNull().default(0),
+    /** Apollo credits the line spent that day. */
+    credits: integer("credits").notNull().default(0),
+    isSample: boolean("is_sample").notNull().default(false),
+    receivedAt: ts("received_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.date, t.outreachId] })],
+);

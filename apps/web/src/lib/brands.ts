@@ -132,8 +132,10 @@ export function brandEnv(brand: BrandId, name: string): string {
   return (b.settings?.[name] || process.env[`${b.envPrefix}${name}`] || "").trim();
 }
 
-/** CAV Rental reports only on its two advertising channels. */
-export const includesReportSource = (brand: BrandId, source: string) => brand !== "cav" || source !== "linkedin";
+/** Platforms a brand leaves out of its sync and reports. None today: Center AI Vision took LinkedIn back in on 21 Dec 2026. */
+const EXCLUDED_REPORT_SOURCES: Partial<Record<BrandId, readonly string[]>> = {};
+
+export const includesReportSource = (brand: BrandId, source: string) => !EXCLUDED_REPORT_SOURCES[brand]?.includes(source);
 
 export function reportCampaignAliases(brand: BrandId, platform: string, campaignId: string): string[] {
   return brand === "cav" && platform === "google_ads" && campaignId === "24557033648" ? ["cav_rental_search_us"] : [];
