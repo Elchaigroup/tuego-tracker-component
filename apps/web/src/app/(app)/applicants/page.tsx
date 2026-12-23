@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, Card, Chip, Empty, StatusPill } from "@/components/hr/ui";
@@ -11,6 +12,7 @@ export const metadata = { title: "Applicants" };
 type Search = { q?: string; job?: string; status?: string; source?: string; page?: string; notice?: string };
 
 export default async function ApplicantsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireUser();
   if (!isHr()) notFound();
   const { notice, page: p, ...f } = await searchParams;
   const page = Math.max(1, Math.floor(Number(p)) || 1);

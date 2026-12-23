@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SaveButton } from "@/components/hr/SaveButton";
@@ -12,6 +13,7 @@ export const metadata = { title: "Applicant" };
 const label = (s: string | null) => APPLICANT_STATUS_LABEL[s as ApplicantStatus] ?? s;
 
 export default async function ApplicantPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
   if (!isHr()) notFound();
   const r = await getApplicant(getDb(), (await params).id);
   if (!r) notFound();
