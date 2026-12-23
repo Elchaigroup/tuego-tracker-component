@@ -316,6 +316,7 @@ export const reviewInputSchema = z.object({
   checklistAnswers: z
     .string()
     .regex(/^(yes|no)?(,(yes|no)?){0,19}$/)
+    .nullable()
     .optional(),
 });
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
@@ -335,14 +336,18 @@ export function reviewInputFromForm(fd: FormData) {
   });
 }
 
-/** The answers of a form with an answered checklist (`checklistCount` points, `checklist_0`…), or undefined without one. */
-function checklistFromForm(fd: FormData): string | undefined {
+/**
+ * The answers of a form with an answered checklist (`checklistCount` points, `checklist_0`…), or undefined without one.
+ * Null when no point is answered, as an unanswered record is stored, so saving it untouched changes nothing.
+ */
+function checklistFromForm(fd: FormData): string | null | undefined {
   const count = Number(fd.get("checklistCount"));
   if (!Number.isInteger(count) || count < 1 || count > 20) return undefined;
-  return Array.from({ length: count }, (_, i) => {
+  const answers = Array.from({ length: count }, (_, i) => {
     const v = fd.get(`checklist_${i}`);
     return v === "yes" || v === "no" ? v : "";
-  }).join(",");
+  });
+  return answers.some(Boolean) ? answers.join(",") : null;
 }
 
 /** A qualification decision either way, which an answered checklist must back. */

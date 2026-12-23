@@ -32,6 +32,19 @@ function review(enquiryId: string, over: Partial<ReviewInput>): ReviewInput {
 }
 
 describe("NFC checklist before a qualification decision", () => {
+  it("saves a dealer application left untouched as unchanged: no point answered is stored as none", async () => {
+    const e = await newEnquiry("checklist-untouched@dealer.ae");
+    const form = new FormData();
+    form.set("enquiryId", e.id);
+    form.set("status", "new");
+    form.set("checklistCount", "3");
+    const parsed = reviewInputFromForm(form);
+    if (!parsed.success) throw parsed.error;
+    expect(parsed.data.checklistAnswers).toBeNull();
+    expect(await saveReview(db, parsed.data, "reviewer@elchaigroup.com", db, NFC)).toEqual([]);
+    expect(await listAudit(db, "enquiry", e.id)).toEqual([]);
+  });
+
   it("refuses a qualified or not-qualified decision without every point answered, and saves nothing", async () => {
     const e = await newEnquiry("checklist-refused@dealer.ae");
     for (const [status, checklistAnswers] of [
