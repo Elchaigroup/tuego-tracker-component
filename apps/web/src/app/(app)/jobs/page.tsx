@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
@@ -10,6 +11,7 @@ import { jobCounts, listJobs } from "@/server/hr/jobs";
 export const metadata = { title: "Jobs" };
 
 export default async function JobsPage() {
+  await requireUser();
   if (!isHr()) notFound();
   const db = getDb();
   const [all, counts, recent] = await Promise.all([listJobs(db), jobCounts(db), listApplicants(db, {}, 1, 6)]);

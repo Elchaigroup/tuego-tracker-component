@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/hr/CopyButton";
@@ -11,6 +12,7 @@ import { getJob, jobCounts } from "@/server/hr/jobs";
 export const metadata = { title: "Edit job" };
 
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
+  await requireUser();
   if (!isHr()) notFound();
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const db = getDb();

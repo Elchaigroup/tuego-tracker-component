@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { EnquiryFilters, EnquiryTable, type EnquiryFilterValues, type Translate } from "@tuego/ui";
 import { brandDb } from "@/lib/brand";
@@ -48,6 +49,7 @@ function Pager({ page, pages, href, t }: { page: number; pages: number; href: (p
 }
 
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireUser();
   const sp = await searchParams;
   const values: EnquiryFilterValues = Object.fromEntries(KEYS.map((k) => [k, typeof sp[k] === "string" && sp[k] ? sp[k] : undefined]));
   // Same limits as the date pickers: both dates are today at the latest, the end the start or later.
