@@ -10,6 +10,7 @@ import {
   WORKFLOW_FITS,
   type AuditEntry,
   type Enquiry,
+  type EnquiryForm,
 } from "@tuego/core";
 import type { EnquiryFilterValues, EnquiryListItem } from "@tuego/ui";
 import type { Db } from "@/db/client";
@@ -160,6 +161,7 @@ export function toEnquiry(e: Row): Enquiry {
       agreedNextStep: e.agreedNextStep,
       decisionRole: e.decisionRole,
       workflowFit: e.workflowFit,
+      checklist: e.checklistAnswers ? e.checklistAnswers.split(",") : undefined,
       reviewedAt: e.reviewedAt,
     },
   };
@@ -310,6 +312,12 @@ export const reviewInputSchema = z.object({
   agreedNextStep: text(2000),
   decisionRole: z.enum(DECISION_ROLES),
   workflowFit: z.enum(WORKFLOW_FITS),
+  /** "yes", "no" or "" per point of an answered checklist, comma-separated; absent when the form has none. */
+  checklistAnswers: z
+    .string()
+    .regex(/^(yes|no)?(,(yes|no)?){0,19}$/)
+    .nullable()
+    .optional(),
 });
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 
@@ -324,13 +332,56 @@ export function reviewInputFromForm(fd: FormData) {
     agreedNextStep: fd.get("agreedNextStep") ?? "",
     decisionRole: fd.get("decisionRole") ?? "unknown",
     workflowFit: fd.get("workflowFit") ?? "unknown",
+    checklistAnswers: checklistFromForm(fd),
   });
 }
 
-const REVIEW_FIELDS = ["reviewer", "status", "reason", "salesConversationHeld", "walkthroughHeld", "agreedNextStep", "decisionRole", "workflowFit"] as const;
+/**
+ * The answers of a form with an answered checklist (`checklistCount` points, `checklist_0`…), or undefined without one.
+ * Null when no point is answered, as an unanswered record is stored, so saving it untouched changes nothing.
+ */
+function checklistFromForm(fd: FormData): string | null | undefined {
+  const count = Number(fd.get("checklistCount"));
+  if (!Number.isInteger(count) || count < 1 || count > 20) return undefined;
+  const answers = Array.from({ length: count }, (_, i) => {
+    const v = fd.get(`checklist_${i}`);
+    return v === "yes" || v === "no" ? v : "";
+  });
+  return answers.some(Boolean) ? answers.join(",") : null;
+}
 
-/** Save the review fields and write one audit entry per changed field. Returns the changed field names. */
-export async function saveReview(db: Db, input: ReviewInput, actor: string, people: Db = db): Promise<string[]> {
+/** A qualification decision either way, which an answered checklist must back. */
+const DECISIONS: readonly string[] = ["qualified", "not_qualified"];
+
+/** Thrown when a decision is saved without every point of the brand's checklist answered. Nothing is saved. */
+export class ChecklistIncompleteError extends Error {
+  constructor() {
+    super("Answer every point of the checklist before qualifying or not qualifying.");
+  }
+}
+
+/** Whether `answers` gives "yes" or "no" to each of the `points`. */
+export function checklistComplete(answers: string | null | undefined, points: number): boolean {
+  if (!answers) return false;
+  const each = answers.split(",");
+  return each.length === points && each.every((a) => a === "yes" || a === "no");
+}
+
+const REVIEW_FIELDS = ["reviewer", "status", "reason", "salesConversationHeld", "walkthroughHeld", "agreedNextStep", "decisionRole", "workflowFit", "checklistAnswers"] as const;
+
+/** A brand's answered checklist: how many points it has, and the forms whose enquiries must answer it. */
+export interface AnsweredChecklist {
+  points: number;
+  forms: readonly EnquiryForm[];
+}
+
+/**
+ * Save the review fields and write one audit entry per changed field. Returns the changed field names.
+ * With `checklist` (NFC's, for dealer applications), a qualified or not-qualified decision on an enquiry of one of its
+ * forms needs a "yes" or "no" to every point, or `ChecklistIncompleteError` is thrown and nothing is saved. The form
+ * is read from the stored enquiry, never from the request.
+ */
+export async function saveReview(db: Db, input: ReviewInput, actor: string, people: Db = db, checklist?: AnsweredChecklist): Promise<string[]> {
   if (input.reviewer) {
     // `people` holds the reviewer list, which every brand shares.
     const [rv] = await people.select().from(reviewers).where(eq(reviewers.email, input.reviewer.toLowerCase())).limit(1);
@@ -339,6 +390,9 @@ export async function saveReview(db: Db, input: ReviewInput, actor: string, peop
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(enquiries).where(eq(enquiries.id, input.enquiryId)).for("update").limit(1);
     if (!current) throw new Error("Enquiry not found");
+    if (checklist && checklist.forms.includes(current.form) && DECISIONS.includes(input.status) && !checklistComplete(input.checklistAnswers, checklist.points)) {
+      throw new ChecklistIncompleteError();
+    }
     const changed = REVIEW_FIELDS.filter((k) => input[k] !== undefined && current[k] !== input[k]);
     if (changed.length === 0) return [];
     const now = new Date().toISOString();

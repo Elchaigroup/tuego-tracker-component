@@ -243,6 +243,8 @@ export const UI: Dictionary = {
   "Check the company size.": "Verifica la dimensione aziendale.",
   "Establish the contact's role in the decision.": "Stabilisci il ruolo del contatto nella decisione.",
   "Decide whether the workflow fits TUEGO.": "Valuta se il flusso di lavoro è adatto a TUEGO.",
+  "Answer each point with Yes or No before marking the enquiry qualified or not qualified.": "Rispondi Sì o No a ogni punto prima di segnare la richiesta come qualificata o non qualificata.",
+  "Checklist answers": "Risposte alla checklist",
   "A UAE premium or collector-car dealership.": "Un concessionario negli EAU di auto premium o da collezione.",
   "A relevant commercial contact at the dealership.": "Un contatto commerciale pertinente presso il concessionario.",
   "A car that has been sitting in stock or a local offer nearing expiry increases priority. Neither is a requirement.":

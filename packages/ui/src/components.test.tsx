@@ -102,6 +102,50 @@ describe("EnquiryTable", () => {
 });
 
 describe("EnquiryReview", () => {
+  it("asks Yes or No for each NFC point inside the form, and shows the saved answers", () => {
+    const enquiry: Enquiry = {
+      id: "e2", submissionId: "s2", contactId: "c2", submittedAt: "2026-12-20T09:00:00Z", receivedAt: "2026-12-20T09:00:00Z",
+      site: "nfcars.ai", form: "pilot_application", fullName: "Sample Dealer", workEmail: "sample@dealer.ae", company: "Sample Motors", role: "",
+      city: null, companySize: null, workflow: null, attribution: {}, consentAnalytics: false, consentMarketing: false,
+      isSpam: false, repeatContact: false,
+      review: { status: "new", reviewer: null, reason: null, salesConversationHeld: false, agreedNextStep: null, decisionRole: "unknown", workflowFit: "unknown", checklist: ["yes", "", "no"] },
+    };
+    render(<EnquiryReview enquiry={enquiry} reviewers={[]} action={() => {}} criteria={NFC_QUALIFICATION} />);
+    const form = screen.getByRole("button", { name: "Save review" }).closest("form")!;
+    const data = new FormData(form);
+    expect(data.get("checklistCount")).toBe(String(NFC_QUALIFICATION.checklist.length));
+    expect(data.get("checklist_0")).toBe("yes");
+    expect(data.get("checklist_1")).toBeNull();
+    expect(data.get("checklist_2")).toBe("no");
+    for (const point of NFC_QUALIFICATION.checklist) expect(screen.getByRole("group", { name: point })).toBeTruthy();
+  });
+
+  it("keeps NFC's points as a plain list on a buyer request, with nothing to answer", () => {
+    const enquiry: Enquiry = {
+      id: "e4", submissionId: "s4", contactId: "c4", submittedAt: "2026-12-20T09:00:00Z", receivedAt: "2026-12-20T09:00:00Z",
+      site: "nfcars.ai", form: "buyer_request", fullName: "Sample Buyer", workEmail: "buyer@example.ae", company: "", role: "",
+      city: null, companySize: null, workflow: null, attribution: {}, consentAnalytics: false, consentMarketing: false,
+      isSpam: false, repeatContact: false,
+      review: { status: "new", reviewer: null, reason: null, salesConversationHeld: false, agreedNextStep: null, decisionRole: "unknown", workflowFit: "unknown" },
+    };
+    render(<EnquiryReview enquiry={enquiry} reviewers={[]} action={() => {}} criteria={NFC_QUALIFICATION} />);
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByText(NFC_QUALIFICATION.checklist[0]!)).toBeTruthy();
+  });
+
+  it("keeps TUEGO's checklist as a plain list, with nothing to answer", () => {
+    const enquiry: Enquiry = {
+      id: "e3", submissionId: "s3", contactId: "c3", submittedAt: "2026-12-20T09:00:00Z", receivedAt: "2026-12-20T09:00:00Z",
+      site: "tuego.ai", form: "walkthrough", fullName: "Sample Person", workEmail: "sample@acme.ae", company: "Sample Co", role: "COO",
+      city: "dubai", companySize: "51-200", workflow: "operations", attribution: {}, consentAnalytics: false, consentMarketing: false,
+      isSpam: false, repeatContact: false,
+      review: { status: "new", reviewer: null, reason: null, salesConversationHeld: false, agreedNextStep: null, decisionRole: "unknown", workflowFit: "unknown" },
+    };
+    render(<EnquiryReview enquiry={enquiry} reviewers={[]} action={() => {}} />);
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(new FormData(screen.getByRole("button", { name: "Save review" }).closest("form")!).get("checklistCount")).toBeNull();
+  });
+
   it("offers a separate, translated test action only if the app allows it", () => {
     const enquiry: Enquiry = {
       id: "e1", submissionId: "s1", contactId: "c1", submittedAt: "2026-11-20T09:00:00Z", receivedAt: "2026-11-20T09:00:00Z",

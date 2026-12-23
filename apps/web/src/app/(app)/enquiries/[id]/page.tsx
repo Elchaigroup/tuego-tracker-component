@@ -21,6 +21,7 @@ const NOTICES: Record<string, string> = {
   follow_up_saved: "Follow-up saved.",
   unchanged: "Nothing changed.",
   invalid: "Some fields were not valid. Nothing was saved.",
+  checklist: "Answer every point of the NFC checklist with Yes or No before marking the enquiry qualified or not qualified. Nothing was saved.",
   test_marked: "Enquiry marked as a test and excluded from reporting.",
   test_restored: "Enquiry restored to reporting.",
   automatic_test: "Automatically detected tests stay excluded from reporting.",

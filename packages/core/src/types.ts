@@ -162,6 +162,8 @@ export interface Review {
   decisionRole: DecisionRole;
   /** Whether the workflow they described fits TUEGO; on NFC enquiries, whether the dealer meets NFC's criteria. */
   workflowFit: WorkflowFit;
+  /** The reviewer's "yes" or "no" for each point of a brand's answered checklist, in order; "" for one not answered yet. */
+  checklist?: string[];
   reviewedAt?: string | null;
 }
 

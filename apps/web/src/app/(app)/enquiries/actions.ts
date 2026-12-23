@@ -2,19 +2,30 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { NFC_QUALIFICATION } from "@tuego/ui";
 import { getDb } from "@/db/client";
 import { brandDb } from "@/lib/brand";
 import { listPath } from "@/lib/pages";
 import { requireUser } from "@/lib/session";
-import { followUpInputFromForm, reviewInputFromForm, saveReview, setEnquiryTestStatus, setFollowUp, testStatusInputFromForm } from "@/server/enquiries";
+import { ChecklistIncompleteError, followUpInputFromForm, reviewInputFromForm, saveReview, setEnquiryTestStatus, setFollowUp, testStatusInputFromForm } from "@/server/enquiries";
 
 export async function saveReviewAction(formData: FormData) {
   const user = await requireUser();
   const parsed = reviewInputFromForm(formData);
   if (!parsed.success) redirect(`/enquiries/${String(formData.get("enquiryId"))}?notice=invalid`);
-  const { db } = await brandDb();
-  // The reviewer list is shared by every brand.
-  const changed = await saveReview(db, parsed.data, user.email, getDb());
+  const { db, brandId } = await brandDb();
+  // On NFC's dealer applications the checklist must be answered before a decision either way (executive approver,
+  // 22 Dec 2026); the server reads the enquiry's form from the database.
+  const checklist =
+    brandId === "nfc" ? { points: NFC_QUALIFICATION.checklist.length, forms: NFC_QUALIFICATION.answeredForms ?? [] } : undefined;
+  let changed: string[];
+  try {
+    // The reviewer list is shared by every brand.
+    changed = await saveReview(db, parsed.data, user.email, getDb(), checklist);
+  } catch (error) {
+    if (error instanceof ChecklistIncompleteError) redirect(`/enquiries/${parsed.data.enquiryId}?notice=checklist`);
+    throw error;
+  }
   revalidatePath("/enquiries");
   redirect(`/enquiries/${parsed.data.enquiryId}?notice=${changed.length ? "saved" : "unchanged"}`);
 }

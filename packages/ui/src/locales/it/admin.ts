@@ -39,6 +39,7 @@ export const ADMIN: Dictionary = {
   "All enquiries": "Tutte le richieste",
   "Review saved.": "Revisione salvata.",
   "Nothing changed.": "Nessuna modifica.",
+  "Answer every point of the NFC checklist with Yes or No before marking the enquiry qualified or not qualified. Nothing was saved.": "Rispondi Sì o No a ogni punto della checklist NFC prima di segnare la richiesta come qualificata o non qualificata. Non è stato salvato nulla.",
   "Some fields were not valid. Nothing was saved.": "Alcuni campi non sono validi. Non è stato salvato nulla.",
   "Other enquiries from this contact ({n})": "Altre richieste da questo contatto ({n})",
   "One contact counts once in the cost per qualified enquiry, however many times they submit.":

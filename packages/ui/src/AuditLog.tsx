@@ -14,6 +14,7 @@ const FIELD_LABELS: Record<string, string> = {
   agreedNextStep: "Agreed next step",
   decisionRole: "Role in the decision",
   workflowFit: "Workflow fit",
+  checklistAnswers: "Checklist answers",
   isTest: "Test record",
   followUp: "Follow-up",
   followUpNote: "Follow-up note",
@@ -24,6 +25,10 @@ const VALUE_LABELS: Record<string, Record<string, string>> = { followUp: LABELS.
 
 function showValue(field: string, v: unknown, t: Translate): string {
   if (typeof v === "boolean") return t(v ? "Yes" : "No");
+  // Checklist answers are stored as "yes,,no": shown point by point, an open point as a dash.
+  if (field === "checklistAnswers" && typeof v === "string") {
+    return v.split(",").map((a) => (a === "yes" ? t("Yes") : a === "no" ? t("No") : "—")).join(" · ");
+  }
   const label = typeof v === "string" ? VALUE_LABELS[field]?.[v] : undefined;
   return label ? t(label) : show(v);
 }
