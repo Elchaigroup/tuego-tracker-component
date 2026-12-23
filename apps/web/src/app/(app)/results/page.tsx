@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, Empty } from "@/components/hr/ui";
@@ -31,6 +32,7 @@ function Table({ first, rows, empty }: { first: string; rows: ResultRow[]; empty
 }
 
 export default async function ResultsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  await requireUser();
   if (!isHr()) notFound();
   const wanted = Number((await searchParams).days);
   const days = [7, 30, 90].find((d) => d === wanted) ?? 30;

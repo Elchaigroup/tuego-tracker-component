@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import { notFound } from "next/navigation";
 import { JobForm } from "@/components/hr/JobForm";
 import { Card } from "@/components/hr/ui";
@@ -8,6 +9,7 @@ import { campaignOptions } from "@/server/hr/campaign-options";
 export const metadata = { title: "New job" };
 
 export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
+  await requireUser();
   if (!isHr()) notFound();
   const { notice } = await searchParams;
   return (
