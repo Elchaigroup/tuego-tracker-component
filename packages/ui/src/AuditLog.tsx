@@ -14,6 +14,7 @@ const FIELD_LABELS: Record<string, string> = {
   agreedNextStep: "Agreed next step",
   decisionRole: "Role in the decision",
   workflowFit: "Workflow fit",
+  checklistAnswers: "Checklist answers",
   isTest: "Test record",
   followUp: "Follow-up",
   followUpNote: "Follow-up note",
