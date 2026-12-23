@@ -115,6 +115,8 @@ export const enquiries = pgTable(
     agreedNextStep: text("agreed_next_step"),
     decisionRole: text("decision_role").notNull().default("unknown").$type<DecisionRole>(),
     workflowFit: text("workflow_fit").notNull().default("unknown").$type<WorkflowFit>(),
+    /** A brand's answered checklist (NFC's), "yes" or "no" per point in order, comma-separated; "" for a point not answered. */
+    checklistAnswers: text("checklist_answers"),
     reviewedAt: ts("reviewed_at"),
     updatedAt: ts("updated_at").notNull().defaultNow(),
     isSample: boolean("is_sample").notNull().default(false),

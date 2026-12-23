@@ -7,6 +7,7 @@ import {
   formatRequest,
   isGpuRequest,
   type Enquiry,
+  type EnquiryForm,
   type WorkflowFit,
 } from "@tuego/core";
 import { formatDubaiDateTime } from "./format";
@@ -23,6 +24,8 @@ export interface QualificationCriteria {
   checklist: readonly string[];
   fitLabel: string;
   fitOptions: Readonly<Record<WorkflowFit, string>>;
+  /** Enquiries of these forms answer each point Yes or No, and the app refuses a decision either way until all are. */
+  answeredForms?: readonly EnquiryForm[];
 }
 
 /** TUEGO's criteria, the default for every brand. */
@@ -41,6 +44,9 @@ export const NFC_QUALIFICATION: QualificationCriteria = {
   ],
   fitLabel: "NFC's criteria",
   fitOptions: { fits: "Meets NFC's criteria", partial: "Partly meets them", no_fit: "Does not meet them", unknown: "Not yet assessed" },
+  // On a dealer application, both a qualified and a not-qualified decision need every point answered (executive
+  // approver, 22 Dec 2026). The points are about the dealer, so a buyer request keeps them as a plain list.
+  answeredForms: ["pilot_application"],
 };
 
 export interface EnquiryReviewProps {
@@ -49,7 +55,7 @@ export interface EnquiryReviewProps {
   /**
    * Called with the form's FormData on save. Works with React 19 form actions (including server actions).
    * Field names: enquiryId, reviewer, status, reason, salesConversationHeld ("on" when ticked), agreedNextStep,
-   * decisionRole, workflowFit.
+   * decisionRole, workflowFit; with answered criteria also checklistCount and checklist_0, checklist_1… ("yes" or "no").
    */
   action?: (formData: FormData) => void | Promise<void>;
   /** Optional action that changes whether this record is included in reporting. */
@@ -69,6 +75,7 @@ export interface EnquiryReviewProps {
 /** The detail view for one enquiry with the reviewer's qualification fields. */
 export function EnquiryReview({ enquiry: e, reviewers, action, testStatusAction, followUpAction, readOnly, notice, campaign, criteria = TUEGO_QUALIFICATION, t = englishT }: EnquiryReviewProps) {
   const r = e.review;
+  const answered = criteria.answeredForms?.includes(e.form) ?? false;
   const a = e.attribution;
   const f = e.followUp;
   return (
@@ -221,15 +228,34 @@ export function EnquiryReview({ enquiry: e, reviewers, action, testStatusAction,
 
       <section className="tt-card">
         <h3 className="tt-h3">{t("Qualification")}</h3>
-        <ul className="tt-checklist">
-          {criteria.checklist.map((item) => (
-            <li key={item}>{t(item)}</li>
-          ))}
-        </ul>
+        {!answered && (
+          <ul className="tt-checklist">
+            {criteria.checklist.map((item) => (
+              <li key={item}>{t(item)}</li>
+            ))}
+          </ul>
+        )}
         {notice && <p className="tt-notice" role="status">{notice}</p>}
         <form action={action} className="tt-form">
           <input type="hidden" name="enquiryId" value={e.id} />
           <fieldset disabled={readOnly}>
+            {answered && (
+              <>
+                <input type="hidden" name="checklistCount" value={criteria.checklist.length} />
+                <p className="tt-checklist-help">{t("Answer each point with Yes or No before marking the enquiry qualified or not qualified.")}</p>
+                {criteria.checklist.map((item, i) => (
+                  <fieldset key={item} className="tt-checklist-point">
+                    <legend>{t(item)}</legend>
+                    {(["yes", "no"] as const).map((answer) => (
+                      <label key={answer} className="tt-check">
+                        <input type="radio" name={`checklist_${i}`} value={answer} defaultChecked={r.checklist?.[i] === answer} />
+                        {t(answer === "yes" ? "Yes" : "No")}
+                      </label>
+                    ))}
+                  </fieldset>
+                ))}
+              </>
+            )}
             <label>
               {t("Reviewer")}
               <select name="reviewer" defaultValue={r.reviewer ?? ""}>
