@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { LABELS, PLATFORMS, addObservedCount, costPerQualified, type CampaignPerformance as CampaignRow, type PerformanceMetrics } from "@tuego/core";
 import { CampaignPerformance, clampRange, KpiStrip, adIsOpen, campaignState, TrendChart, formatInt, formatMoney, formatPct, type Kpi } from "@tuego/ui";
@@ -101,6 +102,7 @@ function splitByStatus(campaigns: CampaignRow[]): { open: CampaignRow[]; closed:
 
 /** The detail behind the Overview: every campaign and creative, by platform, with the period compared to the one before. */
 export default async function PaidAdsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireUser();
   const sp = await searchParams;
   const { locale, t } = await getT();
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;

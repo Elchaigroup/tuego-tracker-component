@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { LABELS, PLATFORMS } from "@tuego/core";
 import {
@@ -43,6 +44,7 @@ const TABS = [
 type Search = { from?: string; to?: string; days?: string; leads?: string; synced?: string };
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireUser();
   const sp = await searchParams;
   if (isHr()) return <HrOverview search={sp} />;
   const days = PRESETS.find((d) => String(d) === sp.days) ?? 30;
