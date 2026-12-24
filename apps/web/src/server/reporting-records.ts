@@ -105,7 +105,7 @@ export interface ReportingRecordFact {
 
 /**
  * Records submitted in the range (Dubai days), without test records. A request that also reached the tracker as a
- * full enquiry (same site and submission_id) is counted once, as that enquiry.
+ * full enquiry before those were refused (same site and submission_id) is counted once, as that stored enquiry.
  */
 export function loadReportingRecordFacts(db: Db, range: DateRange): Promise<ReportingRecordFact[]> {
   const asEnquiry = db

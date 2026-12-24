@@ -3,7 +3,9 @@ import { CITIES, COMPANY_SIZES, ORG_TYPES, WORKFLOWS } from "./types";
 
 // The wire contract the brands' sites post to POST /api/ingest/enquiries. Keep it stable: the sites depend on it.
 // One form per `form` value: TUEGO's "walkthrough", Center AI Vision's "gpu_capacity", and NFC's "pilot_application"
-// and "buyer_request" (sent server to server by NFC's forms service).
+// (sent server to server by NFC's forms service). An NFC buyer request arrives only as its minimum record,
+// "buyer_request_count", whatever the buyer consented to: a full "buyer_request" enquiry is refused with 400. Rows
+// stored as "buyer_request" before that stay readable (`EnquiryForm`, `BuyerRequestDetails` in ./types).
 
 const optionalText = (max: number) =>
   z
@@ -137,36 +139,10 @@ export const pilotApplicationPayloadSchema = z.object({
   honeypot: envelope.honeypot,
 });
 
-/** NFC's buyer request. `work_email` is the buyer's email. */
-export const buyerRequestPayloadSchema = z.object({
-  submission_id: envelope.submission_id,
-  submitted_at: envelope.submitted_at,
-  site: envelope.site,
-  form: z.literal("buyer_request"),
-  fields: z.object({
-    full_name: optionalName,
-    work_email: nfcFormEmail,
-    company: optionalName,
-    phone: optionalText(50),
-    make_and_model: z.string().trim().min(1).max(200),
-    model_year_from: optionalCount(2100),
-    model_year_to: optionalCount(2100),
-    maximum_mileage_km: optionalCount(2_000_000),
-    spec_region: optionalText(20),
-    budget_amount: z.number().positive().max(1e12).nullish().transform((v) => v ?? null),
-    budget_currency: optionalText(10),
-    delivery_country: optionalText(20),
-  }),
-  attribution: envelope.attribution,
-  consent: envelope.consent,
-  honeypot: envelope.honeypot,
-});
-
 export const enquiryPayloadSchema = z.discriminatedUnion("form", [
   walkthroughPayloadSchema,
   gpuCapacityPayloadSchema,
   pilotApplicationPayloadSchema,
-  buyerRequestPayloadSchema,
 ]);
 
 /** The languages of NFC's website pages (the platform's `PageLanguage`). */
@@ -218,7 +194,6 @@ export const ingestPayloadSchema = z.discriminatedUnion("form", [
   walkthroughPayloadSchema,
   gpuCapacityPayloadSchema,
   pilotApplicationPayloadSchema,
-  buyerRequestPayloadSchema,
   buyerRequestCountPayloadSchema,
 ]);
 

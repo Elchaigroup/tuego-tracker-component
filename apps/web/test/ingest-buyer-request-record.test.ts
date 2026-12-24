@@ -12,7 +12,7 @@ import { loadReportData } from "@/server/report-data";
 import { buildWorkbook } from "@/server/report-xlsx";
 import { loadDailySeries, loadDashboard } from "@/server/reporting";
 import { findForApi, listForApi } from "@/server/team-api";
-import { testBrandDb } from "./helpers";
+import { storeBuyerEnquiry, testBrandDb } from "./helpers";
 
 // NFC's minimum buyer-request record (`buyer_request_count`). Synthetic values only.
 const NFC_SITE_KEY = "tsk_nfc_record_test_key";
@@ -285,8 +285,8 @@ describe("buyer_request_count: kept out of enquiries, contacts and the team API"
       submission_id: crypto.randomUUID(),
       submitted_at: "2026-12-20T10:00:00Z",
       site: "nfcars.ai",
-      form: "buyer_request",
-      fields: { work_email: "synthetic.buyer@nfc-test.ae", make_and_model: "Synthetic Car 1" },
+      form: "pilot_application",
+      fields: { work_email: "synthetic.dealer@nfc-test.ae", company: "Synthetic Motors" },
       attribution: { utm_campaign: "nfc_buyers_dec" },
       consent: { analytics: false, marketing: false },
     });
@@ -320,16 +320,9 @@ describe("buyer_request_count: reports", () => {
       platform: "meta", date: DAY, campaignId: "synthetic-campaign", creativeId: "", spend: 100, currency: "AED", impressions: 1000, clicks: 50, conversions: 0,
     });
   };
-  const fullEnquiry = (over: Body = {}) => ({
-    submission_id: crypto.randomUUID(),
-    submitted_at: "2026-12-20T08:00:00Z",
-    site: "nfcars.ai",
-    form: "buyer_request",
-    fields: { work_email: "synthetic.buyer@nfc-test.ae", make_and_model: "Synthetic Car 1" },
-    attribution: { utm_source: "meta", utm_medium: "paid_social", utm_campaign: "nfc_buyers_dec", utm_content: "reel_a" },
-    consent: { analytics: false, marketing: false },
-    ...over,
-  });
+  // A buyer request stored as a full enquiry before ingest refused those: still counted, with its contact.
+  const fullEnquiry = (over: Parameters<typeof storeBuyerEnquiry>[2] = {}) =>
+    storeBuyerEnquiry(nfc, { id: siteId, slug: "nfcars.ai" }, { utmSource: "meta", utmMedium: "paid_social", utmCampaign: "nfc_buyers_dec", utmContent: "reel_a", ...over });
 
   it("counts records as enquiries per day, campaign and UTM, never as contacts, and leaves test records out", async () => {
     await seedCampaign();
@@ -337,7 +330,7 @@ describe("buyer_request_count: reports", () => {
     await send(record({ submitted_at: "2026-12-20T15:00:00Z" }, { utm_source: "tiktok", utm_campaign: "unknown_campaign" }));
     await send(record({ is_test: true }));
     await send(record({ submitted_at: "2026-12-22T09:00:00Z" })); // outside the range
-    expect((await send(fullEnquiry())).status).toBe(201);
+    await fullEnquiry();
 
     const d = await loadDashboard(nfc, RANGE, { brand: "nfc" });
     expect(d.allEnquiries).toBe(3);
@@ -364,9 +357,9 @@ describe("buyer_request_count: reports", () => {
     expect(r.breakdowns.decisionRole.reduce((n, b) => n + b.enquiries, 0)).toBe(1);
   });
 
-  it("counts a request once when it also arrived as a full enquiry", async () => {
+  it("counts a request once when it was also stored as a full enquiry", async () => {
     const id = crypto.randomUUID();
-    expect((await send(fullEnquiry({ submission_id: id }))).status).toBe(201);
+    await fullEnquiry({ submissionId: id });
     expect((await send(record({ submission_id: id }))).status).toBe(201);
     const d = await loadDashboard(nfc, RANGE, { brand: "nfc" });
     expect(d.allEnquiries).toBe(1);

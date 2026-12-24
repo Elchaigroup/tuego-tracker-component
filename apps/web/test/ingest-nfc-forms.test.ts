@@ -3,16 +3,17 @@ import { eq } from "drizzle-orm";
 import { formatRequest } from "@tuego/core";
 import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
-import { contacts, enquiries, rateLimits } from "@/db/schema";
+import { contacts, enquiries, rateLimits, reportingRecords } from "@/db/schema";
 import { handleIngestPost } from "@/server/ingest";
 import { toApiEnquiry } from "@/server/team-api";
 import { BUILT_IN_BRANDS } from "@/lib/brands";
-import { seedSite, testBrandDb, testDb } from "./helpers";
+import { seedSite, storeBuyerEnquiry, testBrandDb, testDb } from "./helpers";
 
 // NFC's forms service passes each form on server to server (no Origin header) with NFC's site key.
 const NFC_SITE_KEY = "tsk_nfc_test_key";
 let tuego: Db;
 let nfc: Db;
+let nfcSite: { id: string; slug: string };
 const closers: (() => Promise<void>)[] = [];
 
 beforeAll(async () => {
@@ -23,7 +24,8 @@ beforeAll(async () => {
   const b = await testBrandDb("nfc");
   nfc = b.db;
   closers.push(b.close);
-  await nfc.insert(schema.sites).values({ slug: "nfcars.ai", name: "NFC website", siteKey: NFC_SITE_KEY, allowedOrigins: ["https://nfcars.ai"] });
+  const [site] = await nfc.insert(schema.sites).values({ slug: "nfcars.ai", name: "NFC website", siteKey: NFC_SITE_KEY, allowedOrigins: ["https://nfcars.ai"] }).returning();
+  nfcSite = site!;
 });
 afterAll(async () => {
   for (const close of closers) await close();
@@ -67,31 +69,64 @@ describe("NFC website forms", () => {
     expect((await handleIngestPost([tuego, nfc], fromService(body))).status).toBe(200);
   });
 
-  it("stores a buyer request with no name or company, on the buyer's email", async () => {
-    const body = envelope("buyer_request", {
-      work_email: "buyer@gmail.com",
-      make_and_model: "Mercedes G 63",
-      model_year_from: 2021,
-      model_year_to: null,
-      maximum_mileage_km: 40000,
-      spec_region: "GCC",
-      budget_amount: 650000,
-      budget_currency: "AED",
-      delivery_country: "SA",
+  it("keeps showing a buyer request stored as a full enquiry before those were refused", async () => {
+    const { enquiry } = await storeBuyerEnquiry(nfc, nfcSite, {
+      details: {
+        kind: "buyer_request", make_and_model: "Mercedes G 63", model_year_from: 2021, model_year_to: null, maximum_mileage_km: 40000,
+        spec_region: "GCC", budget_amount: 650000, budget_currency: "AED", delivery_country: "SA",
+      },
     });
-    const res = await handleIngestPost(nfc, fromService(body));
-    expect(res.status).toBe(201);
-    const { contact_id } = await res.json();
-    const [row] = await nfc.select().from(enquiries).where(eq(enquiries.submissionId, body.submission_id));
+    const [row] = await nfc.select().from(enquiries).where(eq(enquiries.id, enquiry.id));
     expect(row).toMatchObject({ form: "buyer_request", fullName: "", company: "" });
     expect(formatRequest(row!.details!)).toBe("Mercedes G 63 · 2021 · ≤ 40,000 km · GCC · AED 650,000 · → SA");
-    const [contact] = await nfc.select().from(contacts).where(eq(contacts.id, contact_id));
-    expect(contact).toMatchObject({ emailNormalized: "buyer@gmail.com", enquiryCount: 1 });
+    const api = toApiEnquiry(row!, [], BUILT_IN_BRANDS.find((b) => b.id === "nfc")!);
+    expect(api.enquiry).toMatchObject({ form: "buyer_request", topic_label: "Buyer request", request: "Mercedes G 63 · 2021 · ≤ 40,000 km · GCC · AED 650,000 · → SA" });
+  });
+
+  const buyerRequest = (marketing: boolean) => ({
+    ...envelope("buyer_request", {
+      full_name: "Synthetic Buyer",
+      work_email: "synthetic.buyer@nfc-test.ae",
+      phone: "+971500000000",
+      make_and_model: "Synthetic Car 1",
+      budget_amount: 100000,
+      budget_currency: "AED",
+    }),
+    consent: { analytics: false, marketing },
+  });
+  const everything = async () => {
+    const out = [];
+    for (const db of [tuego, nfc]) {
+      out.push(await db.select().from(enquiries), await db.select().from(contacts), await db.select().from(reportingRecords));
+    }
+    return out;
+  };
+
+  it.each([
+    ["with marketing consent", true],
+    ["without marketing consent", false],
+  ])("refuses a full buyer request %s with 400, storing nothing and creating no contact", async (_, marketing) => {
+    const before = await everything();
+    const res = await handleIngestPost([tuego, nfc], fromService(buyerRequest(marketing)));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_payload", issues: [{ path: "form" }] });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses a full buyer request that replays an id already stored, and leaves the stored row as it was", async () => {
+    const { enquiry, contact } = await storeBuyerEnquiry(nfc, nfcSite);
+    const before = await everything();
+    for (const marketing of [true, false]) {
+      const res = await handleIngestPost([tuego, nfc], fromService({ ...buyerRequest(marketing), submission_id: enquiry.submissionId }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("invalid_payload");
+    }
+    expect(await everything()).toEqual(before);
+    expect(await nfc.select().from(enquiries).where(eq(enquiries.id, enquiry.id))).toEqual([enquiry]);
+    expect(await nfc.select().from(contacts).where(eq(contacts.id, contact.id))).toEqual([contact]);
   });
 
   it("refuses a form missing what it must have", async () => {
-    const noCar = await handleIngestPost(nfc, fromService(envelope("buyer_request", { work_email: "buyer@gmail.com" })));
-    expect(noCar.status).toBe(400);
     const noDealer = await handleIngestPost(nfc, fromService(envelope("pilot_application", { work_email: "a@b.ae", cars_in_stock: -1, company: "X" })));
     expect(noDealer.status).toBe(400);
   });

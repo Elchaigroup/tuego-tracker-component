@@ -2,14 +2,14 @@ import { expect, it } from "vitest";
 import { auditLog, reviewers, sites } from "@/db/schema";
 import { countEnquiries, listEnquiries, reviewInputFromForm, saveReview } from "@/server/enquiries";
 import { handleIngestPost } from "@/server/ingest";
-import { testBrandDb, testDb } from "./helpers";
+import { storeBuyerEnquiry, testBrandDb, testDb } from "./helpers";
 
 it("keeps new dealer applications in the NFC queue once and preserves their reviewer on replay", async () => {
   const nfc = await testBrandDb("nfc");
   const people = await testDb();
   try {
     const key = crypto.randomUUID();
-    await nfc.db.insert(sites).values({ slug: "nfcars.ai", name: "NFC QA", siteKey: key, allowedOrigins: [] });
+    const [site] = await nfc.db.insert(sites).values({ slug: "nfcars.ai", name: "NFC QA", siteKey: key, allowedOrigins: [] }).returning();
     const actor = "reviewer@example.test";
     await people.db.insert(reviewers).values({ email: actor });
     const dealer = {
@@ -17,13 +17,12 @@ it("keeps new dealer applications in the NFC queue once and preserves their revi
       form: "pilot_application", fields: { work_email: "dealer@staging-nfc.internal", company: "Synthetic Motors" },
       consent: { analytics: false, marketing: false },
     };
-    const buyer = { ...dealer, submission_id: crypto.randomUUID(), form: "buyer_request",
-      fields: { work_email: "buyer@staging-nfc.internal", make_and_model: "Synthetic car" } };
     const post = (body: unknown) => handleIngestPost(nfc.db, new Request("http://localhost/api/ingest/enquiries", {
       method: "POST", headers: { "Content-Type": "application/json", "X-Site-Key": key }, body: JSON.stringify(body),
     }));
     expect((await post(dealer)).status).toBe(201);
-    expect((await post(buyer)).status).toBe(201);
+    // A buyer request stored as a full enquiry before those were refused stays out of the dealer queue.
+    await storeBuyerEnquiry(nfc.db, site!, { workEmail: "buyer@staging-nfc.internal", submittedAt: new Date().toISOString() });
     const queue = { form: "pilot_application", status: "new" } as const;
     expect(await countEnquiries(nfc.db, { status: "new" })).toBe(2);
     expect(await countEnquiries(nfc.db, queue)).toBe(1);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enquiryPayloadSchema, gpuCapacityPayloadSchema, looksLikeTestSubmission, walkthroughPayloadSchema } from "./ingest-schema";
+import { enquiryPayloadSchema, gpuCapacityPayloadSchema, ingestPayloadSchema, looksLikeTestSubmission, walkthroughPayloadSchema } from "./ingest-schema";
 import { formatGpuRequest } from "./types";
 
 const sub = (work_email: string, full_name = "Layla Haddad", company = "Acme Trading") => ({ work_email, full_name, company });
@@ -168,14 +168,14 @@ describe("formatGpuRequest", () => {
 });
 
 describe("NFC form emails", () => {
-  const nfc = (form: "pilot_application" | "buyer_request", work_email: string) => ({
+  // The dealer application only: a full buyer request is refused whatever its email (below).
+  const nfc = (work_email: string) => ({
     ...envelope,
     site: "nfcars.ai",
-    form,
-    fields: form === "pilot_application" ? { work_email, company: "Prestige Motors" } : { work_email, make_and_model: "Ferrari SF90" },
+    form: "pilot_application",
+    fields: { work_email, company: "Prestige Motors" },
   });
-  const accepts = (work_email: string) =>
-    (["pilot_application", "buyer_request"] as const).every((form) => enquiryPayloadSchema.safeParse(nfc(form, work_email)).success);
+  const accepts = (work_email: string) => enquiryPayloadSchema.safeParse(nfc(work_email)).success;
 
   it("accepts every address the NFC website accepts", () => {
     for (const email of ["sales@prestige-motors.ae", "o'brien+cars@dealer.ae", "a/b@dealer.ae", "x!y#z%&*=?^{|}~@dealer.ae", "first.last@mail.dealer.ae", "  Sales@Dealer.AE ", "a\u0080b@dealer.ae", "a\ufeffb@dealer.ae", "\ufeff@dealer.ae"]) {
@@ -187,5 +187,28 @@ describe("NFC form emails", () => {
     for (const email of ["nope", "a..b@dealer.ae", ".a@dealer.ae", "a.@dealer.ae", "a b@dealer.ae", "x:victim@dealer.ae", "a<b@dealer.ae", "a@b@dealer.ae", "a@dealer", "a\u2028b@dealer.ae", "a\u0085b@dealer.ae", "a\u00a0b@dealer.ae", "a\u0007b@dealer.ae", "\u00a0a@dealer.ae", `${"a".repeat(65)}@dealer.ae`]) {
       expect(accepts(email), email).toBe(false);
     }
+  });
+});
+
+describe("ingestPayloadSchema: NFC buyer requests arrive only as the minimum record", () => {
+  const buyer = (marketing: boolean) => ({
+    ...envelope,
+    site: "nfcars.ai",
+    form: "buyer_request",
+    fields: { full_name: "Synthetic Buyer", work_email: "synthetic.buyer@nfc-test.ae", make_and_model: "Synthetic Car 1" },
+    consent: { analytics: false, marketing },
+  });
+
+  it.each([true, false])("refuses a full buyer request (marketing consent %s) on its form", (marketing) => {
+    for (const schema of [ingestPayloadSchema, enquiryPayloadSchema]) {
+      const r = schema.safeParse(buyer(marketing));
+      expect(r.success).toBe(false);
+      expect(r.error!.issues.map((i) => i.path.join("."))).toEqual(["form"]);
+    }
+  });
+
+  it("still accepts NFC's dealer application", () => {
+    const dealer = { ...buyer(true), form: "pilot_application", fields: { work_email: "dealer@nfc-test.ae", company: "Synthetic Motors" } };
+    expect(ingestPayloadSchema.parse(dealer).form).toBe("pilot_application");
   });
 });

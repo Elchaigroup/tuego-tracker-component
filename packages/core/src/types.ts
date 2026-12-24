@@ -9,8 +9,9 @@ export type CompanySize = (typeof COMPANY_SIZES)[number];
 export const WORKFLOWS = ["hr_hiring", "technology_ai", "operations", "risk_governance", "other"] as const;
 export type Workflow = (typeof WORKFLOWS)[number];
 
-/** The forms that post enquiries: TUEGO's "Book a walkthrough", Center AI Vision's GPU capacity request, and NFC's
- * dealer pilot application and buyer request (passed on by NFC's forms service). */
+/** The forms of stored enquiries: TUEGO's "Book a walkthrough", Center AI Vision's GPU capacity request, and NFC's
+ * dealer pilot application (passed on by NFC's forms service). "buyer_request" is only read: ingest no longer accepts
+ * it (an NFC buyer request arrives as a minimum record), but rows stored before stay listed, shown and reported. */
 export const ENQUIRY_FORMS = ["walkthrough", "gpu_capacity", "pilot_application", "buyer_request"] as const;
 export type EnquiryForm = (typeof ENQUIRY_FORMS)[number];
 
@@ -39,7 +40,7 @@ export interface PilotApplicationDetails {
   test_car: string | null;
 }
 
-/** An NFC buyer's request for a car. */
+/** An NFC buyer's request for a car, as stored before ingest stopped accepting it. Read only. */
 export interface BuyerRequestDetails {
   kind: "buyer_request";
   make_and_model: string;

@@ -85,19 +85,23 @@ curl -i -X POST "$TRACKER_URL/api/ingest/enquiries" \
 
 (`test@example.com` makes this a test record, kept out of reporting.)
 
-## NFC dealer application and buyer request
+## NFC dealer application
 
-NFC's website sends its forms to NFC's own forms service, which passes each real (non-spam) form on to this endpoint,
-server to server, with NFC's site key and no `Origin` header. Same envelope as above; `form` is `pilot_application`
-or `buyer_request`, `site` is `nfcars.ai`, and `attribution` holds the ad tags the visitor arrived with.
+NFC's website sends its forms to NFC's own forms service, which passes each real (non-spam) dealer application on to
+this endpoint, server to server, with NFC's site key and no `Origin` header. Same envelope as above; `form` is
+`pilot_application`, `site` is `nfcars.ai`, and `attribution` holds the ad tags the visitor arrived with.
 
 - `pilot_application` fields: `work_email` and `company` (the dealership) required; `full_name`, `phone`,
   `licence_emirate`, `cars_in_stock`, `test_car` optional.
-- `buyer_request` fields: `work_email` (the buyer's email) and `make_and_model` required; `full_name`, `company`,
-  `phone`, `model_year_from`, `model_year_to`, `maximum_mileage_km`, `spec_region`, `budget_amount`, `budget_currency`,
-  `delivery_country` optional.
 
-A missing name or company is stored as an empty string. The request shows on the enquiry list and page as one line.
+A missing name or company is stored as an empty string. The application shows on the enquiry list and page as one line.
+
+**No full buyer request.** Every NFC buyer request, with or without the buyer's marketing (newsletter) consent, is sent
+only as the minimum record below. A full buyer request (`form: "buyer_request"`, with the buyer's name, email, phone,
+car or any other text) is refused with 400 `invalid_payload` (issue path `form`): nothing is stored, no contact or
+enquiry is created or changed, and a replay of a `submission_id` already stored is refused the same way, leaving the
+stored row as it was. Buyer requests stored as full enquiries before this rule stay as they are: listed, shown,
+reported and exported as before.
 
 ## NFC buyer-request record (`buyer_request_count`)
 
@@ -140,8 +144,8 @@ is stored.
   from `waiting` to `approved` or `rejected`, or between those two. A `waiting` that arrives after a decision is an
   older delivery: 200, nothing changes. `submitted_at` (compared as an instant), `page_language`, the four UTMs and
   `is_test` never change.
-- If the same request also arrives as a full `buyer_request` enquiry (same site and `submission_id`), reports count
-  it once, as that enquiry.
+- If the same request was stored as a full `buyer_request` enquiry before those were refused (same site and
+  `submission_id`), reports count it once, as that stored enquiry.
 
 ## Responses
 

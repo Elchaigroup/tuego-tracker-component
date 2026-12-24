@@ -134,3 +134,52 @@ export function gpuPayload(over: Record<string, unknown> = {}, fields: Record<st
     ...over,
   };
 }
+
+/**
+ * An NFC buyer request stored as a full enquiry before ingest stopped accepting one, written straight to the tables
+ * the way ingest stored it then (contact plus enquiry). Ingest now refuses `buyer_request`, so this is the only way to
+ * cover how such rows are still listed, shown and reported. Synthetic values only.
+ */
+export async function storeBuyerEnquiry(
+  db: Db,
+  site: { id: string; slug: string },
+  over: Partial<typeof schema.enquiries.$inferInsert> = {},
+) {
+  const workEmail = over.workEmail ?? `synthetic.buyer.${crypto.randomUUID()}@nfc-test.ae`;
+  const submittedAt = over.submittedAt ?? "2026-12-20T08:00:00.000Z";
+  const [contact] = await db
+    .insert(schema.contacts)
+    .values({ emailNormalized: workEmail.toLowerCase(), email: workEmail, fullName: "", company: "", role: "", firstSeenAt: submittedAt, lastSeenAt: submittedAt, enquiryCount: 1 })
+    .returning();
+  const [enquiry] = await db
+    .insert(schema.enquiries)
+    .values({
+      submissionId: crypto.randomUUID(),
+      siteId: site.id,
+      siteLabel: site.slug,
+      contactId: contact!.id,
+      form: "buyer_request",
+      submittedAt,
+      receivedAt: submittedAt,
+      fullName: "",
+      workEmail,
+      company: "",
+      role: null,
+      details: {
+        kind: "buyer_request",
+        make_and_model: "Synthetic Car 1",
+        model_year_from: null,
+        model_year_to: null,
+        maximum_mileage_km: null,
+        spec_region: null,
+        budget_amount: null,
+        budget_currency: null,
+        delivery_country: null,
+      },
+      consentAnalytics: false,
+      consentMarketing: false,
+      ...over,
+    })
+    .returning();
+  return { contact: contact!, enquiry: enquiry! };
+}

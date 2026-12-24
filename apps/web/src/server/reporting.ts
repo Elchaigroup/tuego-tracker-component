@@ -14,7 +14,8 @@ export interface DashboardData {
   hasSampleData: boolean;
   allEnquiries: number;
   /**
-   * NFC's buyer requests in the period: full enquiries (with a contact) and minimum records (contact withheld).
+   * NFC's buyer requests in the period: full enquiries stored before ingest stopped accepting them (with a contact)
+   * and minimum records (contact withheld).
    * Both are in `allEnquiries`. Null when the brand had none.
    */
   buyerRequests: { total: number; withContact: number; contactWithheld: number } | null;

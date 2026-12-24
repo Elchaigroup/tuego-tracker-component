@@ -214,32 +214,16 @@ export async function ingestEnquiry(
               notes: p.fields.notes,
             } satisfies EnquiryDetails,
           }
-        : p.form === "pilot_application"
-          ? {
-              ...none,
-              role: null,
-              details: {
-                kind: "pilot_application",
-                licence_emirate: p.fields.licence_emirate,
-                cars_in_stock: p.fields.cars_in_stock,
-                test_car: p.fields.test_car,
-              } satisfies EnquiryDetails,
-            }
-          : {
-              ...none,
-              role: null,
-              details: {
-                kind: "buyer_request",
-                make_and_model: p.fields.make_and_model,
-                model_year_from: p.fields.model_year_from,
-                model_year_to: p.fields.model_year_to,
-                maximum_mileage_km: p.fields.maximum_mileage_km,
-                spec_region: p.fields.spec_region,
-                budget_amount: p.fields.budget_amount,
-                budget_currency: p.fields.budget_currency,
-                delivery_country: p.fields.delivery_country,
-              } satisfies EnquiryDetails,
-            };
+        : {
+            ...none,
+            role: null,
+            details: {
+              kind: "pilot_application",
+              licence_emirate: p.fields.licence_emirate,
+              cars_in_stock: p.fields.cars_in_stock,
+              test_car: p.fields.test_car,
+            } satisfies EnquiryDetails,
+          };
   const now = (meta.now ?? new Date()).toISOString();
   const emailNormalized = normaliseEmail(f.work_email);
 
