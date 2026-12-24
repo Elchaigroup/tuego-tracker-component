@@ -95,6 +95,22 @@ export const gpuCapacityPayloadSchema = z.object({
 const optionalName = optionalText(200).transform((v) => v ?? "");
 const optionalCount = (max: number) => z.number().int().min(0).max(max).nullish().transform((v) => v ?? null);
 
+/**
+ * An email given on an NFC website form, held to the rule the NFC website itself holds (`SubmitterEmail` in
+ * new-nfc), so an address NFC accepted is never refused here: up to 64 characters before the @ with no space,
+ * control character or `"(),:;<>[]\\`, dots only between other characters, and a domain of letters, digits and
+ * hyphens. Stricter checks such as `z.email()` refuse valid addresses (`o'brien+cars@dealer.ae`, `a/b@dealer.ae`).
+ */
+const nfcFormEmail = z
+  .string()
+  .trim()
+  .max(254)
+  .regex(
+    /^[^@\s\p{Cc}"(),:;<>[\]\\.]+(?:\.[^@\s\p{Cc}"(),:;<>[\]\\.]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/iu,
+    "Invalid email address",
+  )
+  .refine((v) => v.split("@")[0]!.length <= 64, "Invalid email address");
+
 /** NFC's dealer pilot application. */
 export const pilotApplicationPayloadSchema = z.object({
   submission_id: envelope.submission_id,
@@ -103,7 +119,7 @@ export const pilotApplicationPayloadSchema = z.object({
   form: z.literal("pilot_application"),
   fields: z.object({
     full_name: optionalName,
-    work_email: z.string().trim().max(320).pipe(z.email()),
+    work_email: nfcFormEmail,
     company: z.string().trim().min(1).max(200),
     phone: optionalText(50),
     licence_emirate: optionalText(60),
@@ -123,7 +139,7 @@ export const buyerRequestPayloadSchema = z.object({
   form: z.literal("buyer_request"),
   fields: z.object({
     full_name: optionalName,
-    work_email: z.string().trim().max(320).pipe(z.email()),
+    work_email: nfcFormEmail,
     company: optionalName,
     phone: optionalText(50),
     make_and_model: z.string().trim().min(1).max(200),
