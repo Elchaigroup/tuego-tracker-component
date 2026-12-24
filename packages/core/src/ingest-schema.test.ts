@@ -166,3 +166,26 @@ describe("formatGpuRequest", () => {
     expect(formatGpuRequest({ gpu: "Not sure yet", gpu_count: 8, duration: "Ongoing", start: null })).toBe("8 × Not sure yet · Ongoing");
   });
 });
+
+describe("NFC form emails", () => {
+  const nfc = (form: "pilot_application" | "buyer_request", work_email: string) => ({
+    ...envelope,
+    site: "nfcars.ai",
+    form,
+    fields: form === "pilot_application" ? { work_email, company: "Prestige Motors" } : { work_email, make_and_model: "Ferrari SF90" },
+  });
+  const accepts = (work_email: string) =>
+    (["pilot_application", "buyer_request"] as const).every((form) => enquiryPayloadSchema.safeParse(nfc(form, work_email)).success);
+
+  it("accepts every address the NFC website accepts", () => {
+    for (const email of ["sales@prestige-motors.ae", "o'brien+cars@dealer.ae", "a/b@dealer.ae", "x!y#z%&*=?^{|}~@dealer.ae", "first.last@mail.dealer.ae", "  Sales@Dealer.AE ", "a\u0080b@dealer.ae", "a\ufeffb@dealer.ae", "\ufeff@dealer.ae"]) {
+      expect(accepts(email), email).toBe(true);
+    }
+  });
+
+  it("refuses what the NFC website refuses", () => {
+    for (const email of ["nope", "a..b@dealer.ae", ".a@dealer.ae", "a.@dealer.ae", "a b@dealer.ae", "x:victim@dealer.ae", "a<b@dealer.ae", "a@b@dealer.ae", "a@dealer", "a\u2028b@dealer.ae", "a\u0085b@dealer.ae", "a\u00a0b@dealer.ae", "a\u0007b@dealer.ae", "\u00a0a@dealer.ae", `${"a".repeat(65)}@dealer.ae`]) {
+      expect(accepts(email), email).toBe(false);
+    }
+  });
+});

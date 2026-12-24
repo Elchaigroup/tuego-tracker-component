@@ -95,6 +95,28 @@ export const gpuCapacityPayloadSchema = z.object({
 const optionalName = optionalText(200).transform((v) => v ?? "");
 const optionalCount = (max: number) => z.number().int().min(0).max(max).nullish().transform((v) => v ?? null);
 
+/**
+ * An email given on an NFC website form, held to the rule the NFC website itself holds (`SubmitterEmail` in
+ * new-nfc), so an address NFC accepted is never refused here: up to 64 characters before the @ with no space,
+ * control character or `"(),:;<>[]\\`, dots only between other characters, and a domain of letters, digits and
+ * hyphens. Stricter checks such as `z.email()` refuse valid addresses (`a/b@dealer.ae`, `x!y#z@dealer.ae`).
+ */
+// What the part before the @ never holds, exactly as new-nfc's `SubmitterEmail` says: a second @, the
+// white space its pattern's `\s` matches (Unicode White_Space, which is not JavaScript's `\s`: that adds
+// U+FEFF and leaves out U+0085), a control character, `"(),:;<>[]\\`, and a dot, which only goes between.
+const NOT_IN_A_MAILBOX = String.raw`@\t\n\v\f\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\x00-\x1f\x7f"(),:;<>[\]\\.`;
+const NFC_FORM_EMAIL = new RegExp(
+  `^[^${NOT_IN_A_MAILBOX}]+(?:\\.[^${NOT_IN_A_MAILBOX}]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$`,
+);
+const nfcFormEmail = z
+  .string()
+  // Only what new-nfc trims (spaces and line breaks a pasted address brings), not all that `.trim()` does.
+  .overwrite((v) => v.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ""))
+  .toLowerCase()
+  .max(254)
+  .regex(NFC_FORM_EMAIL, "Invalid email address")
+  .refine((v) => v.split("@")[0]!.length <= 64, "Invalid email address");
+
 /** NFC's dealer pilot application. */
 export const pilotApplicationPayloadSchema = z.object({
   submission_id: envelope.submission_id,
@@ -103,7 +125,7 @@ export const pilotApplicationPayloadSchema = z.object({
   form: z.literal("pilot_application"),
   fields: z.object({
     full_name: optionalName,
-    work_email: z.string().trim().max(320).pipe(z.email()),
+    work_email: nfcFormEmail,
     company: z.string().trim().min(1).max(200),
     phone: optionalText(50),
     licence_emirate: optionalText(60),
@@ -123,7 +145,7 @@ export const buyerRequestPayloadSchema = z.object({
   form: z.literal("buyer_request"),
   fields: z.object({
     full_name: optionalName,
-    work_email: z.string().trim().max(320).pipe(z.email()),
+    work_email: nfcFormEmail,
     company: optionalName,
     phone: optionalText(50),
     make_and_model: z.string().trim().min(1).max(200),
