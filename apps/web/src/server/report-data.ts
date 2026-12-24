@@ -8,6 +8,7 @@ import { loadCavRegistrations, type CavRegistrations } from "./cav-registrations
 import { env } from "@/lib/env";
 import { loadCampaignIndex, resolveCampaign } from "./campaigns";
 import { loadDailySeries, loadDashboard, previousRange, type DashboardData, type DailySeries } from "./reporting";
+import { loadReportingRecordFacts } from "./reporting-records";
 import { dubaiDayEnd, dubaiDayStart } from "./report-calendar";
 
 // Everything the exports (PDF report and Excel workbook) show, for one period and the period before it.
@@ -104,6 +105,9 @@ export interface ReportData {
   /** Every source, not only paid. */
   all: ReportTotalsAllSources;
   previousAll: ReportTotalsAllSources;
+  /** NFC's buyer requests, with a contact and with the contact withheld; null when there were none. */
+  buyerRequests?: DashboardData["buyerRequests"];
+  previousBuyerRequests?: DashboardData["buyerRequests"];
 
   /** Platforms shown in the report: enabled ones and any with data. */
   platforms: Platform[];
@@ -215,9 +219,9 @@ export async function loadReportData(db: Db, range: DateRange, brand: BrandId = 
       engagedSessions: sum(d.traffic.map((t) => t.engagedSessions)),
       keyEvents: sum(d.traffic.map((t) => t.keyEvents)),
       enquiries: real.length,
-      uniqueContacts: new Set(real.map((r) => r.contactId)).size,
-      qualifiedContacts: new Set(real.filter((r) => r.status === "qualified").map((r) => r.contactId)).size,
-      repeatContacts: new Set(real.filter((r) => r.repeatContact).map((r) => r.contactId)).size,
+      uniqueContacts: contactsOf(real).size,
+      qualifiedContacts: contactsOf(real.filter((r) => r.status === "qualified")).size,
+      repeatContacts: contactsOf(real.filter((r) => r.repeatContact)).size,
     };
   };
 
@@ -234,8 +238,8 @@ export async function loadReportData(db: Db, range: DateRange, brand: BrandId = 
       .map(([key, rows]) => ({
         key,
         enquiries: rows.length,
-        uniqueContacts: new Set(rows.map((r) => r.contactId)).size,
-        qualifiedContacts: new Set(rows.filter((r) => r.status === "qualified").map((r) => r.contactId)).size,
+        uniqueContacts: contactsOf(rows).size,
+        qualifiedContacts: contactsOf(rows.filter((r) => r.status === "qualified")).size,
       }))
       .sort((a, b) => b.enquiries - a.enquiries || a.key.localeCompare(b.key));
   };
@@ -260,6 +264,8 @@ export async function loadReportData(db: Db, range: DateRange, brand: BrandId = 
     previousReport: before.report,
     all: totalsAll(data, enquiryRows),
     previousAll: totalsAll(before, prevEnquiryRows),
+    buyerRequests: data.buyerRequests,
+    previousBuyerRequests: before.buyerRequests,
     platforms,
     lastSync,
     daily,
@@ -297,10 +303,44 @@ export async function loadReportData(db: Db, range: DateRange, brand: BrandId = 
   };
 }
 
-type EnquiryFact = Awaited<ReturnType<typeof enquiryFacts>>[number];
+type StoredEnquiryFact = Awaited<ReturnType<typeof storedEnquiryFacts>>[number];
+/** An enquiry, or a buyer-request record: no contact and no review, so never in a contact set or a review breakdown. */
+type EnquiryFact = Omit<StoredEnquiryFact, "contactId" | "status" | "decisionRole" | "workflowFit"> & {
+  contactId: string | null;
+  status: StoredEnquiryFact["status"] | null;
+  decisionRole: StoredEnquiryFact["decisionRole"] | null;
+  workflowFit: StoredEnquiryFact["workflowFit"] | null;
+};
+
+/** Distinct contacts; buyer-request records have none. */
+function contactsOf(rows: EnquiryFact[]): Set<string> {
+  return new Set(rows.flatMap((r) => (r.contactId === null ? [] : [r.contactId])));
+}
+
+/** Enquiries, then buyer-request records, for counting. Test records are excluded. */
+async function enquiryFacts(db: Db, range: DateRange): Promise<EnquiryFact[]> {
+  const [stored, records] = await Promise.all([storedEnquiryFacts(db, range), loadReportingRecordFacts(db, range)]);
+  const none = { workflow: null, companySize: null, city: null, orgType: null, gpu: null, duration: null } as const;
+  return [
+    ...stored,
+    ...records.map((r) => ({
+      ...none,
+      contactId: null,
+      status: null,
+      decisionRole: null,
+      workflowFit: null,
+      utmSource: r.utmSource,
+      utmMedium: r.utmMedium,
+      utmCampaign: r.utmCampaign,
+      utmContent: r.utmContent,
+      repeatContact: false,
+      isSpam: false,
+    })),
+  ];
+}
 
 /** Enquiry attributes for counting. Deliberately no name, email, phone, company or free text. Test records are excluded. */
-function enquiryFacts(db: Db, range: DateRange) {
+function storedEnquiryFacts(db: Db, range: DateRange) {
   // The stored repeat flag belongs to the original ingest receipt. Reports use the current test classification.
   const previous = alias(enquiries, "previous_enquiry");
   const previousRealEnquiry = db.select({ id: previous.id }).from(previous).where(and(

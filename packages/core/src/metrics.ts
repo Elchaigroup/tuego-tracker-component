@@ -155,7 +155,8 @@ export interface EnquiryRow {
   utmSource?: string | null;
   utmMedium?: string | null;
   walkthroughHeld?: boolean;
-  contactId: string;
+  /** Null for a record that came with its contact withheld (NFC's buyer-request record): an enquiry, never a contact. */
+  contactId: string | null;
   utmCampaign: string | null;
   utmContent: string | null;
   status: QualificationStatus;
@@ -184,6 +185,8 @@ export interface PerformanceMetrics {
   /** GA4 sessions matched to this row (0 when no analytics data is loaded). */
   sessions: number;
   enquiries: number;
+  /** Of `enquiries`, those that came with no contact (NFC's buyer-request records). */
+  contactWithheld?: number;
   uniqueContacts: number;
   qualifiedContacts: number;
   costPerQualified: number | null;
@@ -229,7 +232,7 @@ export interface PerformanceReport {
   /** Totals across matched campaigns. Contacts are counted once even if they came through several campaigns. */
   totals: PerformanceMetrics;
   /** Non-spam enquiries whose utm_campaign matched no synced campaign (organic, direct, untagged links). */
-  unattributed: Pick<PerformanceMetrics, "enquiries" | "uniqueContacts" | "qualifiedContacts" | "sessions" | "walkthroughsHeld">;
+  unattributed: Pick<PerformanceMetrics, "enquiries" | "contactWithheld" | "uniqueContacts" | "qualifiedContacts" | "sessions" | "walkthroughsHeld">;
   /** True when analytics traffic was supplied, so the sessions column means something. */
   hasTraffic: boolean;
   /** Totals per ad platform, each contact counted once per platform. */
@@ -251,6 +254,7 @@ interface Bucket {
   conversions: number;
   sessions: number;
   enquiries: number;
+  contactWithheld: number;
   contacts: Set<string>;
   qualified: Set<string>;
 }
@@ -265,6 +269,7 @@ const emptyBucket = (): Bucket => ({
   conversions: 0,
   sessions: 0,
   enquiries: 0,
+  contactWithheld: 0,
   contacts: new Set(),
   qualified: new Set(),
 });
@@ -281,6 +286,10 @@ function addInsight(b: Bucket, row: InsightRow) {
 
 function addEnquiry(b: Bucket, e: EnquiryRow) {
   b.enquiries += 1;
+  if (e.contactId === null) {
+    b.contactWithheld += 1;
+    return;
+  }
   b.contacts.add(e.contactId);
   if (e.status === "qualified") b.qualified.add(e.contactId);
   if (e.walkthroughHeld) b.walkthroughsHeld += 1;
@@ -305,6 +314,8 @@ function finish(b: Bucket): PerformanceMetrics {
     platformConversions: b.conversions,
     sessions: b.sessions,
     enquiries: b.enquiries,
+    // Only brands that send such records see the field, so other reports keep their shape.
+    ...(b.contactWithheld > 0 ? { contactWithheld: b.contactWithheld } : {}),
     uniqueContacts: b.contacts.size,
     qualifiedContacts: b.qualified.size,
     costPerQualified: costPerQualified(spend, b.qualified.size),
@@ -483,7 +494,7 @@ export function buildPerformanceReport(
     benchmark,
     campaigns: campaignRows,
     totals: finish(totals),
-    unattributed: { enquiries: u.enquiries, uniqueContacts: u.uniqueContacts, qualifiedContacts: u.qualifiedContacts, sessions: u.sessions, walkthroughsHeld: u.walkthroughsHeld },
+    unattributed: { enquiries: u.enquiries, ...(u.contactWithheld ? { contactWithheld: u.contactWithheld } : {}), uniqueContacts: u.uniqueContacts, qualifiedContacts: u.qualifiedContacts, sessions: u.sessions, walkthroughsHeld: u.walkthroughsHeld },
     hasTraffic: traffic.length > 0,
     platforms: Object.fromEntries([...platformBuckets].map(([p, b]) => [p, finish(b)])),
   };

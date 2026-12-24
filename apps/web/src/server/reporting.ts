@@ -1,10 +1,11 @@
 import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
-import { buildPerformanceReport, isoDate, type DateRange, type InsightRow, type PerformanceReport, type Platform } from "@tuego/core";
+import { buildPerformanceReport, isoDate, type DateRange, type EnquiryRow, type InsightRow, type PerformanceReport, type Platform } from "@tuego/core";
 import type { Db } from "@/db/client";
 import { adCampaigns, adCreatives, adInsightsDaily, enquiries, siteTrafficDaily } from "@/db/schema";
 import { DEFAULT_BRAND, includesReportSource, reportCampaignAliases, type BrandId } from "@/lib/brands";
 import { loadCreativeTags } from "./campaigns";
 import { dubaiDate, dubaiDayEnd, dubaiDayStart, REPORT_TIME_ZONE } from "./report-calendar";
+import { loadReportingRecordFacts } from "./reporting-records";
 
 export interface DashboardData {
   range: DateRange;
@@ -12,6 +13,11 @@ export interface DashboardData {
   currencies: string[];
   hasSampleData: boolean;
   allEnquiries: number;
+  /**
+   * NFC's buyer requests in the period: full enquiries (with a contact) and minimum records (contact withheld).
+   * Both are in `allEnquiries`. Null when the brand had none.
+   */
+  buyerRequests: { total: number; withContact: number; contactWithheld: number } | null;
   /** GA4 sessions by campaign, source and medium. */
   traffic: { utmCampaign: string | null; utmSource: string | null; utmMedium: string | null; sessions: number; engagedSessions: number; totalUsers: number; keyEvents: number }[];
 }
@@ -137,6 +143,7 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
       utmSource: enquiries.utmSource,
       utmMedium: enquiries.utmMedium,
       walkthroughHeld: enquiries.walkthroughHeld,
+      form: enquiries.form,
       utmCampaign: enquiries.utmCampaign,
       utmContent: enquiries.utmContent,
       status: enquiries.status,
@@ -174,7 +181,26 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     grouped.set(key, g);
   }
 
-  const report = buildPerformanceReport(insights, enquiryRows, undefined, trafficRows);
+  // Buyer-request records count as enquiries with no contact: never in the contact, qualified or repeat sets.
+  const records = await loadReportingRecordFacts(db, range);
+  const countedRows: EnquiryRow[] = [
+    ...enquiryRows,
+    ...records.map((r) => ({
+      utmSource: r.utmSource,
+      utmMedium: r.utmMedium,
+      utmCampaign: r.utmCampaign,
+      utmContent: r.utmContent,
+      contactId: null,
+      status: "new" as const,
+      isSpam: false,
+    })),
+  ];
+  const buyerWithContact = enquiryRows.filter((e) => !e.isSpam && e.form === "buyer_request").length;
+  const buyerRequests = buyerWithContact + records.length > 0
+    ? { total: buyerWithContact + records.length, withContact: buyerWithContact, contactWithheld: records.length }
+    : null;
+
+  const report = buildPerformanceReport(insights, countedRows, undefined, trafficRows);
   if (!includeUndeliveredAds) {
     for (const campaign of report.campaigns) {
       campaign.creatives = campaign.creatives.filter((ad) =>
@@ -188,7 +214,8 @@ export async function loadDashboard(db: Db, range: DateRange, { includeUndeliver
     report,
     currencies: [...new Set(insightRows.map((r) => r.currency))],
     hasSampleData: insightRows.some((r) => r.isSample) || enquiryRows.some((r) => r.isSample) || trafficRows.some((r) => r.isSample),
-    allEnquiries: enquiryRows.filter((e) => !e.isSpam).length,
+    allEnquiries: enquiryRows.filter((e) => !e.isSpam).length + records.length,
+    buyerRequests,
   };
 }
 
@@ -303,6 +330,10 @@ export async function loadDailySeries(db: Db, range: DateRange, brand: BrandId =
   for (const r of enq) {
     const i = idx.get(r.day);
     if (i !== undefined) out.enquiries[i] = r.n;
+  }
+  for (const r of await loadReportingRecordFacts(db, range)) {
+    const i = idx.get(r.day);
+    if (i !== undefined) out.enquiries[i] = (out.enquiries[i] ?? 0) + 1;
   }
   return out;
 }

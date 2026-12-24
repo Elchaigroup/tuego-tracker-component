@@ -22,6 +22,8 @@ export const APP: Dictionary = {
   "Cost / qualified": "Costo / qualificato",
   "CTR {pct}": "CTR {pct}",
   "{n} from matched campaigns": "{n} da campagne abbinate",
+  "Buyer requests {n} ({with} with contact, {withheld} contact withheld)":
+    "Richieste di acquirenti {n} ({with} con contatto, {withheld} senza contatto)",
   "{spent} spent, none qualified yet · target {target}": "{spent} spesi, nessun qualificato finora · obiettivo {target}",
   "Target {target}": "Obiettivo {target}",
   "Spend, impressions, clicks and views are paid ads. Sessions, enquiries and qualified count every source; the small text is the part matched to a paid campaign by utm_campaign. Qualified = unique contacts a reviewer marked qualified.":

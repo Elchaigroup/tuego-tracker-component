@@ -169,6 +169,68 @@ export const enquiryPayloadSchema = z.discriminatedUnion("form", [
   buyerRequestPayloadSchema,
 ]);
 
+/** The languages of NFC's website pages (the platform's `PageLanguage`). */
+export const PAGE_LANGUAGES = ["en", "ar", "it"] as const;
+export type PageLanguage = (typeof PAGE_LANGUAGES)[number];
+
+/** A buyer request's state on NFC's platform (its `buyer_request.state` check). */
+export const BUYER_REQUEST_STATES = ["waiting", "approved", "rejected"] as const;
+export type BuyerRequestState = (typeof BUYER_REQUEST_STATES)[number];
+
+/** The most characters of one ad tag; the platform keeps no more. */
+export const AD_TAG_MAX_LENGTH = 200;
+
+// The platform keeps an ad tag only when it is a plain tag of letters, digits, ".", "_" and "-" (its `read_ad_tags`),
+// so anything else here is a sender fault. Refusing it also keeps an email address, a space or a formula sign out.
+const adTag = z
+  .string()
+  .trim()
+  .max(AD_TAG_MAX_LENGTH)
+  .regex(/^[A-Za-z0-9._-]*$/, "Expected letters, digits, '.', '_' or '-'")
+  .nullish()
+  .transform((v) => (v ? v : null));
+
+/**
+ * NFC's minimum record of one buyer request: no name, email, phone, company, car or other text the buyer wrote.
+ * Strict at every level, so a sender that adds any other key (`fields`, `work_email`, `consent`, …) is refused with
+ * 400 and nothing is stored. Kept apart from enquiries: it has no contact and is only ever counted.
+ */
+export const buyerRequestCountPayloadSchema = z.strictObject({
+  /** The platform's id of the buyer request; the same on every try. */
+  submission_id: z.uuid(),
+  submitted_at: z.iso.datetime({ offset: true }),
+  site: envelope.site,
+  form: z.literal("buyer_request_count"),
+  page_language: z.enum(PAGE_LANGUAGES),
+  status: z.enum(BUYER_REQUEST_STATES),
+  attribution: z.strictObject({
+    utm_source: adTag,
+    utm_medium: adTag,
+    utm_campaign: adTag,
+    utm_content: adTag,
+  }),
+  /** Decided and sent by the platform; the tracker has no email or name to judge by. */
+  is_test: z.boolean(),
+});
+
+/** Everything POST /api/ingest/enquiries accepts: the enquiry forms and the buyer-request record. */
+export const ingestPayloadSchema = z.discriminatedUnion("form", [
+  walkthroughPayloadSchema,
+  gpuCapacityPayloadSchema,
+  pilotApplicationPayloadSchema,
+  buyerRequestPayloadSchema,
+  buyerRequestCountPayloadSchema,
+]);
+
+export type BuyerRequestCountPayload = z.infer<typeof buyerRequestCountPayloadSchema>;
+
+/** The answer to a buyer-request record (201 new, 200 already kept). */
+export interface ReportingRecordResponse {
+  submission_id: string;
+  status: BuyerRequestState;
+  test: boolean;
+}
+
 export type WalkthroughPayload = z.infer<typeof walkthroughPayloadSchema>;
 export type GpuCapacityPayload = z.infer<typeof gpuCapacityPayloadSchema>;
 export type EnquiryPayload = z.infer<typeof enquiryPayloadSchema>;

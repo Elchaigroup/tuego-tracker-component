@@ -28,6 +28,9 @@ export const EXPORT: Dictionary = {
   "Site sessions (all sources)": "Sessioni sul sito (tutte le fonti)",
   "Sessions from paid campaigns": "Sessioni da campagne a pagamento",
   "Enquiries (all sources)": "Richieste (tutte le fonti)",
+  "Buyer requests": "Richieste di acquirenti",
+  "Buyer requests with contact": "Richieste di acquirenti con contatto",
+  "Buyer requests, contact withheld": "Richieste di acquirenti senza contatto",
   "Enquiries from paid campaigns": "Richieste da campagne a pagamento",
   "Unique contacts (all sources)": "Contatti unici (tutte le fonti)",
   "Qualified contacts (all sources)": "Contatti qualificati (tutte le fonti)",
@@ -86,6 +89,8 @@ export const EXPORT: Dictionary = {
   "GA4 sessions on the website. In the campaign and creative sheets, only the sessions whose utm_campaign (and utm_content) match that campaign (or creative).":
     "Sessioni GA4 sul sito. Nei fogli di campagne e creatività, solo le sessioni il cui utm_campaign (e utm_content) corrisponde a quella campagna (o creatività).",
   "Website enquiry form submissions. Test records and spam are excluded.": "Invii del modulo di richiesta sul sito. Record di test e spam sono esclusi.",
+  "Buyer requests that reached the tracker as a count with no contact. They count as enquiries, never as contacts.":
+    "Richieste di acquirenti arrivate al tracker come conteggio, senza contatto. Contano come richieste, mai come contatti.",
   "Distinct people behind the enquiries; someone who enquires twice counts once.": "Persone distinte dietro le richieste; chi invia due richieste conta una volta.",
   "Unique contacts a reviewer marked qualified.": "Contatti unici che un revisore ha segnato come qualificati.",
   "Unique contacts who had already enquired before.": "Contatti unici che avevano già inviato una richiesta in precedenza.",

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -10,10 +11,12 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
   AdPreview,
+  BuyerRequestState,
   City,
   CompanySize,
   DecisionRole,
@@ -23,6 +26,7 @@ import type {
   JobKind,
   JobStatus,
   JobTrigger,
+  PageLanguage,
   Platform,
   QualificationStatus,
   Workflow,
@@ -139,6 +143,45 @@ export const enquiries = pgTable(
     index("enquiries_utm_campaign_idx").on(t.utmCampaign),
     index("enquiries_status_idx").on(t.status),
     index("enquiries_follow_up_idx").on(t.followUp),
+  ],
+);
+
+/**
+ * NFC's minimum record of a buyer request (`buyer_request_count`, docs/ingest-contract.md): when, in which page
+ * language, its state on the platform, the four UTMs and the platform's test flag. Deliberately no contact, name,
+ * email, phone, company, car or other text the buyer wrote, and not an enquiry: it is never listed, never a contact,
+ * never in the team API, and only counted in reports.
+ */
+export const reportingRecords = pgTable(
+  "reporting_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id").notNull().references(() => sites.id),
+    /** The platform's id of the request. Unique per site, so one site's key can neither see nor change another's. */
+    submissionId: uuid("submission_id").notNull(),
+    form: text("form").notNull().$type<"buyer_request_count">(),
+    submittedAt: ts("submitted_at").notNull(),
+    pageLanguage: text("page_language").notNull().$type<PageLanguage>(),
+    /** The request's state on the platform; the only value a later delivery may change. */
+    status: text("status").notNull().$type<BuyerRequestState>(),
+    utmSource: text("utm_source"),
+    utmMedium: text("utm_medium"),
+    utmCampaign: text("utm_campaign"),
+    utmContent: text("utm_content"),
+    isTest: boolean("is_test").notNull(),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("reporting_records_site_submission_key").on(t.siteId, t.submissionId),
+    index("reporting_records_submitted_at_idx").on(t.submittedAt),
+    check("reporting_records_form_valid", sql`${t.form} = 'buyer_request_count'`),
+    check("reporting_records_page_language_valid", sql`${t.pageLanguage} in ('en', 'ar', 'it')`),
+    check("reporting_records_status_valid", sql`${t.status} in ('waiting', 'approved', 'rejected')`),
+    check(
+      "reporting_records_utm_length_valid",
+      sql`coalesce(length(${t.utmSource}), 0) <= 200 and coalesce(length(${t.utmMedium}), 0) <= 200 and coalesce(length(${t.utmCampaign}), 0) <= 200 and coalesce(length(${t.utmContent}), 0) <= 200`,
+    ),
   ],
 );
 

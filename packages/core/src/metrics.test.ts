@@ -92,6 +92,20 @@ describe("buildPerformanceReport", () => {
     expect(launch.overBenchmark).toBe(false);
   });
 
+  it("counts a record with its contact withheld as an enquiry, never as a contact or a qualified contact", () => {
+    const report = buildPerformanceReport(insights, [
+      enquiry({ contactId: "p1", status: "qualified" }),
+      enquiry({ contactId: null, status: "qualified" }),
+      enquiry({ contactId: null, utmCampaign: "untagged" }),
+    ]);
+    const launch = report.campaigns.find((c) => c.campaignId === "c1")!;
+    expect(launch).toMatchObject({ enquiries: 2, contactWithheld: 1, uniqueContacts: 1, qualifiedContacts: 1, costPerQualified: 750 });
+    expect(report.totals).toMatchObject({ enquiries: 2, contactWithheld: 1, uniqueContacts: 1 });
+    expect(report.unattributed).toMatchObject({ enquiries: 1, contactWithheld: 1, uniqueContacts: 0, qualifiedContacts: 0 });
+    // Reports without such records keep their shape.
+    expect(buildPerformanceReport(insights, [enquiry({})]).totals).not.toHaveProperty("contactWithheld");
+  });
+
   it("splits by creative using utm_content, case-insensitively", () => {
     const report = buildPerformanceReport(insights, [
       enquiry({ contactId: "p1", utmContent: "VIDEO_A", status: "qualified" }),

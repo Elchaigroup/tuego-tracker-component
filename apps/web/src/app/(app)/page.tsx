@@ -97,7 +97,22 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     { label: t("Clicks"), value: formatInt(tot.clicks), change: pctChange(n.clicks, p.clicks), hint: t("CTR {pct}", { pct: formatPct(ctr(tot.clicks, tot.impressions)) }) },
     { label: t("Video views"), value: formatInt(tot.videoViews), change: pctChange(n.videoViews, p.videoViews), hint: t("Paid ads") },
     { label: t("Site sessions"), value: formatInt(report.hasTraffic ? sessionsAll : null), change: now.report.hasTraffic && then.report.hasTraffic ? pctChange(sessionsNow, sessionsAllBefore) : null, hint: t("{n} from matched campaigns", { n: formatInt(tot.measuredSessions) }) },
-    { label: t("Enquiries"), value: formatInt(data.allEnquiries), change: pctChange(now.allEnquiries, then.allEnquiries), hint: t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }) },
+    {
+      label: t("Enquiries"),
+      value: formatInt(data.allEnquiries),
+      change: pctChange(now.allEnquiries, then.allEnquiries),
+      hint: [
+        t("{n} from matched campaigns", { n: formatInt(tot.enquiries) }),
+        // NFC: buyer requests arrive with a contact or as a record with the contact withheld; both are enquiries.
+        ...(data.buyerRequests
+          ? [t("Buyer requests {n} ({with} with contact, {withheld} contact withheld)", {
+              n: formatInt(data.buyerRequests.total),
+              with: formatInt(data.buyerRequests.withContact),
+              withheld: formatInt(data.buyerRequests.contactWithheld),
+            })]
+          : []),
+      ].join(" · "),
+    },
     { label: t("Qualified|count"), value: formatInt(qualifiedAll), change: pctChange(qualifiedNow, qualifiedAllBefore), hint: t("{n} from matched campaigns", { n: formatInt(tot.qualifiedContacts) }) },
     {
       label: t("Cost / qualified"),

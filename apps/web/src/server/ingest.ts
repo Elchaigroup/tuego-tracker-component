@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import {
-  enquiryPayloadSchema,
+  ingestPayloadSchema,
   isHoneypotFilled,
   looksLikeTestSubmission,
   normaliseEmail,
@@ -13,6 +13,7 @@ import { contacts, enquiries, sites } from "@/db/schema";
 import { sha256 } from "@/lib/crypto";
 import { env } from "@/lib/env";
 import { checkRateLimit } from "./rate-limit";
+import { storeReportingRecord } from "./reporting-records";
 
 type Site = typeof sites.$inferSelect;
 
@@ -137,7 +138,7 @@ export async function handleIngestPost(dbs: Db | Db[], req: Request): Promise<Re
   } catch {
     return json({ error: "invalid_json" }, 400, cors);
   }
-  const parsed = enquiryPayloadSchema.safeParse(raw);
+  const parsed = ingestPayloadSchema.safeParse(raw);
   if (!parsed.success) {
     return json(
       {
@@ -147,6 +148,13 @@ export async function handleIngestPost(dbs: Db | Db[], req: Request): Promise<Re
       400,
       cors,
     );
+  }
+
+  if (parsed.data.form === "buyer_request_count") {
+    // NFC's minimum buyer-request record: its own table, no contact (docs/ingest-contract.md).
+    const stored = await storeReportingRecord(db, site, parsed.data, { isTest: originMatch === "pattern" });
+    if (stored.outcome === "conflict") return json({ error: "immutable_field_changed", fields: stored.fields }, 409, cors);
+    return json(stored.result, stored.outcome === "created" ? 201 : 200, cors);
   }
 
   const { result, created } = await ingestEnquiry(db, site, parsed.data, {

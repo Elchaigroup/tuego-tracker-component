@@ -234,6 +234,11 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     { label: t("Sessions from paid campaigns"), cur: tot.sessions, prev: prevTot.sessions, fmt: INT },
     { label: t("Enquiries (all sources)"), cur: data.all.enquiries, prev: data.previousAll.enquiries, fmt: INT },
     { label: t("Enquiries from paid campaigns"), cur: tot.enquiries, prev: prevTot.enquiries, fmt: INT },
+    ...(data.buyerRequests || data.previousBuyerRequests ? [
+      { label: t("Buyer requests"), cur: data.buyerRequests?.total ?? 0, prev: data.previousBuyerRequests?.total ?? 0, fmt: INT },
+      { label: t("Buyer requests with contact"), cur: data.buyerRequests?.withContact ?? 0, prev: data.previousBuyerRequests?.withContact ?? 0, fmt: INT },
+      { label: t("Buyer requests, contact withheld"), cur: data.buyerRequests?.contactWithheld ?? 0, prev: data.previousBuyerRequests?.contactWithheld ?? 0, fmt: INT },
+    ] : []),
     { label: t("Unique contacts (all sources)"), cur: data.all.uniqueContacts, prev: data.previousAll.uniqueContacts, fmt: INT },
     { label: t("Qualified contacts (all sources)"), cur: data.all.qualifiedContacts, prev: data.previousAll.qualifiedContacts, fmt: INT },
     { label: t("Qualified from paid campaigns"), cur: tot.qualifiedContacts, prev: prevTot.qualifiedContacts, fmt: INT },
@@ -441,6 +446,9 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     [t("Platform conversions"), t("Conversions as reported by each platform, by its own rules. Not the same as enquiries.")],
     [t("Site sessions"), t("GA4 sessions on the website. In the campaign and creative sheets, only the sessions whose utm_campaign (and utm_content) match that campaign (or creative).")],
     [t("Enquiries"), t("Website enquiry form submissions. Test records and spam are excluded.")],
+    ...(data.buyerRequests || data.previousBuyerRequests
+      ? [[t("Buyer requests, contact withheld"), t("Buyer requests that reached the tracker as a count with no contact. They count as enquiries, never as contacts.")] satisfies [string, string]]
+      : []),
     [t("Unique contacts"), t("Distinct people behind the enquiries; someone who enquires twice counts once.")],
     [t("Qualified|count"), t("Unique contacts a reviewer marked qualified.")],
     [t("Repeat contacts"), t("Unique contacts who had already enquired before.")],

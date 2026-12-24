@@ -99,12 +99,57 @@ or `buyer_request`, `site` is `nfcars.ai`, and `attribution` holds the ad tags t
 
 A missing name or company is stored as an empty string. The request shows on the enquiry list and page as one line.
 
+## NFC buyer-request record (`buyer_request_count`)
+
+NFC's forms service sends one minimum record per buyer request, server to server, with NFC's site key and no `Origin`
+header. It carries no name, email, phone, company, car, budget or other text the buyer wrote, and no consent. It is
+stored apart from enquiries (`reporting_records`): it never appears in the enquiry list, never creates or changes a
+contact, never counts as a repeat contact, is never returned by the team API (`/api/v1`) and is never replied to.
+Reports count it as an enquiry with the contact withheld.
+
+The body is **strict**: exactly these keys, at every level. Any other key (`fields`, `work_email`, `full_name`,
+`phone`, `consent`, `honeypot`, `make_and_model`, `message`, `utm_term`, `gclid`, …) is refused with 400 and nothing
+is stored.
+
+```jsonc
+{
+  "submission_id": "uuid: the platform's id of the buyer request, the same on every try",
+  "submitted_at": "ISO 8601 date-time with Z or an offset",
+  "site": "nfcars.ai (1–200 characters)",
+  "form": "buyer_request_count",
+  "page_language": "en | ar | it",
+  "status": "waiting | approved | rejected",
+  "attribution": {
+    "utm_source": "string or null",
+    "utm_medium": "string or null",
+    "utm_campaign": "string or null",
+    "utm_content": "string or null"
+  },
+  "is_test": true
+}
+```
+
+- `attribution` is required; each of its four keys is optional. A value is at most 200 characters of letters, digits,
+  `.`, `_` and `-` (the platform's own rule for the tags it keeps). An empty string or `null` is stored as no value.
+- `is_test` is required and decided by the platform. The tracker cannot judge it: the record has no email or name. A
+  test record is kept and left out of every report. A request from a preview origin is a test record whatever it says.
+- Answers: 201 `{ submission_id, status, test }` for a new record; 200 with the same body (the stored values) for a
+  record already kept; 409 `{ error: "immutable_field_changed", fields: [...] }` when a delivery for a kept record
+  changes anything but `status` (nothing is changed). 400, 401, 403, 413, 429 and 500 as below.
+- **Replay rule.** Records are kept once per site and `submission_id`. A later delivery may change `status` alone:
+  from `waiting` to `approved` or `rejected`, or between those two. A `waiting` that arrives after a decision is an
+  older delivery: 200, nothing changes. `submitted_at` (compared as an instant), `page_language`, the four UTMs and
+  `is_test` never change.
+- If the same request also arrives as a full `buyer_request` enquiry (same site and `submission_id`), reports count
+  it once, as that enquiry.
+
 ## Responses
 
 | Status | Body | Meaning |
 |---|---|---|
 | 201 | `{ submission_id, contact_id, duplicate, test }` | New enquiry stored. |
 | 200 | same body as the first response | Replay of a `submission_id` already stored. Nothing new is written. |
+| 409 | `{ error: "immutable_field_changed", fields }` | `buyer_request_count` only: a replay changed a field other than `status`. Nothing is changed. |
 | 400 | `{ error: "invalid_payload", issues: [{ path, message }] }` or `{ error: "invalid_json" }` | Fix the payload. |
 | 401 | `{ error: "missing_site_key" \| "unknown_site_key" }` | Wrong or missing `X-Site-Key`. |
 | 403 | `{ error: "origin_not_allowed" }` | Browser origin not on the site's list. |
