@@ -11,6 +11,7 @@ const INT = "#,##0";
 const DEC = "#,##0.00";
 const PCT = "0.00%";
 const DATE = "yyyy-mm-dd";
+const TEXT = "@";
 
 type Cell = string | number | Date | null;
 
@@ -51,6 +52,51 @@ function styleHeader(row: ExcelJS.Row) {
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF4" } };
     c.alignment = { vertical: "middle", wrapText: false };
     c.border = { bottom: { style: "thin", color: { argb: "FFB0B8C0" } } };
+  });
+}
+
+// Some text comes from outside the team: utm tags on links anyone can share, and campaign and creative names from the
+// ad platforms. A value starting with one of these characters could be read as a formula. ExcelJS writes every string as
+// a string cell, which Excel does not evaluate on opening; the Text format also keeps it text if someone edits the cell,
+// and shows the value unchanged, so "+971 50 123 4567" still reads exactly that. Numbers are not touched. Applied only
+// here, at the export: the stored data stays as it is. (A leading apostrophe would show in the cell, so it is not used.)
+// Spreadsheets also start a formula after leading spaces or line breaks, and some read the full-width ＝ ＋ － ＠ as
+// the plain ones, so those count too; so does any text that starts with a control character. Encoded characters
+// (_xHHHH_) are read first and control characters left out, so neither can hide the sign.
+const FORMULA_SIGN = /^\s*[=+\-@\uff1d\uff0b\uff0d\uff20]/u;
+
+// Spreadsheets read _xHHHH_ in a cell's text as that character (_x003D_ is =). Decoded until nothing changes, so a
+// code that spells another code is caught too; this only decides the format, the cell keeps its text as it was.
+const ENCODED_CHARACTER = /_x([0-9A-Fa-f]{4})_/g;
+
+function decoded(text: string): string {
+  let now = text;
+  for (let pass = 0; pass < 4; pass++) {
+    const next = now.replace(ENCODED_CHARACTER, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+    if (next === now) break;
+    now = next;
+  }
+  return now;
+}
+
+function isControl(code: number): boolean {
+  return code < 0x20 || code === 0x7f || (code >= 0x80 && code <= 0x9f);
+}
+
+function withoutControlCharacters(text: string): string {
+  let kept = "";
+  for (const character of text) if (!isControl(character.codePointAt(0) ?? 0)) kept += character;
+  return kept;
+}
+
+function formulaLike(text: string): boolean {
+  if (text.length > 0 && isControl(text.charCodeAt(0))) return true;
+  return FORMULA_SIGN.test(withoutControlCharacters(decoded(text)));
+}
+
+function keepAsText(row: ExcelJS.Row) {
+  row.eachCell((c) => {
+    if (typeof c.value === "string" && formulaLike(c.value)) c.numFmt = TEXT;
   });
 }
 
@@ -463,6 +509,8 @@ export async function buildWorkbook(data: ReportData, t: Translate, lang: Locale
     row.getCell(1).font = { bold: true };
   });
   about.getColumn(2).alignment = { wrapText: true, vertical: "top" };
+
+  for (const ws of wb.worksheets) ws.eachRow(keepAsText);
 
   const out = await wb.xlsx.writeBuffer();
   return Buffer.from(out as ArrayBuffer);
