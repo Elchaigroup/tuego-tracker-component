@@ -125,6 +125,40 @@ curl -s -X POST https://tuego-tracker.200-141-4-102.sslip.io/api/v1/enquiries/0b
 
 Returns the enquiry with `replied_at` set. Calling it again changes nothing (the first time is kept).
 
+## GET /figures/enquiries
+
+For a report that counts enquiries beside ad spend, such as Marketing's tracker in Tuego. Each enquiry comes as its
+day, its ad tags and how it went. No name, email, phone number, company or message is in the answer.
+
+| Name | Values | |
+| --- | --- | --- |
+| `from`, `to` | Days as `YYYY-MM-DD`, both included | Required, at most 92 days a request |
+
+```json
+{
+  "brand": "tuego",
+  "enquiries": [
+    {
+      "id": "0b7c1d8e-1111-4222-8333-444455556666",
+      "day": "2026-12-03",
+      "contact": "5f0e2c1a-1111-4222-8333-444455556666",
+      "utm_source": "linkedin",
+      "utm_medium": "paid_social",
+      "utm_campaign": "hr-uae",
+      "utm_content": "video_a",
+      "qualified": true,
+      "walkthrough_held": false
+    }
+  ]
+}
+```
+
+- `day` is the day in Dubai, as Paid ads counts it. A tag the link did not carry is `null`.
+- `contact` is a random code: two enquiries with the same code came from one person.
+- The key is the same kind as for the enquiries above, so it can also read those, with their names and emails. Give
+  the report a key of its own, so that it can be revoked alone.
+- Spam, test submissions and sample data are never returned.
+
 ## Errors
 
 | HTTP | `error` | Meaning |
